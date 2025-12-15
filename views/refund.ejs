@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Code0.space</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <%- include('partials/navbar') %>
+    <div style="padding-top: 100px;"></div>
+    
+    <section class="py-5" style="background: linear-gradient(135deg, #0066ff 0%, #00d4ff 100%); color: white;">
+        <div class="container text-center">
+            <h1 class="display-4 mb-3 scroll-animation">Refund Policy</h1>
+            <p class="lead scroll-animation">Last Updated: December 14, 2024</p>
+        </div>
+    </section>
+
+    <section class="container my-5">
+        <div class="row justify-content-center">
+            <div class="col-lg-10 scroll-animation">
+                <h2>1. General Refund Policy</h2>
+                <p>At Code0.space, we strive for 100% client satisfaction. If you're not completely satisfied with our services, we offer refunds under specific conditions outlined below.</p>
+
+                <h2 class="mt-5">2. Eligibility for Refunds</h2>
+                <p>You may be eligible for a refund if:</p>
+                <ul>
+                    <li>Services were not delivered as described in the agreement</li>
+                    <li>Technical issues prevent service delivery and cannot be resolved</li>
+                    <li>Project cancellation occurs before work has started</li>
+                    <li>Service quality does not meet agreed-upon standards</li>
+                </ul>
+
+                <h2 class="mt-5">3. Non-Refundable Items</h2>
+                <p>The following are not eligible for refunds:</p>
+                <ul>
+                    <li>Completed and delivered services</li>
+                    <li>Custom development work that has been deployed</li>
+                    <li>Third-party service fees (AWS, cloud providers, etc.)</li>
+                    <li>Domain registrations and SSL certificates</li>
+                    <li>Monthly subscription fees after services have been used</li>
+                    <li>Emergency support services</li>
+                </ul>
+
+                <h2 class="mt-5">4. Refund Timeframes</h2>
+                
+                <h5>Basic Package ($150)</h5>
+                <ul>
+                    <li>Full refund available within 7 days of project start</li>
+                    <li>50% refund available within 14 days if work is less than 25% complete</li>
+                    <li>No refund after work is 25% or more complete</li>
+                </ul>
+
+                <h5 class="mt-4">Standard Package ($500)</h5>
+                <ul>
+                    <li>Full refund available within 14 days if work is less than 10% complete</li>
+                    <li>50% refund available if work is less than 30% complete</li>
+                    <li>25% refund available if work is less than 50% complete</li>
+                    <li>No refund after work is 50% or more complete</li>
+                </ul>
+
+                <h5 class="mt-4">Premium Package ($1,200)</h5>
+                <ul>
+                    <li>Full refund available within 14 days if work is less than 10% complete</li>
+                    <li>Partial refunds based on work completed (evaluated case-by-case)</li>
+                    <li>No refund after work is 60% or more complete</li>
+                </ul>
+
+                <h2 class="mt-5">5. Refund Request Process</h2>
+                <p>To request a refund:</p>
+                <ol>
+                    <li>Email us at <strong>info@code0.space</strong> with subject "Refund Request"</li>
+                    <li>Include your invoice number and project details</li>
+                    <li>Provide reason for refund request</li>
+                    <li>Our team will review within 2-3 business days</li>
+                    <li>If approved, refund will be processed within 7-10 business days</li>
+                </ol>
+
+                <h2 class="mt-5">6. Partial Refunds</h2>
+                <p>In cases where work has partially been completed, we may offer:</p>
+                <ul>
+                    <li>Prorated refund based on work completed</li>
+                    <li>Credit towards future services</li>
+                    <li>Project revision or rework at no additional cost</li>
+                </ul>
+
+                <h2 class="mt-5">7. Refund Method</h2>
+                <p>Refunds will be issued using the original payment method:</p>
+                <ul>
+                    <li><strong>JazzCash/EasyPaisa:</strong> 1-2 business days</li>
+                    <li><strong>Bank Transfer:</strong> 3-5 business days</li>
+                    <li><strong>PayPal:</strong> 5-7 business days</li>
+                </ul>
+
+                <h2 class="mt-5">8. Cancellation Policy</h2>
+                <p>You may cancel services at any time:</p>
+                <ul>
+                    <li><strong>Before work starts:</strong> Full refund minus 10% administrative fee</li>
+                    <li><strong>During project:</strong> Refund based on work completed</li>
+                    <li><strong>Monthly subscriptions:</strong> Cancel anytime, effective next billing cycle</li>
+                </ul>
+
+                <h2 class="mt-5">9. Dispute Resolution</h2>
+                <p>If you're unsatisfied with our refund decision:</p>
+                <ul>
+                    <li>Request a review by our senior management</li>
+                    <li>Provide additional documentation supporting your case</li>
+                    <li>We'll provide a final decision within 7 business days</li>
+                </ul>
+
+                <h2 class="mt-5">10. Special Circumstances</h2>
+                <p>In exceptional cases (illness, natural disasters, etc.), we may:</p>
+                <ul>
+                    <li>Extend refund eligibility periods</li>
+                    <li>Offer payment deferrals</li>
+                    <li>Provide project extensions at no cost</li>
+                </ul>
+
+                <h2 class="mt-5">11. Chargebacks</h2>
+                <p>Please contact us before initiating a chargeback. Chargebacks may result in:</p>
+                <ul>
+                    <li>Suspension of services</li>
+                    <li>Termination of account</li>
+                    <li>Additional fees for chargeback processing</li>
+                </ul>
+
+                <div class="alert alert-info mt-5">
+                    <i class="fas fa-info-circle me-2"></i>
+                    <strong>Note:</strong> This refund policy does not affect your statutory rights as a consumer under Pakistani consumer protection laws.
+                </div>
+
+                <div class="card mt-4 p-4" style="background-color: #f8f9fa;">
+                    <h5>Need to Request a Refund?</h5>
+                    <p class="mb-2">Contact our support team to discuss your refund request:</p>
+                    <p class="mb-1"><i class="fas fa-envelope me-2"></i><a href="mailto:info@code0.space">info@code0.space</a></p>
+                    <p class="mb-0"><i class="fas fa-phone me-2"></i><a href="tel:+923365032557">+92 336 5032557</a></p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <%- include('partials/footer') %>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/js/main.js"></script>
+</body>
+</html>

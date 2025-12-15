@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Code0.space</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <%- include('partials/navbar') %>
+    
+    <div style="padding-top: 100px;"></div>
+    
+    <!-- KB Hero -->
+    <section class="py-5" style="background: linear-gradient(135deg, #0066ff 0%, #00d4ff 100%); color: white;">
+        <div class="container text-center">
+            <h1 class="display-4 mb-3 scroll-animation">Knowledge Base</h1>
+            <p class="lead mb-4 scroll-animation">Find answers, guides, and best practices</p>
+            <div class="row justify-content-center">
+                <div class="col-md-8">
+                    <div class="input-group input-group-lg">
+                        <input type="text" class="form-control" placeholder="Search for articles, guides, tutorials...">
+                        <button class="btn btn-light" type="button">
+                            <i class="fas fa-search"></i> Search
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Categories -->
+    <section class="container my-5">
+        <h2 class="text-center section-title scroll-animation">Browse by Category</h2>
+        <div class="row mt-5">
+            <div class="col-lg-4 col-md-6 mb-4 scroll-animation">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <i class="fas fa-rocket card-icon"></i>
+                        <h4>Getting Started</h4>
+                        <p>Learn the basics and set up your first project</p>
+                        <ul class="list-unstyled">
+                            <li><a href="#">Quick Start Guide</a></li>
+                            <li><a href="#">Account Setup</a></li>
+                            <li><a href="#">First Deployment</a></li>
+                            <li><a href="#">Basic Configuration</a></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-4 col-md-6 mb-4 scroll-animation">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <i class="fas fa-code-branch card-icon"></i>
+                        <h4>CI/CD Pipelines</h4>
+                        <p>Automate your deployment workflows</p>
+                        <ul class="list-unstyled">
+                            <li><a href="#">Jenkins Setup</a></li>
+                            <li><a href="#">GitHub Actions</a></li>
+                            <li><a href="#">GitLab CI/CD</a></li>
+                            <li><a href="#">Pipeline Best Practices</a></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-4 col-md-6 mb-4 scroll-animation">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <i class="fab fa-docker card-icon"></i>
+                        <h4>Containerization</h4>
+                        <p>Docker and Kubernetes guides</p>
+                        <ul class="list-unstyled">
+                            <li><a href="#">Docker Basics</a></li>
+                            <li><a href="#">Kubernetes Setup</a></li>
+                            <li><a href="#">Container Orchestration</a></li>
+                            <li><a href="#">Best Practices</a></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-4 col-md-6 mb-4 scroll-animation">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <i class="fas fa-cloud card-icon"></i>
+                        <h4>Cloud Infrastructure</h4>
+                        <p>AWS, Azure, and GCP documentation</p>
+                        <ul class="list-unstyled">
+                            <li><a href="#">AWS Configuration</a></li>
+                            <li><a href="#">Terraform Guides</a></li>
+                            <li><a href="#">CloudFormation</a></li>
+                            <li><a href="#">Multi-Cloud Setup</a></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-4 col-md-6 mb-4 scroll-animation">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <i class="fas fa-chart-line card-icon"></i>
+                        <h4>Monitoring & Logging</h4>
+                        <p>Track and analyze your systems</p>
+                        <ul class="list-unstyled">
+                            <li><a href="#">Prometheus Setup</a></li>
+                            <li><a href="#">Grafana Dashboards</a></li>
+                            <li><a href="#">ELK Stack</a></li>
+                            <li><a href="#">Alert Configuration</a></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-4 col-md-6 mb-4 scroll-animation">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <i class="fas fa-shield-alt card-icon"></i>
+                        <h4>Security</h4>
+                        <p>Secure your infrastructure</p>
+                        <ul class="list-unstyled">
+                            <li><a href="#">Security Best Practices</a></li>
+                            <li><a href="#">SSL/TLS Configuration</a></li>
+                            <li><a href="#">Firewall Rules</a></li>
+                            <li><a href="#">Vulnerability Scanning</a></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Popular Articles -->
+    <section class="py-5" style="background-color: #f8f9fa;">
+        <div class="container">
+            <h2 class="text-center section-title scroll-animation">Popular Articles</h2>
+            <div class="row mt-5">
+                <div class="col-md-6 mb-4 scroll-animation">
+                    <div class="card">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <h5 class="mb-0">How to Deploy Your First Application</h5>
+                                <span class="badge bg-primary">Beginner</span>
+                            </div>
+                            <p class="text-muted mb-3">Step-by-step guide to deploying your first application with CI/CD pipelines</p>
+                            <div class="d-flex justify-content-between align-items-center">
+                                <small class="text-muted">
+                                    <i class="fas fa-clock me-1"></i> 10 min read
+                                </small>
+                                <a href="#" class="btn btn-sm btn-outline-primary">Read More</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6 mb-4 scroll-animation">
+                    <div class="card">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <h5 class="mb-0">Kubernetes Best Practices</h5>
+                                <span class="badge bg-warning">Intermediate</span>
+                            </div>
+                            <p class="text-muted mb-3">Learn advanced Kubernetes configurations and optimization techniques</p>
+                            <div class="d-flex justify-content-between align-items-center">
+                                <small class="text-muted">
+                                    <i class="fas fa-clock me-1"></i> 15 min read
+                                </small>
+                                <a href="#" class="btn btn-sm btn-outline-primary">Read More</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6 mb-4 scroll-animation">
+                    <div class="card">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <h5 class="mb-0">Securing Your DevOps Pipeline</h5>
+                                <span class="badge bg-danger">Advanced</span>
+                            </div>
+                            <p class="text-muted mb-3">Comprehensive guide to implementing security in your CI/CD workflows</p>
+                            <div class="d-flex justify-content-between align-items-center">
+                                <small class="text-muted">
+                                    <i class="fas fa-clock me-1"></i> 20 min read
+                                </small>
+                                <a href="#" class="btn btn-sm btn-outline-primary">Read More</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6 mb-4 scroll-animation">
+                    <div class="card">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <h5 class="mb-0">Monitoring with Prometheus & Grafana</h5>
+                                <span class="badge bg-warning">Intermediate</span>
+                            </div>
+                            <p class="text-muted mb-3">Set up comprehensive monitoring for your infrastructure</p>
+                            <div class="d-flex justify-content-between align-items-center">
+                                <small class="text-muted">
+                                    <i class="fas fa-clock me-1"></i> 12 min read
+                                </small>
+                                <a href="#" class="btn btn-sm btn-outline-primary">Read More</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Video Tutorials -->
+    <section class="container my-5">
+        <h2 class="text-center section-title scroll-animation">Video Tutorials</h2>
+        <div class="row mt-5">
+            <div class="col-md-4 mb-4 scroll-animation">
+                <div class="card">
+                    <div class="position-relative">
+                        <div style="background: linear-gradient(135deg, #0066ff 0%, #00d4ff 100%); height: 200px; display: flex; align-items: center; justify-content: center; color: white;">
+                            <i class="fas fa-play-circle fa-5x"></i>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <h5>Docker Basics Tutorial</h5>
+                        <p class="text-muted mb-0"><i class="fas fa-clock me-1"></i> 25 minutes</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4 mb-4 scroll-animation">
+                <div class="card">
+                    <div class="position-relative">
+                        <div style="background: linear-gradient(135deg, #0066ff 0%, #00d4ff 100%); height: 200px; display: flex; align-items: center; justify-content: center; color: white;">
+                            <i class="fas fa-play-circle fa-5x"></i>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <h5>CI/CD with Jenkins</h5>
+                        <p class="text-muted mb-0"><i class="fas fa-clock me-1"></i> 30 minutes</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4 mb-4 scroll-animation">
+                <div class="card">
+                    <div class="position-relative">
+                        <div style="background: linear-gradient(135deg, #0066ff 0%, #00d4ff 100%); height: 200px; display: flex; align-items: center; justify-content: center; color: white;">
+                            <i class="fas fa-play-circle fa-5x"></i>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <h5>AWS Infrastructure Setup</h5>
+                        <p class="text-muted mb-0"><i class="fas fa-clock me-1"></i> 40 minutes</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <%- include('partials/footer') %>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/js/main.js"></script>
+</body>
+</html>

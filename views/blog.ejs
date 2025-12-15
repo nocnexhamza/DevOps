@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Code0.space</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <%- include('partials/navbar') %>
+    
+    <div style="padding-top: 100px;"></div>
+    
+    <!-- Blog Hero -->
+    <section class="py-5" style="background: linear-gradient(135deg, #0066ff 0%, #00d4ff 100%); color: white;">
+        <div class="container text-center">
+            <h1 class="display-4 mb-3 scroll-animation">DevOps Blog</h1>
+            <p class="lead scroll-animation">Insights, tutorials, and best practices from our experts</p>
+        </div>
+    </section>
+
+    <!-- Featured Post -->
+    <section class="container my-5">
+        <div class="card scroll-animation" style="border: none; box-shadow: 0 10px 40px rgba(0,0,0,0.1);">
+            <div class="row g-0">
+                <div class="col-md-5">
+                    <div style="background: linear-gradient(135deg, #0066ff 0%, #00d4ff 100%); height: 100%; min-height: 300px; display: flex; align-items: center; justify-content: center; color: white;">
+                        <i class="fas fa-newspaper fa-5x"></i>
+                    </div>
+                </div>
+                <div class="col-md-7">
+                    <div class="card-body p-5">
+                        <span class="badge bg-primary mb-3">Featured</span>
+                        <h2 class="card-title">The Future of DevOps: Trends to Watch in 2025</h2>
+                        <p class="text-muted mb-3">
+                            <i class="fas fa-calendar me-2"></i> December 10, 2024
+                            <i class="fas fa-user ms-3 me-2"></i> By Admin
+                            <i class="fas fa-clock ms-3 me-2"></i> 8 min read
+                        </p>
+                        <p class="card-text">Explore the emerging trends shaping the DevOps landscape, from GitOps and platform engineering to AI-powered automation and enhanced security practices.</p>
+                        <a href="#" class="btn btn-primary">Read Full Article</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Categories -->
+    <section class="py-4" style="background-color: #f8f9fa;">
+        <div class="container">
+            <div class="d-flex flex-wrap justify-content-center gap-2">
+                <button class="btn btn-outline-primary active">All Posts</button>
+                <button class="btn btn-outline-primary">CI/CD</button>
+                <button class="btn btn-outline-primary">Cloud</button>
+                <button class="btn btn-outline-primary">Docker</button>
+                <button class="btn btn-outline-primary">Kubernetes</button>
+                <button class="btn btn-outline-primary">Security</button>
+                <button class="btn btn-outline-primary">Monitoring</button>
+                <button class="btn btn-outline-primary">Best Practices</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Blog Posts Grid -->
+    <section class="container my-5">
+        <div class="row">
+            <!-- Blog Post 1 -->
+            <div class="col-md-6 col-lg-4 mb-4 scroll-animation">
+                <div class="card h-100">
+                    <div style="background: linear-gradient(135deg, #0066ff 0%, #00d4ff 100%); height: 200px; display: flex; align-items: center; justify-content: center; color: white;">
+                        <i class="fas fa-server fa-4x"></i>
+                    </div>
+                    <div class="card-body">
+                        <span class="badge bg-primary mb-2">CI/CD</span>
+                        <h5 class="card-title">Building Robust CI/CD Pipelines</h5>
+                        <p class="text-muted small mb-3">
+                            <i class="fas fa-calendar me-1"></i> Dec 8, 2024
+                        </p>
+                        <p class="card-text">Learn how to design and implement reliable CI/CD pipelines that scale with your team.</p>
+                        <a href="#" class="btn btn-outline-primary btn-sm">Read More</a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Blog Post 2 -->
+            <div class="col-md-6 col-lg-4 mb-4 scroll-animation">
+                <div class="card h-100">
+                    <div style="background: linear-gradient(135deg, #00d4ff 0%, #0066ff 100%); height: 200px; display: flex; align-items: center; justify-content: center; color: white;">
+                        <i class="fab fa-docker fa-4x"></i>
+                    </div>
+                    <div class="card-body">
+                        <span class="badge bg-info mb-2">Docker</span>
+                        <h5 class="card-title">Docker Security Best Practices</h5>
+                        <p class="text-muted small mb-3">
+                            <i class="fas fa-calendar me-1"></i> Dec 5, 2024
+                        </p>
+                        <p class="card-text">Essential security practices every Docker user should implement in production.</p>
+                        <a href="#" class="btn btn-outline-primary btn-sm">Read More</a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Blog Post 3 -->
+            <div class="col-md-6 col-lg-4 mb-4 scroll-animation">
+                <div class="card h-100">
+                    <div style="background: linear-gradient(135deg, #0066ff 0%, #00d4ff 100%); height: 200px; display: flex; align-items: center; justify-content: center; color: white;">
+                        <i class="fas fa-cloud fa-4x"></i>
+                    </div>
+                    <div class="card-body">
+                        <span class="badge bg-success mb-2">Cloud</span>
+                        <h5 class="card-title">Multi-Cloud Strategy Guide</h5>
+                        <p class="text-muted small mb-3">
+                            <i class="fas fa-calendar me-1"></i> Dec 1, 2024
+                        </p>
+                        <p class="card-text">Strategies for managing applications across multiple cloud providers effectively.</p>
+                        <a href="#" class="btn btn-outline-primary btn-sm">Read More</a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Blog Post 4 -->
+            <div class="col-md-6 col-lg-4 mb-4 scroll-animation">
+                <div class="card h-100">
+                    <div style="background: linear-gradient(135deg, #00d4ff 0%, #0066ff 100%); height: 200px; display: flex; align-items: center; justify-content: center; color: white;">
+                        <i class="fas fa-dharmachakra fa-4x"></i>
+                    </div>
+                    <div class="card-body">
+                        <span class="badge bg-warning mb-2">Kubernetes</span>
+                        <h5 class="card-title">Kubernetes Monitoring Made Easy</h5>
+                        <p class="text-muted small mb-3">
+                            <i class="fas fa-calendar me-1"></i> Nov 28, 2024
+                        </p>
+                        <p class="card-text">Complete guide to monitoring Kubernetes clusters with Prometheus and Grafana.</p>
+                        <a href="#" class="btn btn-outline-primary btn-sm">Read More</a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Blog Post 5 -->
+            <div class="col-md-6 col-lg-4 mb-4 scroll-animation">
+                <div class="card h-100">
+                    <div style="background: linear-gradient(135deg, #0066ff 0%, #00d4ff 100%); height: 200px; display: flex; align-items: center; justify-content: center; color: white;">
+                        <i class="fas fa-shield-alt fa-4x"></i>
+                    </div>
+                    <div class="card-body">
+                        <span class="badge bg-danger mb-2">Security</span>
+                        <h5 class="card-title">DevSecOps Implementation</h5>
+                        <p class="text-muted small mb-3">
+                            <i class="fas fa-calendar me-1"></i> Nov 25, 2024
+                        </p>
+                        <p class="card-text">Integrating security into your DevOps pipeline from the start.</p>
+                        <a href="#" class="btn btn-outline-primary btn-sm">Read More</a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Blog Post 6 -->
+            <div class="col-md-6 col-lg-4 mb-4 scroll-animation">
+                <div class="card h-100">
+                    <div style="background: linear-gradient(135deg, #00d4ff 0%, #0066ff 100%); height: 200px; display: flex; align-items: center; justify-content: center; color: white;">
+                        <i class="fas fa-chart-line fa-4x"></i>
+                    </div>
+                    <div class="card-body">
+                        <span class="badge bg-primary mb-2">Monitoring</span>
+                        <h5 class="card-title">Observability vs Monitoring</h5>
+                        <p class="text-muted small mb-3">
+                            <i class="fas fa-calendar me-1"></i> Nov 20, 2024
+                        </p>
+                        <p class="card-text">Understanding the difference and why both matter for your infrastructure.</p>
+                        <a href="#" class="btn btn-outline-primary btn-sm">Read More</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Pagination -->
+        <nav aria-label="Blog pagination" class="mt-5">
+            <ul class="pagination justify-content-center">
+                <li class="page-item disabled">
+                    <a class="page-link" href="#" tabindex="-1">Previous</a>
+                </li>
+                <li class="page-item active"><a class="page-link" href="#">1</a></li>
+                <li class="page-item"><a class="page-link" href="#">2</a></li>
+                <li class="page-item"><a class="page-link" href="#">3</a></li>
+                <li class="page-item">
+                    <a class="page-link" href="#">Next</a>
+                </li>
+            </ul>
+        </nav>
+    </section>
+
+    <!-- Newsletter -->
+    <section class="py-5" style="background: linear-gradient(135deg, #0066ff 0%, #00d4ff 100%); color: white;">
+        <div class="container text-center">
+            <h2 class="mb-3">Subscribe to Our Newsletter</h2>
+            <p class="lead mb-4">Get the latest DevOps insights delivered to your inbox</p>
+            <div class="row justify-content-center">
+                <div class="col-md-6">
+                    <div class="input-group input-group-lg">
+                        <input type="email" class="form-control" placeholder="Enter your email">
+                        <button class="btn btn-light" type="button">Subscribe</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <%- include('partials/footer') %>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Code0.space</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <%- include('partials/navbar') %>
+    
+    <div style="padding-top: 100px;"></div>
+    
+    <!-- Support Hero -->
+    <section class="py-5" style="background: linear-gradient(135deg, #0066ff 0%, #00d4ff 100%); color: white;">
+        <div class="container text-center">
+            <h1 class="display-4 mb-3 scroll-animation">Support Center</h1>
+            <p class="lead scroll-animation">We're here to help you 24/7</p>
+        </div>
+    </section>
+
+    <!-- Support Options -->
+    <section class="container my-5">
+        <div class="row">
+            <div class="col-lg-4 mb-4 scroll-animation">
+                <div class="card h-100 text-center">
+                    <div class="card-body p-5">
+                        <i class="fas fa-headset" style="font-size: 4rem; color: #0066ff; margin-bottom: 20px;"></i>
+                        <h3>24/7 Live Support</h3>
+                        <p class="mb-4">Get instant help from our expert team via live chat or phone</p>
+                        <a href="/contact" class="btn btn-primary">Contact Support</a>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-4 mb-4 scroll-animation">
+                <div class="card h-100 text-center">
+                    <div class="card-body p-5">
+                        <i class="fas fa-envelope" style="font-size: 4rem; color: #00d4ff; margin-bottom: 20px;"></i>
+                        <h3>Email Support</h3>
+                        <p class="mb-4">Send us your queries and get detailed responses within 24 hours</p>
+                        <a href="mailto:info@code0.space" class="btn btn-outline-primary">Email Us</a>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-4 mb-4 scroll-animation">
+                <div class="card h-100 text-center">
+                    <div class="card-body p-5">
+                        <i class="fas fa-book" style="font-size: 4rem; color: #0066ff; margin-bottom: 20px;"></i>
+                        <h3>Knowledge Base</h3>
+                        <p class="mb-4">Browse our comprehensive guides and documentation</p>
+                        <a href="/knowledge-base" class="btn btn-outline-primary">Browse Docs</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Support Tiers -->
+    <section class="py-5" style="background-color: #f8f9fa;">
+        <div class="container">
+            <h2 class="text-center section-title scroll-animation">Support Plans</h2>
+            <div class="row mt-5">
+                <div class="col-lg-4 mb-4 scroll-animation">
+                    <div class="card h-100">
+                        <div class="card-header text-center" style="background: linear-gradient(135deg, #0066ff 0%, #00d4ff 100%); color: white;">
+                            <h4>Basic Support</h4>
+                        </div>
+                        <div class="card-body">
+                            <ul class="list-unstyled">
+                                <li class="mb-3"><i class="fas fa-check text-success me-2"></i> Email support</li>
+                                <li class="mb-3"><i class="fas fa-check text-success me-2"></i> Business hours (9 AM - 6 PM)</li>
+                                <li class="mb-3"><i class="fas fa-check text-success me-2"></i> 48-hour response time</li>
+                                <li class="mb-3"><i class="fas fa-check text-success me-2"></i> Access to knowledge base</li>
+                                <li class="mb-3"><i class="fas fa-check text-success me-2"></i> Community forum</li>
+                            </ul>
+                            <p class="text-center mt-4"><strong>Included with all packages</strong></p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-4 mb-4 scroll-animation">
+                    <div class="card h-100" style="border: 2px solid #0066ff;">
+                        <div class="card-header text-center" style="background: linear-gradient(135deg, #0066ff 0%, #00d4ff 100%); color: white;">
+                            <h4>Priority Support</h4>
+                        </div>
+                        <div class="card-body">
+                            <ul class="list-unstyled">
+                                <li class="mb-3"><i class="fas fa-check text-success me-2"></i> All Basic features</li>
+                                <li class="mb-3"><i class="fas fa-check text-success me-2"></i> Phone support</li>
+                                <li class="mb-3"><i class="fas fa-check text-success me-2"></i> Extended hours (7 AM - 10 PM)</li>
+                                <li class="mb-3"><i class="fas fa-check text-success me-2"></i> 24-hour response time</li>
+                                <li class="mb-3"><i class="fas fa-check text-success me-2"></i> Priority ticket queue</li>
+                                <li class="mb-3"><i class="fas fa-check text-success me-2"></i> Monthly check-ins</li>
+                            </ul>
+                            <p class="text-center mt-4"><strong>Standard package add-on</strong></p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-4 mb-4 scroll-animation">
+                    <div class="card h-100">
+                        <div class="card-header text-center" style="background: linear-gradient(135deg, #0066ff 0%, #00d4ff 100%); color: white;">
+                            <h4>Premium Support</h4>
+                        </div>
+                        <div class="card-body">
+                            <ul class="list-unstyled">
+                                <li class="mb-3"><i class="fas fa-check text-success me-2"></i> All Priority features</li>
+                                <li class="mb-3"><i class="fas fa-check text-success me-2"></i> 24/7 support</li>
+                                <li class="mb-3"><i class="fas fa-check text-success me-2"></i> Instant response time</li>
+                                <li class="mb-3"><i class="fas fa-check text-success me-2"></i> Dedicated account manager</li>
+                                <li class="mb-3"><i class="fas fa-check text-success me-2"></i> Emergency hotline</li>
+                                <li class="mb-3"><i class="fas fa-check text-success me-2"></i> Weekly reports</li>
+                            </ul>
+                            <p class="text-center mt-4"><strong>Premium package included</strong></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Common Issues -->
+    <section class="container my-5">
+        <h2 class="text-center section-title scroll-animation">Common Issues & Solutions</h2>
+        <div class="row mt-5">
+            <div class="col-lg-6 mb-4 scroll-animation">
+                <div class="card">
+                    <div class="card-body">
+                        <h5><i class="fas fa-server text-primary me-2"></i> Server Downtime</h5>
+                        <p>If you're experiencing server downtime, first check our status page. If the issue persists, contact our emergency support line immediately.</p>
+                        <a href="#" class="btn btn-sm btn-outline-primary">View Status</a>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-6 mb-4 scroll-animation">
+                <div class="card">
+                    <div class="card-body">
+                        <h5><i class="fas fa-lock text-primary me-2"></i> Security Concerns</h5>
+                        <p>Report any security vulnerabilities directly to our security team at security@code0.space. We take all reports seriously.</p>
+                        <a href="mailto:security@code0.space" class="btn btn-sm btn-outline-primary">Report Issue</a>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-6 mb-4 scroll-animation">
+                <div class="card">
+                    <div class="card-body">
+                        <h5><i class="fas fa-code text-primary me-2"></i> Deployment Issues</h5>
+                        <p>Having trouble with deployments? Check our deployment guides or schedule a call with our DevOps engineers.</p>
+                        <a href="/knowledge-base" class="btn btn-sm btn-outline-primary">View Guides</a>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-6 mb-4 scroll-animation">
+                <div class="card">
+                    <div class="card-body">
+                        <h5><i class="fas fa-credit-card text-primary me-2"></i> Billing Questions</h5>
+                        <p>Questions about invoices or payments? Our billing team is available during business hours to assist you.</p>
+                        <a href="mailto:billing@code0.space" class="btn btn-sm btn-outline-primary">Contact Billing</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Contact Info -->
+    <section class="py-5" style="background: linear-gradient(135deg, #0066ff 0%, #00d4ff 100%); color: white;">
+        <div class="container text-center">
+            <h2 class="mb-4">Need Immediate Assistance?</h2>
+            <div class="row justify-content-center">
+                <div class="col-md-4 mb-3">
+                    <i class="fas fa-envelope fa-3x mb-3"></i>
+                    <h5>Email</h5>
+                    <a href="mailto:info@code0.space" style="color: white;">info@code0.space</a>
+                </div>
+                <div class="col-md-4 mb-3">
+                    <i class="fas fa-phone fa-3x mb-3"></i>
+                    <h5>Phone</h5>
+                    <a href="tel:+923365032557" style="color: white;">+92 336 5032557</a>
+                </div>
+                <div class="col-md-4 mb-3">
+                    <i class="fas fa-comments fa-3x mb-3"></i>
+                    <h5>Live Chat</h5>
+                    <p>Available on all pages</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <%- include('partials/footer') %>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Code0.space</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <%- include('partials/navbar') %>
+    
+    <div style="padding-top: 100px;"></div>
+    
+    <!-- Portfolio Hero -->
+    <section class="py-5" style="background: linear-gradient(135deg, #0066ff 0%, #00d4ff 100%); color: white;">
+        <div class="container text-center">
+            <h1 class="display-4 mb-3 scroll-animation">Our Success Stories</h1>
+            <p class="lead scroll-animation">Real projects, real results, real impact</p>
+        </div>
+    </section>
+
+    <!-- Stats -->
+    <section class="py-5" style="background-color: #f8f9fa;">
+        <div class="container">
+            <div class="row text-center">
+                <div class="col-md-3 mb-4 scroll-animation">
+                    <h2 class="display-4" style="color: #0066ff;">150+</h2>
+                    <p class="lead">Projects Completed</p>
+                </div>
+                <div class="col-md-3 mb-4 scroll-animation">
+                    <h2 class="display-4" style="color: #00d4ff;">50+</h2>
+                    <p class="lead">Happy Clients</p>
+                </div>
+                <div class="col-md-3 mb-4 scroll-animation">
+                    <h2 class="display-4" style="color: #0066ff;">99%</h2>
+                    <p class="lead">Success Rate</p>
+                </div>
+                <div class="col-md-3 mb-4 scroll-animation">
+                    <h2 class="display-4" style="color: #00d4ff;">24/7</h2>
+                    <p class="lead">Support</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Filter -->
+    <section class="container my-5">
+        <div class="text-center mb-5">
+            <button class="btn btn-primary me-2 mb-2">All Projects</button>
+            <button class="btn btn-outline-primary me-2 mb-2">Cloud Migration</button>
+            <button class="btn btn-outline-primary me-2 mb-2">CI/CD</button>
+            <button class="btn btn-outline-primary me-2 mb-2">Kubernetes</button>
+            <button class="btn btn-outline-primary me-2 mb-2">Monitoring</button>
+            <button class="btn btn-outline-primary me-2 mb-2">Security</button>
+        </div>
+
+        <!-- Portfolio Grid -->
+        <div class="row">
+            <!-- Project 1 -->
+            <div class="col-md-6 mb-4 scroll-animation">
+                <div class="card h-100">
+                    <div style="background: linear-gradient(135deg, #0066ff 0%, #00d4ff 100%); height: 250px; display: flex; align-items: center; justify-content: center; color: white;">
+                        <i class="fas fa-cloud fa-5x"></i>
+                    </div>
+                    <div class="card-body">
+                        <span class="badge bg-primary mb-2">Cloud Migration</span>
+                        <h4 class="card-title">E-Commerce Platform Migration</h4>
+                        <p class="text-muted mb-3">Enterprise E-Commerce Company</p>
+                        <p class="card-text"><strong>Challenge:</strong> Legacy infrastructure causing performance issues and high costs.</p>
+                        <p class="card-text"><strong>Solution:</strong> Migrated to AWS with auto-scaling, implemented CI/CD pipelines, and containerized applications.</p>
+                        <p class="card-text"><strong>Results:</strong></p>
+                        <ul>
+                            <li>70% cost reduction</li>
+                            <li>99.9% uptime achieved</li>
+                            <li>50% faster deployments</li>
+                        </ul>
+                        <div class="mt-3">
+                            <span class="badge bg-secondary me-1">AWS</span>
+                            <span class="badge bg-secondary me-1">Docker</span>
+                            <span class="badge bg-secondary me-1">Terraform</span>
+                            <span class="badge bg-secondary me-1">Jenkins</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Project 2 -->
+            <div class="col-md-6 mb-4 scroll-animation">
+                <div class="card h-100">
+                    <div style="background: linear-gradient(135deg, #00d4ff 0%, #0066ff 100%); height: 250px; display: flex; align-items: center; justify-content: center; color: white;">
+                        <i class="fas fa-code-branch fa-5x"></i>
+                    </div>
+                    <div class="card-body">
+                        <span class="badge bg-success mb-2">CI/CD Implementation</span>
+                        <h4 class="card-title">FinTech Application Pipeline</h4>
+                        <p class="text-muted mb-3">Financial Services Company</p>
+                        <p class="card-text"><strong>Challenge:</strong> Manual deployments taking hours with frequent errors.</p>
+                        <p class="card-text"><strong>Solution:</strong> Implemented automated CI/CD pipeline with comprehensive testing and rollback capabilities.</p>
+                        <p class="card-text"><strong>Results:</strong></p>
+                        <ul>
+                            <li>95% reduction in deployment time</li>
+                            <li>Zero-downtime deployments</li>
+                            <li>90% fewer production bugs</li>
+                        </ul>
+                        <div class="mt-3">
+                            <span class="badge bg-secondary me-1">GitLab CI</span>
+                            <span class="badge bg-secondary me-1">Kubernetes</span>
+                            <span class="badge bg-secondary me-1">Helm</span>
+                            <span class="badge bg-secondary me-1">ArgoCD</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Project 3 -->
+            <div class="col-md-6 mb-4 scroll-animation">
+                <div class="card h-100">
+                    <div style="background: linear-gradient(135deg, #0066ff 0%, #00d4ff 100%); height: 250px; display: flex; align-items: center; justify-content: center; color: white;">
+                        <i class="fas fa-dharmachakra fa-5x"></i>
+                    </div>
+                    <div class="card-body">
+                        <span class="badge bg-warning mb-2">Kubernetes</span>
+                        <h4 class="card-title">Microservices Architecture</h4>
+                        <p class="text-muted mb-3">SaaS Technology Company</p>
+                        <p class="card-text"><strong>Challenge:</strong> Monolithic application limiting scalability and innovation.</p>
+                        <p class="card-text"><strong>Solution:</strong> Migrated to microservices architecture on Kubernetes with service mesh.</p>
+                        <p class="card-text"><strong>Results:</strong></p>
+                        <ul>
+                            <li>300% improvement in scalability</li>
+                            <li>Independent service deployments</li>
+                            <li>Enhanced fault tolerance</li>
+                        </ul>
+                        <div class="mt-3">
+                            <span class="badge bg-secondary me-1">Kubernetes</span>
+                            <span class="badge bg-secondary me-1">Istio</span>
+                            <span class="badge bg-secondary me-1">Docker</span>
+                            <span class="badge bg-secondary me-1">Prometheus</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Project 4 -->
+            <div class="col-md-6 mb-4 scroll-animation">
+                <div class="card h-100">
+                    <div style="background: linear-gradient(135deg, #00d4ff 0%, #0066ff 100%); height: 250px; display: flex; align-items: center; justify-content: center; color: white;">
+                        <i class="fas fa-chart-line fa-5x"></i>
+                    </div>
+                    <div class="card-body">
+                        <span class="badge bg-info mb-2">Monitoring</span>
+                        <h4 class="card-title">Enterprise Monitoring Solution</h4>
+                        <p class="text-muted mb-3">Healthcare Technology Provider</p>
+                        <p class="card-text"><strong>Challenge:</strong> No visibility into system performance and issues discovered too late.</p>
+                        <p class="card-text"><strong>Solution:</strong> Implemented comprehensive monitoring with Prometheus, Grafana, and ELK stack.</p>
+                        <p class="card-text"><strong>Results:</strong></p>
+                        <ul>
+                            <li>Real-time visibility across infrastructure</li>
+                            <li>80% faster issue detection</li>
+                            <li>Proactive alerting system</li>
+                        </ul>
+                        <div class="mt-3">
+                            <span class="badge bg-secondary me-1">Prometheus</span>
+                            <span class="badge bg-secondary me-1">Grafana</span>
+                            <span class="badge bg-secondary me-1">ELK Stack</span>
+                            <span class="badge bg-secondary me-1">Alertmanager</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Project 5 -->
+            <div class="col-md-6 mb-4 scroll-animation">
+                <div class="card h-100">
+                    <div style="background: linear-gradient(135deg, #0066ff 0%, #00d4ff 100%); height: 250px; display: flex; align-items: center; justify-content: center; color: white;">
+                        <i class="fas fa-shield-alt fa-5x"></i>
+                    </div>
+                    <div class="card-body">
+                        <span class="badge bg-danger mb-2">Security</span>
+                        <h4 class="card-title">Security Compliance Project</h4>
+                        <p class="text-muted mb-3">Confidential Client</p>
+                        <p class="card-text"><strong>Challenge:</strong> Needed SOC 2 compliance for infrastructure and applications.</p>
+                        <p class="card-text"><strong>Solution:</strong> Implemented security best practices, automated vulnerability scanning, and compliance monitoring.</p>
+                        <p class="card-text"><strong>Results:</strong></p>
+                        <ul>
+                            <li>Achieved SOC 2 certification</li>
+                            <li>Automated security scanning</li>
+                            <li>99% vulnerability remediation</li>
+                        </ul>
+                        <div class="mt-3">
+                            <span class="badge bg-secondary me-1">AWS Security Hub</span>
+                            <span class="badge bg-secondary me-1">Vault</span>
+                            <span class="badge bg-secondary me-1">Falco</span>
+                            <span class="badge bg-secondary me-1">SIEM</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Project 6 -->
+            <div class="col-md-6 mb-4 scroll-animation">
+                <div class="card h-100">
+                    <div style="background: linear-gradient(135deg, #00d4ff 0%, #0066ff 100%); height: 250px; display: flex; align-items: center; justify-content: center; color: white;">
+                        <i class="fas fa-database fa-5x"></i>
+                    </div>
+                    <div class="card-body">
+                        <span class="badge bg-primary mb-2">Database</span>
+                        <h4 class="card-title">Database Performance Optimization</h4>
+                        <p class="text-muted mb-3">Media Streaming Platform</p>
+                        <p class="card-text"><strong>Challenge:</strong> Database bottlenecks causing slow response times during peak hours.</p>
+                        <p class="card-text"><strong>Solution:</strong> Optimized queries, implemented caching, and set up database replication.</p>
+                        <p class="card-text"><strong>Results:</strong></p>
+                        <ul>
+                            <li>85% faster query performance</li>
+                            <li>High availability setup</li>
+                            <li>Handles 10x more traffic</li>
+                        </ul>
+                        <div class="mt-3">
+                            <span class="badge bg-secondary me-1">PostgreSQL</span>
+                            <span class="badge bg-secondary me-1">Redis</span>
+                            <span class="badge bg-secondary me-1">ProxySQL</span>
+                            <span class="badge bg-secondary me-1">Cassandra</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- CTA -->
+    <section class="py-5" style="background: linear-gradient(135deg, #0066ff 0%, #00d4ff 100%); color: white;">
+        <div class="container text-center">
+            <h2 class="mb-4">Ready to Be Our Next Success Story?</h2>
+            <p class="lead mb-4">Let's discuss how we can transform your infrastructure</p>
+            <a href="/contact" class="btn btn-light btn-lg">Start Your Project</a>
+        </div>
+    </section>
+
+    <%- include('partials/footer') %>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/js/main.js"></script>
+</body>
+</html>

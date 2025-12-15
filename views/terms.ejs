@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Code0.space</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <%- include('partials/navbar') %>
+    
+    <div style="padding-top: 100px;"></div>
+    
+    <section class="py-5" style="background: linear-gradient(135deg, #0066ff 0%, #00d4ff 100%); color: white;">
+        <div class="container text-center">
+            <h1 class="display-4 mb-3 scroll-animation">Terms & Conditions</h1>
+            <p class="lead scroll-animation">Last Updated: December 14, 2024</p>
+        </div>
+    </section>
+
+    <section class="container my-5">
+        <div class="row justify-content-center">
+            <div class="col-lg-10">
+                <div class="scroll-animation">
+                    <h2>1. Agreement to Terms</h2>
+                    <p>By accessing and using the services provided by Code0.space ("we," "us," or "our"), you agree to be bound by these Terms and Conditions. If you do not agree to these terms, please do not use our services.</p>
+
+                    <h2 class="mt-5">2. Services Description</h2>
+                    <p>Code0.space provides DevOps consulting, cloud infrastructure management, CI/CD pipeline setup, and related technology services. Our services include but are not limited to:</p>
+                    <ul>
+                        <li>Cloud infrastructure setup and management</li>
+                        <li>CI/CD pipeline implementation</li>
+                        <li>Containerization and orchestration</li>
+                        <li>Monitoring and performance optimization</li>
+                        <li>Security audits and compliance</li>
+                        <li>24/7 technical support</li>
+                    </ul>
+
+                    <h2 class="mt-5">3. User Responsibilities</h2>
+                    <p>As a user of our services, you agree to:</p>
+                    <ul>
+                        <li>Provide accurate and complete information when requested</li>
+                        <li>Maintain the confidentiality of your account credentials</li>
+                        <li>Notify us immediately of any unauthorized access to your account</li>
+                        <li>Use our services in compliance with all applicable laws and regulations</li>
+                        <li>Not engage in any activity that could harm our systems or other users</li>
+                    </ul>
+
+                    <h2 class="mt-5">4. Payment Terms</h2>
+                    <p>Payment terms for our services are as follows:</p>
+                    <ul>
+                        <li>All prices are quoted in Pakistani Rupees (PKR) unless otherwise stated</li>
+                        <li>Payment is due according to the invoice terms, typically within 7 days</li>
+                        <li>We accept payments via JazzCash, EasyPaisa, Bank Transfer, and PayPal</li>
+                        <li>Late payments may result in service suspension</li>
+                        <li>Refunds are subject to our refund policy</li>
+                    </ul>
+
+                    <h2 class="mt-5">5. Service Level Agreement</h2>
+                    <p>We strive to provide reliable services with the following commitments:</p>
+                    <ul>
+                        <li>99.9% uptime for managed infrastructure (excluding scheduled maintenance)</li>
+                        <li>24/7 support for Premium plan clients</li>
+                        <li>Business hours support (9 AM - 6 PM PKT) for Basic and Standard plans</li>
+                        <li>Response time varies by plan tier</li>
+                    </ul>
+
+                    <h2 class="mt-5">6. Intellectual Property</h2>
+                    <p>All intellectual property rights in our services, including software, documentation, and methodologies, remain our property. Custom code developed specifically for your project will be licensed to you upon full payment.</p>
+
+                    <h2 class="mt-5">7. Confidentiality</h2>
+                    <p>We respect the confidentiality of your data and information. We will not disclose any confidential information to third parties without your consent, except as required by law.</p>
+
+                    <h2 class="mt-5">8. Limitation of Liability</h2>
+                    <p>To the maximum extent permitted by law, Code0.space shall not be liable for any indirect, incidental, special, consequential, or punitive damages, including loss of profits, data, or business opportunities.</p>
+
+                    <h2 class="mt-5">9. Termination</h2>
+                    <p>Either party may terminate services with 30 days written notice. Immediate termination may occur if:</p>
+                    <ul>
+                        <li>Payment obligations are not met</li>
+                        <li>Terms are violated</li>
+                        <li>Illegal activities are detected</li>
+                    </ul>
+
+                    <h2 class="mt-5">10. Changes to Terms</h2>
+                    <p>We reserve the right to modify these terms at any time. Continued use of our services after changes constitutes acceptance of the modified terms.</p>
+
+                    <h2 class="mt-5">11. Governing Law</h2>
+                    <p>These terms shall be governed by and construed in accordance with the laws of Pakistan.</p>
+
+                    <div class="card mt-5 p-4" style="background-color: #f8f9fa;">
+                        <h5>Questions About Terms?</h5>
+                        <p class="mb-2">If you have any questions about these Terms & Conditions, please contact us:</p>
+                        <p class="mb-1"><i class="fas fa-envelope me-2"></i><a href="mailto:info@code0.space">info@code0.space</a></p>
+                        <p class="mb-0"><i class="fas fa-phone me-2"></i><a href="tel:+923365032557">+92 336 5032557</a></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <%- include('partials/footer') %>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/js/main.js"></script>
+</body>
+</html>

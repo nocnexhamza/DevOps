@@ -1,0 +1,36 @@
+<div class="sidebar">
+    <div class="sidebar-header">
+        <h4 class="mb-0"><i class="fas fa-code me-2"></i>Code0.space</h4>
+        <small>Client Portal</small>
+    </div>
+    <div class="sidebar-menu">
+        <a href="/client/dashboard" class="menu-item <%= pageTitle === 'Dashboard' ? 'active' : '' %>">
+            <i class="fas fa-home"></i> Dashboard
+        </a>
+        <a href="/client/projects" class="menu-item <%= pageTitle === 'Projects' ? 'active' : '' %>">
+            <i class="fas fa-project-diagram"></i> Projects
+        </a>
+        <a href="/client/invoices" class="menu-item <%= pageTitle === 'Invoices' ? 'active' : '' %>">
+            <i class="fas fa-file-invoice"></i> Invoices
+        </a>
+        <a href="/client/payments" class="menu-item <%= pageTitle === 'Payments' ? 'active' : '' %>">
+            <i class="fas fa-credit-card"></i> Payments
+        </a>
+        <a href="/client/tickets" class="menu-item <%= pageTitle === 'Support Tickets' ? 'active' : '' %>">
+            <i class="fas fa-ticket-alt"></i> Support Tickets
+        </a>
+        <a href="/client/services" class="menu-item <%= pageTitle === 'Services' ? 'active' : '' %>">
+            <i class="fas fa-server"></i> Services
+        </a>
+        <a href="/client/documents" class="menu-item <%= pageTitle === 'Documents' ? 'active' : '' %>">
+            <i class="fas fa-folder"></i> Documents
+        </a>
+        <a href="/client/profile" class="menu-item <%= pageTitle === 'Profile' ? 'active' : '' %>">
+            <i class="fas fa-user"></i> Profile
+        </a>
+        <hr style="border-color: rgba(255,255,255,0.1);">
+        <a href="/client/logout" class="menu-item">
+            <i class="fas fa-sign-out-alt"></i> Logout
+        </a>
+    </div>
+</div>

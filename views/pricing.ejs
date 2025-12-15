@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Code0.space</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <%- include('partials/navbar') %>
+    
+    <div style="padding-top: 100px;"></div>
+    
+    <!-- Pricing Hero -->
+    <section class="py-5" style="background: linear-gradient(135deg, #0066ff 0%, #00d4ff 100%); color: white;">
+        <div class="container text-center">
+            <h1 class="display-4 mb-3 scroll-animation">Transparent Pricing</h1>
+            <p class="lead scroll-animation">Choose the perfect plan for your business needs</p>
+        </div>
+    </section>
+
+    <!-- Pricing Cards -->
+    <section class="container my-5">
+        <div class="row justify-content-center">
+            <div class="col-lg-4 col-md-6 mb-4 scroll-animation">
+                <div class="card pricing-card h-100 text-center">
+                    <div class="card-header">
+                        <i class="fas fa-seedling" style="font-size: 2.5rem; margin-bottom: 10px;"></i>
+                        <h4>Basic</h4>
+                    </div>
+                    <div class="card-body d-flex flex-column">
+                        <div class="mb-4">
+                            <h2 class="display-4" style="color: #0066ff;">$150</h2>
+                            <p class="text-muted">One-time setup</p>
+                        </div>
+                        <ul class="list-unstyled text-start mb-4">
+                            <li class="mb-3"><i class="fas fa-check text-success me-2"></i> Initial assessment</li>
+                            <li class="mb-3"><i class="fas fa-check text-success me-2"></i> Basic automation setup</li>
+                            <li class="mb-3"><i class="fas fa-check text-success me-2"></i> 2 hours of support</li>
+                            <li class="mb-3"><i class="fas fa-check text-success me-2"></i> Documentation</li>
+                            <li class="mb-3"><i class="fas fa-check text-success me-2"></i> Email support</li>
+                        </ul>
+                        <div class="mt-auto">
+                            <p class="mb-3"><i class="fas fa-clock text-primary"></i> <strong>Delivery:</strong> 3-5 days</p>
+                            <a href="/contact" class="btn btn-outline-primary btn-lg w-100">Get Started</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-4 col-md-6 mb-4 scroll-animation">
+                <div class="card pricing-card featured h-100 text-center" style="border: 3px solid #0066ff;">
+                    <div class="position-absolute top-0 start-50 translate-middle">
+                        <span class="badge" style="background: linear-gradient(135deg, #0066ff 0%, #00d4ff 100%); padding: 8px 20px;">POPULAR</span>
+                    </div>
+                    <div class="card-header">
+                        <i class="fas fa-star" style="font-size: 2.5rem; margin-bottom: 10px;"></i>
+                        <h4>Standard</h4>
+                    </div>
+                    <div class="card-body d-flex flex-column">
+                        <div class="mb-4">
+                            <h2 class="display-4" style="color: #0066ff;">$500</h2>
+                            <p class="text-muted">Mid-level project</p>
+                        </div>
+                        <ul class="list-unstyled text-start mb-4">
+                            <li class="mb-3"><i class="fas fa-check text-success me-2"></i> Full CI/CD pipeline</li>
+                            <li class="mb-3"><i class="fas fa-check text-success me-2"></i> Containerization setup</li>
+                            <li class="mb-3"><i class="fas fa-check text-success me-2"></i> Monitoring implementation</li>
+                            <li class="mb-3"><i class="fas fa-check text-success me-2"></i> 5 hours of support</li>
+                            <li class="mb-3"><i class="fas fa-check text-success me-2"></i> Priority support</li>
+                            <li class="mb-3"><i class="fas fa-check text-success me-2"></i> Performance optimization</li>
+                        </ul>
+                        <div class="mt-auto">
+                            <p class="mb-3"><i class="fas fa-clock text-primary"></i> <strong>Delivery:</strong> 7-10 days</p>
+                            <a href="/contact" class="btn btn-primary btn-lg w-100">Get Started</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-4 col-md-6 mb-4 scroll-animation">
+                <div class="card pricing-card h-100 text-center">
+                    <div class="card-header">
+                        <i class="fas fa-crown" style="font-size: 2.5rem; margin-bottom: 10px;"></i>
+                        <h4>Premium</h4>
+                    </div>
+                    <div class="card-body d-flex flex-column">
+                        <div class="mb-4">
+                            <h2 class="display-4" style="color: #0066ff;">$1,200</h2>
+                            <p class="text-muted">Comprehensive solution</p>
+                        </div>
+                        <ul class="list-unstyled text-start mb-4">
+                            <li class="mb-3"><i class="fas fa-check text-success me-2"></i> End-to-end automation</li>
+                            <li class="mb-3"><i class="fas fa-check text-success me-2"></i> Security audits</li>
+                            <li class="mb-3"><i class="fas fa-check text-success me-2"></i> Disaster recovery plan</li>
+                            <li class="mb-3"><i class="fas fa-check text-success me-2"></i> 10 hours of support</li>
+                            <li class="mb-3"><i class="fas fa-check text-success me-2"></i> 24/7 priority support</li>
+                            <li class="mb-3"><i class="fas fa-check text-success me-2"></i> Custom integrations</li>
+                            <li class="mb-3"><i class="fas fa-check text-success me-2"></i> Training sessions</li>
+                        </ul>
+                        <div class="mt-auto">
+                            <p class="mb-3"><i class="fas fa-clock text-primary"></i> <strong>Delivery:</strong> 14-21 days</p>
+                            <a href="/contact" class="btn btn-outline-primary btn-lg w-100">Get Started</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Hourly Rate -->
+    <section class="py-5" style="background-color: #f8f9fa;">
+        <div class="container text-center">
+            <div class="scroll-animation">
+                <i class="fas fa-clock" style="font-size: 4rem; color: #0066ff; margin-bottom: 20px;"></i>
+                <h2 class="mb-3">Flexible Hourly Rate</h2>
+                <h3 class="display-4 mb-3" style="color: #0066ff;">$50<span class="h4 text-muted">/hour</span></h3>
+                <p class="lead mb-4">For ongoing maintenance or custom requests</p>
+                <ul class="list-unstyled mb-4">
+                    <li class="mb-2"><i class="fas fa-check text-success me-2"></i> Pay only for what you need</li>
+                    <li class="mb-2"><i class="fas fa-check text-success me-2"></i> No long-term commitment</li>
+                    <li class="mb-2"><i class="fas fa-check text-success me-2"></i> Flexible scheduling</li>
+                    <li class="mb-2"><i class="fas fa-check text-success me-2"></i> Expert consultation</li>
+                </ul>
+                <a href="/contact" class="btn btn-primary btn-lg">Request a Quote</a>
+            </div>
+        </div>
+    </section>
+
+    <!-- Features Comparison -->
+    <section class="container my-5">
+        <h2 class="text-center section-title scroll-animation">What's Included</h2>
+        <div class="table-responsive mt-5 scroll-animation">
+            <table class="table table-hover">
+                <thead style="background: linear-gradient(135deg, #0066ff 0%, #00d4ff 100%); color: white;">
+                    <tr>
+                        <th>Feature</th>
+                        <th class="text-center">Basic</th>
+                        <th class="text-center">Standard</th>
+                        <th class="text-center">Premium</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><i class="fas fa-code-branch text-primary me-2"></i> CI/CD Pipeline</td>
+                        <td class="text-center"><i class="fas fa-minus text-muted"></i></td>
+                        <td class="text-center"><i class="fas fa-check text-success"></i></td>
+                        <td class="text-center"><i class="fas fa-check text-success"></i></td>
+                    </tr>
+                    <tr>
+                        <td><i class="fab fa-docker text-primary me-2"></i> Containerization</td>
+                        <td class="text-center"><i class="fas fa-minus text-muted"></i></td>
+                        <td class="text-center"><i class="fas fa-check text-success"></i></td>
+                        <td class="text-center"><i class="fas fa-check text-success"></i></td>
+                    </tr>
+                    <tr>
+                        <td><i class="fas fa-shield-alt text-primary me-2"></i> Security Audit</td>
+                        <td class="text-center"><i class="fas fa-minus text-muted"></i></td>
+                        <td class="text-center"><i class="fas fa-minus text-muted"></i></td>
+                        <td class="text-center"><i class="fas fa-check text-success"></i></td>
+                    </tr>
+                    <tr>
+                        <td><i class="fas fa-chart-line text-primary me-2"></i> Monitoring Setup</td>
+                        <td class="text-center"><i class="fas fa-minus text-muted"></i></td>
+                        <td class="text-center"><i class="fas fa-check text-success"></i></td>
+                        <td class="text-center"><i class="fas fa-check text-success"></i></td>
+                    </tr>
+                    <tr>
+                        <td><i class="fas fa-life-ring text-primary me-2"></i> Support Hours</td>
+                        <td class="text-center">2 hours</td>
+                        <td class="text-center">5 hours</td>
+                        <td class="text-center">10 hours</td>
+                    </tr>
+                    <tr>
+                        <td><i class="fas fa-headset text-primary me-2"></i> 24/7 Support</td>
+                        <td class="text-center"><i class="fas fa-minus text-muted"></i></td>
+                        <td class="text-center"><i class="fas fa-minus text-muted"></i></td>
+                        <td class="text-center"><i class="fas fa-check text-success"></i></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="container my-5">
+        <h2 class="text-center section-title scroll-animation">Frequently Asked Questions</h2>
+        <div class="row justify-content-center mt-5">
+            <div class="col-lg-8">
+                <div class="accordion scroll-animation" id="pricingFAQ">
+                    <div class="accordion-item mb-3">
+                        <h2 class="accordion-header">
+                            <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#faq1">
+                                Can I upgrade my plan later?
+                            </button>
+                        </h2>
+                        <div id="faq1" class="accordion-collapse collapse show" data-bs-parent="#pricingFAQ">
+                            <div class="accordion-body">
+                                Yes! You can upgrade to any plan at any time. We'll credit your previous payment towards the new plan.
+                            </div>
+                        </div>
+                    </div>
+                    <div class="accordion-item mb-3">
+                        <h2 class="accordion-header">
+                            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq2">
+                                What if I need more hours?
+                            </button>
+                        </h2>
+                        <div id="faq2" class="accordion-collapse collapse" data-bs-parent="#pricingFAQ">
+                            <div class="accordion-body">
+                                Additional hours can be purchased at our hourly rate of $50/hour. We're flexible and can accommodate your needs.
+                            </div>
+                        </div>
+                    </div>
+                    <div class="accordion-item mb-3">
+                        <h2 class="accordion-header">
+                            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq3">
+                                Do you offer custom packages?
+                            </button>
+                        </h2>
+                        <div id="faq3" class="accordion-collapse collapse" data-bs-parent="#pricingFAQ">
+                            <div class="accordion-body">
+                                Absolutely! Contact us to discuss your specific requirements, and we'll create a tailored solution for your business.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <%- include('partials/footer') %>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/js/main.js"></script>
+</body>
+</html>
