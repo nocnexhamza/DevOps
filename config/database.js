@@ -1,10 +1,10 @@
 const mysql = require('mysql2/promise');
 
-// Create connection pool
+// Create connection pool using environment variables
 const pool = mysql.createPool({
     host: process.env.DB_HOST || 'localhost',
     user: process.env.DB_USER || 'root',
-    password: process.env.DB_PASSWORD || 'Rtnafd!@ad%^ad987',
+    password: process.env.DB_PASSWORD,
     database: process.env.DB_NAME || 'code0space_db',
     waitForConnections: true,
     connectionLimit: 10,

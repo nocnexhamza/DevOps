@@ -1,3 +1,6 @@
+// Load environment variables FIRST
+require('dotenv').config();
+
 const express = require('express');
 const path = require('path');
 const bodyParser = require('body-parser');
@@ -5,40 +8,90 @@ const nodemailer = require('nodemailer');
 const session = require('express-session');
 const flash = require('connect-flash');
 const bcrypt = require('bcryptjs');
+const helmet = require('helmet');
+const rateLimit = require('express-rate-limit');
+const cookieParser = require('cookie-parser');
 const db = require('./config/database');
 const { isAuthenticated, isAdmin, redirectIfAuthenticated } = require('./middleware/auth');
+const csrf = require('csurf');
+
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// Middleware
-//app.use(bodyParser.urlencoded({ extended: true }));
-//app.use(bodyParser.json());
-//app.use(express.static('public'));
-//app.set('view engine', 'ejs');
-//app.set('views', path.join(__dirname, 'views'));
+// ==================== SECURITY MIDDLEWARE ====================
 
-// 1. Body parsers FIRST
+// Helmet - Security headers (configured for EJS with inline scripts)
+app.use(helmet({
+    contentSecurityPolicy: {
+        directives: {
+            defaultSrc: ["'self'"],
+            scriptSrc: ["'self'", "'unsafe-inline'", "cdn.jsdelivr.net", "cdnjs.cloudflare.com"],
+            styleSrc: ["'self'", "'unsafe-inline'", "cdn.jsdelivr.net", "cdnjs.cloudflare.com", "fonts.googleapis.com"],
+            fontSrc: ["'self'", "cdnjs.cloudflare.com", "fonts.gstatic.com"],
+            imgSrc: ["'self'", "data:", "https:"],
+            connectSrc: ["'self'"]
+        }
+    },
+    crossOriginEmbedderPolicy: false
+}));
+
+// Rate limiting - General requests
+const generalLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    max: 100, // Limit each IP to 100 requests per windowMs
+    message: 'Too many requests from this IP, please try again later.',
+    standardHeaders: true,
+    legacyHeaders: false
+});
+
+// Rate limiting - Auth routes (stricter)
+const authLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    max: 10, // Limit each IP to 10 login attempts per 15 minutes
+    message: 'Too many login attempts, please try again after 15 minutes.',
+    standardHeaders: true,
+    legacyHeaders: false
+});
+
+// Apply general rate limiter to all requests
+app.use(generalLimiter);
+
+// ==================== BODY PARSERS & STATIC FILES ====================
+
+app.use(cookieParser());
 app.use(bodyParser.urlencoded({ extended: true }));
 app.use(bodyParser.json());
 app.use(express.static('public'));
 
-// 2. View engine
+// View engine
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 
-// 3. SESSION BEFORE FLASH
+// ==================== SESSION CONFIGURATION ====================
+
 app.use(session({
-    secret: 'your-secret-key',
+    secret: process.env.SESSION_SECRET || 'fallback-secret-change-in-production',
     resave: false,
     saveUninitialized: false,
-    cookie: { maxAge: 24 * 60 * 60 * 1000 }
+    cookie: {
+        maxAge: 24 * 60 * 60 * 1000, // 24 hours
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production', // Use secure cookies in production
+        sameSite: 'lax'
+    }
 }));
 
-// 4. FLASH AFTER SESSION
+// Flash messages
 app.use(flash());
 
-// 5. GLOBAL VARIABLES AFTER FLASH
+// ==================== CSRF PROTECTION ====================
+
+// Setup CSRF protection using csurf
+const csrfProtection = csrf({ cookie: false }); // Use session-based CSRF
+
+// ==================== GLOBAL VARIABLES FOR VIEWS ====================
+
 app.use((req, res, next) => {
     res.locals.success = req.flash('success');
     res.locals.error = req.flash('error');
@@ -51,31 +104,23 @@ app.use((req, res, next) => {
     next();
 });
 
-
-// Session configuration
-app.use(session({
-    secret: 'your-secret-key-change-this-in-production',
-    resave: false,
-    saveUninitialized: false,
-    cookie: {
-        maxAge: 24 * 60 * 60 * 1000 // 24 hours
-    }
-}));
-
-// Flash messages
-app.use(flash());
-
-// Global variables for views
+// Apply CSRF protection to all routes and make token available
+app.use(csrfProtection);
 app.use((req, res, next) => {
-    res.locals.success = req.flash('success');
-    res.locals.error = req.flash('error');
-    res.locals.user = req.session.userId ? {
-        id: req.session.userId,
-        email: req.session.userEmail,
-        name: req.session.userName,
-        role: req.session.role
-    } : null;
+    res.locals.csrfToken = req.csrfToken();
     next();
+});
+
+// ==================== EMAIL TRANSPORTER ====================
+
+const transporter = nodemailer.createTransport({
+    host: process.env.SMTP_HOST || 'smtp.gmail.com',
+    port: process.env.SMTP_PORT || 587,
+    secure: false,
+    auth: {
+        user: process.env.SMTP_USER,
+        pass: process.env.SMTP_PASS
+    }
 });
 
 // ==================== PUBLIC ROUTES ====================
@@ -144,21 +189,14 @@ app.get('/payment-methods', (req, res) => {
     res.render('payment-methods', { pageTitle: 'Payment Methods' });
 });
 
-// Contact form handler
+// Contact form handler (with CSRF protection)
 app.post('/contact', async (req, res) => {
     const { name, email, message } = req.body;
 
-    const transporter = nodemailer.createTransport({
-        service: 'gmail',
-        auth: {
-            user: 'info@code0.space',
-            pass: 'your-app-password'
-        }
-    });
-
     const mailOptions = {
-        from: email,
-        to: 'info@code0.space',
+        from: process.env.SMTP_FROM || 'noreply@code0.space',
+        replyTo: email,
+        to: process.env.SMTP_USER || 'info@code0.space',
         subject: 'New Contact Form Submission from Code0.space',
         html: `
             <h2>New Contact Form Submission</h2>
@@ -173,6 +211,7 @@ app.post('/contact', async (req, res) => {
         await transporter.sendMail(mailOptions);
         res.json({ success: true, message: 'Message sent successfully!' });
     } catch (error) {
+        console.error('Email error:', error);
         res.json({ success: false, message: 'Error sending message. Please try again.' });
     }
 });
@@ -184,8 +223,44 @@ app.get('/client/login', redirectIfAuthenticated, (req, res) => {
     res.render('client/login', { pageTitle: 'Client Login' });
 });
 
-// Login POST
-app.post('/client/login', async (req, res) => {
+// Register Page
+app.get('/client/register', redirectIfAuthenticated, (req, res) => {
+    res.render('client/register', { pageTitle: 'Register' });
+});
+
+// Register POST (with rate limiting and CSRF protection)
+app.post('/client/register', authLimiter, async (req, res) => {
+    const { full_name, email, password, company_name, phone } = req.body;
+
+    try {
+        // Check if user already exists
+        const [existingUsers] = await db.query('SELECT * FROM users WHERE email = ?', [email]);
+
+        if (existingUsers.length > 0) {
+            req.flash('error', 'Email already registered');
+            return res.redirect('/client/register');
+        }
+
+        // Hash password
+        const hashedPassword = await bcrypt.hash(password, 10);
+
+        // Insert new user
+        await db.query(
+            'INSERT INTO users (full_name, email, password, company_name, phone, role, status) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            [full_name, email, hashedPassword, company_name || null, phone || null, 'client', 'active']
+        );
+
+        req.flash('success', 'Registration successful! Please login.');
+        res.redirect('/client/login');
+    } catch (error) {
+        console.error(error);
+        req.flash('error', 'Registration failed. Please try again.');
+        res.redirect('/client/register');
+    }
+});
+
+// Login POST (with rate limiting and CSRF protection)
+app.post('/client/login', authLimiter, async (req, res) => {
     const { email, password } = req.body;
 
     try {
@@ -215,68 +290,18 @@ app.post('/client/login', async (req, res) => {
         req.session.userName = user.full_name;
         req.session.role = user.role;
 
-        // Update last login
-        await db.query('UPDATE users SET last_login = NOW() WHERE id = ?', [user.id]);
-
         // Log activity
         await db.query(
-            'INSERT INTO activity_logs (user_id, action, description, ip_address) VALUES (?, ?, ?, ?)',
-            [user.id, 'login', 'User logged in', req.ip]
+            'INSERT INTO activity_logs (user_id, action, description) VALUES (?, ?, ?)',
+            [user.id, 'login', 'User logged in']
         );
 
-        req.flash('success', 'Welcome back, ' + user.full_name);
+        req.flash('success', 'Welcome back!');
         res.redirect('/client/dashboard');
     } catch (error) {
         console.error(error);
-        req.flash('error', 'An error occurred. Please try again.');
+        req.flash('error', 'Login failed. Please try again.');
         res.redirect('/client/login');
-    }
-});
-
-// Register Page
-app.get('/client/register', redirectIfAuthenticated, (req, res) => {
-    res.render('client/register', { pageTitle: 'Client Registration' });
-});
-
-// Register POST
-app.post('/client/register', async (req, res) => {
-    const { full_name, email, password, confirm_password, company_name, phone } = req.body;
-
-    try {
-        // Validation
-        if (password !== confirm_password) {
-            req.flash('error', 'Passwords do not match');
-            return res.redirect('/client/register');
-        }
-
-        // Check if user exists
-        const [existingUsers] = await db.query('SELECT id FROM users WHERE email = ?', [email]);
-        if (existingUsers.length > 0) {
-            req.flash('error', 'Email already registered');
-            return res.redirect('/client/register');
-        }
-
-        // Hash password
-        const hashedPassword = await bcrypt.hash(password, 10);
-
-        // Insert user
-        const [result] = await db.query(
-            'INSERT INTO users (email, password, full_name, company_name, phone, role) VALUES (?, ?, ?, ?, ?, ?)',
-            [email, hashedPassword, full_name, company_name, phone, 'client']
-        );
-
-        // Log activity
-        await db.query(
-            'INSERT INTO activity_logs (user_id, action, description, ip_address) VALUES (?, ?, ?, ?)',
-            [result.insertId, 'register', 'New user registered', req.ip]
-        );
-
-        req.flash('success', 'Registration successful! Please login.');
-        res.redirect('/client/login');
-    } catch (error) {
-        console.error(error);
-        req.flash('error', 'An error occurred. Please try again.');
-        res.redirect('/client/register');
     }
 });
 
@@ -285,52 +310,85 @@ app.get('/client/dashboard', isAuthenticated, async (req, res) => {
     try {
         const userId = req.session.userId;
 
-        // Get user stats
-        const [projects] = await db.query(
-            'SELECT COUNT(*) as total, SUM(CASE WHEN status = "in_progress" THEN 1 ELSE 0 END) as active FROM projects WHERE user_id = ?',
+        // Get project statistics
+        const [totalProjects] = await db.query(
+            'SELECT COUNT(*) as count FROM projects WHERE user_id = ?',
+            [userId]
+        );
+        const [activeProjects] = await db.query(
+            'SELECT COUNT(*) as count FROM projects WHERE user_id = ? AND status = "in_progress"',
             [userId]
         );
 
-        const [invoices] = await db.query(
-            'SELECT COUNT(*) as total, SUM(CASE WHEN status = "unpaid" THEN 1 ELSE 0 END) as unpaid, SUM(total) as total_amount FROM invoices WHERE user_id = ?',
+        // Get invoice statistics
+        const [totalInvoices] = await db.query(
+            'SELECT COUNT(*) as count FROM invoices WHERE user_id = ?',
+            [userId]
+        );
+        const [unpaidInvoices] = await db.query(
+            'SELECT COUNT(*) as count FROM invoices WHERE user_id = ? AND status = "unpaid"',
             [userId]
         );
 
-        const [tickets] = await db.query(
-            'SELECT COUNT(*) as total, SUM(CASE WHEN status = "open" THEN 1 ELSE 0 END) as open FROM support_tickets WHERE user_id = ?',
+        // Get ticket statistics
+        const [totalTickets] = await db.query(
+            'SELECT COUNT(*) as count FROM support_tickets WHERE user_id = ?',
+            [userId]
+        );
+        const [openTickets] = await db.query(
+            'SELECT COUNT(*) as count FROM support_tickets WHERE user_id = ? AND status = "open"',
             [userId]
         );
 
-        const [services] = await db.query(
-            'SELECT COUNT(*) as total FROM services WHERE user_id = ? AND status = "active"',
+        // Get services count
+        const [totalServices] = await db.query(
+            'SELECT COUNT(*) as count FROM services WHERE user_id = ? AND status = "active"',
             [userId]
         );
 
-        // Recent projects
+        // Get recent projects
         const [recentProjects] = await db.query(
             'SELECT * FROM projects WHERE user_id = ? ORDER BY created_at DESC LIMIT 5',
             [userId]
         );
 
-        // Recent invoices
+        // Get recent invoices
         const [recentInvoices] = await db.query(
             'SELECT * FROM invoices WHERE user_id = ? ORDER BY created_at DESC LIMIT 5',
             [userId]
         );
 
-        // Notifications
-        const [notifications] = await db.query(
-            'SELECT * FROM notifications WHERE user_id = ? AND is_read = 0 ORDER BY created_at DESC LIMIT 5',
-            [userId]
-        );
+        // Get notifications (empty array if no notifications table)
+        let notifications = [];
+        try {
+            const [notifs] = await db.query(
+                'SELECT * FROM notifications WHERE user_id = ? AND is_read = 0 ORDER BY created_at DESC LIMIT 5',
+                [userId]
+            );
+            notifications = notifs;
+        } catch (e) {
+            // Notifications table might not exist, use empty array
+            notifications = [];
+        }
 
         res.render('client/dashboard', {
             pageTitle: 'Dashboard',
             stats: {
-                projects: projects[0],
-                invoices: invoices[0],
-                tickets: tickets[0],
-                services: services[0]
+                projects: {
+                    total: totalProjects[0].count,
+                    active: activeProjects[0].count
+                },
+                invoices: {
+                    total: totalInvoices[0].count,
+                    unpaid: unpaidInvoices[0].count
+                },
+                tickets: {
+                    total: totalTickets[0].count,
+                    open: openTickets[0].count
+                },
+                services: {
+                    total: totalServices[0].count
+                }
             },
             recentProjects,
             recentInvoices,
@@ -339,7 +397,7 @@ app.get('/client/dashboard', isAuthenticated, async (req, res) => {
     } catch (error) {
         console.error(error);
         req.flash('error', 'Error loading dashboard');
-        res.redirect('/');
+        res.redirect('/client/login');
     }
 });
 
@@ -351,7 +409,7 @@ app.get('/client/projects', isAuthenticated, async (req, res) => {
             'SELECT * FROM projects WHERE user_id = ? ORDER BY created_at DESC',
             [userId]
         );
-        
+
         res.render('client/projects', {
             pageTitle: 'Projects',
             projects
@@ -363,33 +421,6 @@ app.get('/client/projects', isAuthenticated, async (req, res) => {
     }
 });
 
-// Single Project View
-app.get('/client/projects/:id', isAuthenticated, async (req, res) => {
-    try {
-        const userId = req.session.userId;
-        const projectId = req.params.id;
-        
-        const [projects] = await db.query(
-            'SELECT * FROM projects WHERE id = ? AND user_id = ?',
-            [projectId, userId]
-        );
-        
-        if (projects.length === 0) {
-            req.flash('error', 'Project not found');
-            return res.redirect('/client/projects');
-        }
-        
-        res.render('client/project-detail', {
-            pageTitle: 'Project Details',
-            project: projects[0]
-        });
-    } catch (error) {
-        console.error(error);
-        req.flash('error', 'Error loading project');
-        res.redirect('/client/projects');
-    }
-});
-
 // Invoices Page
 app.get('/client/invoices', isAuthenticated, async (req, res) => {
     try {
@@ -398,7 +429,7 @@ app.get('/client/invoices', isAuthenticated, async (req, res) => {
             'SELECT * FROM invoices WHERE user_id = ? ORDER BY created_at DESC',
             [userId]
         );
-        
+
         res.render('client/invoices', {
             pageTitle: 'Invoices',
             invoices
@@ -415,30 +446,20 @@ app.get('/client/invoices/:id', isAuthenticated, async (req, res) => {
     try {
         const userId = req.session.userId;
         const invoiceId = req.params.id;
-        
+
         const [invoices] = await db.query(
             'SELECT * FROM invoices WHERE id = ? AND user_id = ?',
             [invoiceId, userId]
         );
-        
+
         if (invoices.length === 0) {
             req.flash('error', 'Invoice not found');
             return res.redirect('/client/invoices');
         }
-        
-        // Get related project if exists
-        const invoice = invoices[0];
-        if (invoice.project_id) {
-            const [projects] = await db.query(
-                'SELECT project_name FROM projects WHERE id = ?',
-                [invoice.project_id]
-            );
-            invoice.project = projects[0];
-        }
-        
+
         res.render('client/invoice-detail', {
             pageTitle: 'Invoice Details',
-            invoice
+            invoice: invoices[0]
         });
     } catch (error) {
         console.error(error);
@@ -447,31 +468,7 @@ app.get('/client/invoices/:id', isAuthenticated, async (req, res) => {
     }
 });
 
-// Payments Page
-app.get('/client/payments', isAuthenticated, async (req, res) => {
-    try {
-        const userId = req.session.userId;
-        const [payments] = await db.query(
-            `SELECT p.*, i.invoice_number, i.total as invoice_total 
-             FROM payments p 
-             LEFT JOIN invoices i ON p.invoice_id = i.id 
-             WHERE p.user_id = ? 
-             ORDER BY p.payment_date DESC`,
-            [userId]
-        );
-        
-        res.render('client/payments', {
-            pageTitle: 'Payments',
-            payments
-        });
-    } catch (error) {
-        console.error(error);
-        req.flash('error', 'Error loading payments');
-        res.redirect('/client/dashboard');
-    }
-});
-
-// Support Tickets Page
+// Tickets Page
 app.get('/client/tickets', isAuthenticated, async (req, res) => {
     try {
         const userId = req.session.userId;
@@ -479,7 +476,7 @@ app.get('/client/tickets', isAuthenticated, async (req, res) => {
             'SELECT * FROM support_tickets WHERE user_id = ? ORDER BY created_at DESC',
             [userId]
         );
-        
+
         res.render('client/tickets', {
             pageTitle: 'Support Tickets',
             tickets
@@ -491,16 +488,15 @@ app.get('/client/tickets', isAuthenticated, async (req, res) => {
     }
 });
 
-// Create New Ticket Page
+// New Ticket Form
 app.get('/client/tickets/new', isAuthenticated, async (req, res) => {
     try {
         const userId = req.session.userId;
-        // Get user's projects for dropdown
         const [projects] = await db.query(
-            'SELECT id, project_name FROM projects WHERE user_id = ? AND status != "cancelled"',
+            'SELECT id, project_name FROM projects WHERE user_id = ?',
             [userId]
         );
-        
+
         res.render('client/ticket-new', {
             pageTitle: 'New Support Ticket',
             projects
@@ -512,22 +508,22 @@ app.get('/client/tickets/new', isAuthenticated, async (req, res) => {
     }
 });
 
-// Create Ticket POST
+// Create Ticket POST (with CSRF protection)
 app.post('/client/tickets/new', isAuthenticated, async (req, res) => {
     try {
         const userId = req.session.userId;
         const { subject, description, priority, category, project_id } = req.body;
-        
+
         // Generate ticket number
         const ticketNumber = 'TKT-' + Date.now();
-        
+
         await db.query(
-            `INSERT INTO support_tickets 
-             (user_id, project_id, ticket_number, subject, description, priority, category, status) 
+            `INSERT INTO support_tickets
+             (user_id, project_id, ticket_number, subject, description, priority, category, status)
              VALUES (?, ?, ?, ?, ?, ?, ?, 'open')`,
             [userId, project_id || null, ticketNumber, subject, description, priority, category]
         );
-        
+
         req.flash('success', 'Support ticket created successfully');
         res.redirect('/client/tickets');
     } catch (error) {
@@ -542,27 +538,27 @@ app.get('/client/tickets/:id', isAuthenticated, async (req, res) => {
     try {
         const userId = req.session.userId;
         const ticketId = req.params.id;
-        
+
         const [tickets] = await db.query(
             'SELECT * FROM support_tickets WHERE id = ? AND user_id = ?',
             [ticketId, userId]
         );
-        
+
         if (tickets.length === 0) {
             req.flash('error', 'Ticket not found');
             return res.redirect('/client/tickets');
         }
-        
+
         // Get ticket replies
         const [replies] = await db.query(
-            `SELECT r.*, u.full_name 
-             FROM ticket_replies r 
-             LEFT JOIN users u ON r.user_id = u.id 
-             WHERE r.ticket_id = ? 
+            `SELECT r.*, u.full_name
+             FROM ticket_replies r
+             LEFT JOIN users u ON r.user_id = u.id
+             WHERE r.ticket_id = ?
              ORDER BY r.created_at ASC`,
             [ticketId]
         );
-        
+
         res.render('client/ticket-detail', {
             pageTitle: 'Ticket Details',
             ticket: tickets[0],
@@ -583,7 +579,7 @@ app.get('/client/services', isAuthenticated, async (req, res) => {
             'SELECT * FROM services WHERE user_id = ? ORDER BY created_at DESC',
             [userId]
         );
-        
+
         res.render('client/services', {
             pageTitle: 'Services',
             services
@@ -595,19 +591,53 @@ app.get('/client/services', isAuthenticated, async (req, res) => {
     }
 });
 
+// Payments Page
+app.get('/client/payments', isAuthenticated, async (req, res) => {
+    try {
+        const userId = req.session.userId;
+        let payments = [];
+
+        try {
+            // Try to get payments - table might not exist or have different structure
+            const [result] = await db.query(
+                `SELECT p.*, i.invoice_number
+                 FROM payments p
+                 LEFT JOIN invoices i ON p.invoice_id = i.id
+                 WHERE p.user_id = ?
+                 ORDER BY p.id DESC`,
+                [userId]
+            );
+            payments = result;
+        } catch (dbError) {
+            // If payments table doesn't exist or has errors, return empty array
+            console.log('Payments table error (may not exist):', dbError.message);
+            payments = [];
+        }
+
+        res.render('client/payments', {
+            pageTitle: 'Payments',
+            payments
+        });
+    } catch (error) {
+        console.error(error);
+        req.flash('error', 'Error loading payments');
+        res.redirect('/client/dashboard');
+    }
+});
+
 // Documents Page
 app.get('/client/documents', isAuthenticated, async (req, res) => {
     try {
         const userId = req.session.userId;
         const [documents] = await db.query(
-            `SELECT d.*, p.project_name 
-             FROM documents d 
-             LEFT JOIN projects p ON d.project_id = p.id 
-             WHERE d.user_id = ? 
+            `SELECT d.*, p.project_name
+             FROM documents d
+             LEFT JOIN projects p ON d.project_id = p.id
+             WHERE d.user_id = ?
              ORDER BY d.uploaded_at DESC`,
             [userId]
         );
-        
+
         res.render('client/documents', {
             pageTitle: 'Documents',
             documents
@@ -627,18 +657,18 @@ app.get('/client/profile', isAuthenticated, async (req, res) => {
             'SELECT * FROM users WHERE id = ?',
             [userId]
         );
-        
+
         if (users.length === 0) {
             req.flash('error', 'User not found');
             return res.redirect('/client/dashboard');
         }
-        
+
         // Get activity logs
         const [activities] = await db.query(
             'SELECT * FROM activity_logs WHERE user_id = ? ORDER BY created_at DESC LIMIT 10',
             [userId]
         );
-        
+
         res.render('client/profile', {
             pageTitle: 'Profile',
             profile: users[0],
@@ -651,28 +681,28 @@ app.get('/client/profile', isAuthenticated, async (req, res) => {
     }
 });
 
-// Update Profile POST
+// Update Profile POST (with CSRF protection)
 app.post('/client/profile/update', isAuthenticated, async (req, res) => {
     try {
         const userId = req.session.userId;
         const { full_name, company_name, phone, address, city, country } = req.body;
-        
+
         await db.query(
-            `UPDATE users 
-             SET full_name = ?, company_name = ?, phone = ?, address = ?, city = ?, country = ? 
+            `UPDATE users
+             SET full_name = ?, company_name = ?, phone = ?, address = ?, city = ?, country = ?
              WHERE id = ?`,
             [full_name, company_name, phone, address, city, country, userId]
         );
-        
+
         // Update session
         req.session.userName = full_name;
-        
+
         // Log activity
         await db.query(
             'INSERT INTO activity_logs (user_id, action, description) VALUES (?, ?, ?)',
             [userId, 'profile_update', 'Profile information updated']
         );
-        
+
         req.flash('success', 'Profile updated successfully');
         res.redirect('/client/profile');
     } catch (error) {
@@ -682,45 +712,45 @@ app.post('/client/profile/update', isAuthenticated, async (req, res) => {
     }
 });
 
-// Change Password POST
+// Change Password POST (with CSRF protection)
 app.post('/client/profile/password', isAuthenticated, async (req, res) => {
     try {
         const userId = req.session.userId;
         const { current_password, new_password, confirm_password } = req.body;
-        
+
         // Get current password hash
         const [users] = await db.query('SELECT password FROM users WHERE id = ?', [userId]);
-        
+
         if (users.length === 0) {
             req.flash('error', 'User not found');
             return res.redirect('/client/profile');
         }
-        
+
         // Verify current password
         const isMatch = await bcrypt.compare(current_password, users[0].password);
         if (!isMatch) {
             req.flash('error', 'Current password is incorrect');
             return res.redirect('/client/profile');
         }
-        
+
         // Check if new passwords match
         if (new_password !== confirm_password) {
             req.flash('error', 'New passwords do not match');
             return res.redirect('/client/profile');
         }
-        
+
         // Hash new password
         const hashedPassword = await bcrypt.hash(new_password, 10);
-        
+
         // Update password
         await db.query('UPDATE users SET password = ? WHERE id = ?', [hashedPassword, userId]);
-        
+
         // Log activity
         await db.query(
             'INSERT INTO activity_logs (user_id, action, description) VALUES (?, ?, ?)',
             [userId, 'password_change', 'Password changed']
         );
-        
+
         req.flash('success', 'Password changed successfully');
         res.redirect('/client/profile');
     } catch (error) {
@@ -733,13 +763,35 @@ app.post('/client/profile/password', isAuthenticated, async (req, res) => {
 
 // Logout
 app.get('/client/logout', (req, res) => {
-    req.session.destroy();
-    req.flash('success', 'Logged out successfully');
-    res.redirect('/client/login');
+    req.session.destroy((err) => {
+        if (err) {
+            console.error('Session destruction error:', err);
+        }
+        res.redirect('/client/login');
+    });
+});
+
+// ==================== ERROR HANDLING ====================
+
+// CSRF Error Handler
+app.use((err, req, res, next) => {
+    if (err.code === 'EBADCSRFTOKEN') {
+        req.flash('error', 'Form has expired. Please try again.');
+        const redirectUrl = req.get('Referrer') || '/';
+        return res.redirect(redirectUrl);
+    }
+    next(err);
+});
+
+// General Error Handler
+app.use((err, req, res, next) => {
+    console.error(err.stack);
+    res.status(500).send('Something went wrong!');
 });
 
 // ==================== START SERVER ====================
 
 app.listen(PORT, () => {
     console.log(`Server running on http://localhost:${PORT}`);
+    console.log(`Environment: ${process.env.NODE_ENV || 'development'}`);
 });

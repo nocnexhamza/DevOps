@@ -29,7 +29,8 @@
                 <div class="card">
                     <div class="card-body p-5">
                         <h3 class="mb-4">Send Us a Message</h3>
-                        <form id="contactForm">
+                        <form id="contactForm" data-csrf="<%= csrfToken %>">
+                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                             <div class="row">
                                 <div class="col-md-6 mb-4">
                                     <label for="name" class="form-label">

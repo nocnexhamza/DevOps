@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Code0.space Client Area</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #0066ff;
+            --secondary: #00d4ff;
+            --sidebar-bg: #1a1a2e;
+            --sidebar-hover: #2d2d44;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f8f9fa;
+        }
+        .sidebar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 100vh;
+            width: 260px;
+            background: var(--sidebar-bg);
+            color: white;
+            overflow-y: auto;
+            z-index: 1000;
+        }
+        .sidebar-header {
+            padding: 20px;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            text-align: center;
+        }
+        .sidebar-menu {
+            padding: 20px 0;
+        }
+        .menu-item {
+            padding: 12px 20px;
+            color: #aaa;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            transition: all 0.3s;
+        }
+        .menu-item:hover, .menu-item.active {
+            background: var(--sidebar-hover);
+            color: white;
+            border-left: 4px solid var(--primary);
+        }
+        .menu-item i {
+            width: 30px;
+            margin-right: 10px;
+        }
+        .main-content {
+            margin-left: 260px;
+            padding: 20px;
+            min-height: 100vh;
+        }
+        .top-bar {
+            background: white;
+            padding: 15px 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .stat-card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 2px 15px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            transition: all 0.3s;
+        }
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 5px 25px rgba(0,102,255,0.2);
+        }
+        .stat-icon {
+            width: 50px;
+            height: 50px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+        }
+        .table-card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 2px 15px rgba(0,0,0,0.1);
+        }
+        .table-card .table {
+            margin-bottom: 0;
+        }
+        .table-card .table th {
+            border-top: none;
+            font-weight: 600;
+            color: #666;
+            font-size: 13px;
+            text-transform: uppercase;
+        }
+        .table-card .table td {
+            vertical-align: middle;
+            padding: 15px 10px;
+        }
+        .status-badge {
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .payment-method-badge {
+            padding: 4px 10px;
+            border-radius: 15px;
+            font-size: 11px;
+            font-weight: 600;
+            background: rgba(0,102,255,0.1);
+            color: var(--primary);
+        }
+        .amount {
+            font-weight: 700;
+            font-size: 16px;
+            color: var(--primary);
+        }
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+        }
+        .empty-state i {
+            font-size: 80px;
+            color: #ddd;
+            margin-bottom: 20px;
+        }
+        .btn-gradient {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            border: none;
+            color: white;
+            padding: 10px 25px;
+            border-radius: 25px;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+        .btn-gradient:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(0,102,255,0.4);
+            color: white;
+        }
+        .total-amount {
+            font-size: 2rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        @media (max-width: 768px) {
+            .sidebar {
+                width: 100%;
+                height: auto;
+                position: relative;
+            }
+            .main-content {
+                margin-left: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <%- include('partials/client-sidebar') %>
+
+    <div class="main-content">
+        <div class="top-bar">
+            <div>
+                <h4 class="mb-0"><i class="fas fa-credit-card text-primary me-2"></i>Payments</h4>
+                <small class="text-muted">View your payment history</small>
+            </div>
+            <div>
+                <img src="https://ui-avatars.com/api/?name=<%= user.name %>&background=0066ff&color=fff"
+                     class="rounded-circle" width="40" height="40" alt="Avatar">
+            </div>
+        </div>
+
+        <% if (success && success.length > 0) { %>
+            <div class="alert alert-success alert-dismissible fade show">
+                <i class="fas fa-check-circle me-2"></i><%= success %>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        <% } %>
+
+        <% if (error && error.length > 0) { %>
+            <div class="alert alert-danger alert-dismissible fade show">
+                <i class="fas fa-exclamation-circle me-2"></i><%= error %>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        <% } %>
+
+        <!-- Stats Cards -->
+        <div class="row mb-4">
+            <div class="col-md-4">
+                <div class="stat-card">
+                    <div class="d-flex align-items-center">
+                        <div class="stat-icon me-3" style="background: rgba(40,167,69,0.1); color: #28a745;">
+                            <i class="fas fa-check-circle"></i>
+                        </div>
+                        <div>
+                            <h3 class="mb-0"><%= payments.length %></h3>
+                            <small class="text-muted">Total Payments</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="stat-card">
+                    <div class="d-flex align-items-center">
+                        <div class="stat-icon me-3" style="background: rgba(0,102,255,0.1); color: #0066ff;">
+                            <i class="fas fa-wallet"></i>
+                        </div>
+                        <div>
+                            <h3 class="mb-0">PKR <%= payments.reduce((sum, p) => sum + (p.amount || 0), 0).toLocaleString() %></h3>
+                            <small class="text-muted">Total Paid</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="stat-card">
+                    <div class="d-flex align-items-center">
+                        <div class="stat-icon me-3" style="background: rgba(0,212,255,0.1); color: #00d4ff;">
+                            <i class="fas fa-calendar-check"></i>
+                        </div>
+                        <div>
+                            <h3 class="mb-0">
+                                <% if (payments.length > 0) { %>
+                                    <%= new Date(payments[0].created_at).toLocaleDateString() %>
+                                <% } else { %>
+                                    -
+                                <% } %>
+                            </h3>
+                            <small class="text-muted">Last Payment</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Payments Table -->
+        <div class="table-card">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h5 class="mb-0">Payment History</h5>
+            </div>
+
+            <% if (payments.length > 0) { %>
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Transaction ID</th>
+                                <th>Invoice</th>
+                                <th>Amount</th>
+                                <th>Method</th>
+                                <th>Date</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <% payments.forEach(payment => { %>
+                                <tr>
+                                    <td>
+                                        <strong class="text-primary"><%= payment.transaction_id || '#' + payment.id %></strong>
+                                    </td>
+                                    <td>
+                                        <% if (payment.invoice_number) { %>
+                                            <a href="/client/invoices/<%= payment.invoice_id %>" class="text-decoration-none">
+                                                <i class="fas fa-file-invoice me-1"></i>#<%= payment.invoice_number %>
+                                            </a>
+                                        <% } else { %>
+                                            <span class="text-muted">-</span>
+                                        <% } %>
+                                    </td>
+                                    <td>
+                                        <span class="amount">PKR <%= payment.amount ? payment.amount.toLocaleString() : '0' %></span>
+                                    </td>
+                                    <td>
+                                        <span class="payment-method-badge">
+                                            <% if (payment.payment_method === 'bank_transfer') { %>
+                                                <i class="fas fa-university me-1"></i>Bank Transfer
+                                            <% } else if (payment.payment_method === 'jazzcash') { %>
+                                                <i class="fas fa-mobile-alt me-1"></i>JazzCash
+                                            <% } else if (payment.payment_method === 'easypaisa') { %>
+                                                <i class="fas fa-mobile-alt me-1"></i>Easypaisa
+                                            <% } else if (payment.payment_method === 'card') { %>
+                                                <i class="fas fa-credit-card me-1"></i>Card
+                                            <% } else { %>
+                                                <i class="fas fa-money-bill me-1"></i><%= payment.payment_method || 'Other' %>
+                                            <% } %>
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <i class="fas fa-calendar-alt text-muted me-1"></i>
+                                        <%= new Date(payment.created_at).toLocaleDateString() %>
+                                    </td>
+                                    <td>
+                                        <% if (payment.status === 'completed' || payment.status === 'success') { %>
+                                            <span class="status-badge" style="background: rgba(40,167,69,0.1); color: #28a745;">
+                                                <i class="fas fa-check-circle me-1"></i>Completed
+                                            </span>
+                                        <% } else if (payment.status === 'pending') { %>
+                                            <span class="status-badge" style="background: rgba(255,193,7,0.1); color: #ffc107;">
+                                                <i class="fas fa-clock me-1"></i>Pending
+                                            </span>
+                                        <% } else if (payment.status === 'failed') { %>
+                                            <span class="status-badge" style="background: rgba(220,53,69,0.1); color: #dc3545;">
+                                                <i class="fas fa-times-circle me-1"></i>Failed
+                                            </span>
+                                        <% } else { %>
+                                            <span class="status-badge" style="background: rgba(108,117,125,0.1); color: #6c757d;">
+                                                <%= payment.status %>
+                                            </span>
+                                        <% } %>
+                                    </td>
+                                </tr>
+                            <% }); %>
+                        </tbody>
+                    </table>
+                </div>
+            <% } else { %>
+                <div class="empty-state">
+                    <i class="fas fa-credit-card"></i>
+                    <h4>No Payments Yet</h4>
+                    <p class="text-muted">Your payment history will appear here once you make a payment.</p>
+                    <a href="/client/invoices" class="btn btn-gradient">
+                        <i class="fas fa-file-invoice me-2"></i>View Invoices
+                    </a>
+                </div>
+            <% } %>
+        </div>
+
+        <!-- Payment Methods Info -->
+        <div class="row mt-4">
+            <div class="col-12">
+                <div class="stat-card">
+                    <h5 class="mb-4"><i class="fas fa-info-circle text-primary me-2"></i>Accepted Payment Methods</h5>
+                    <div class="row">
+                        <div class="col-md-3 mb-3">
+                            <div class="d-flex align-items-center p-3 rounded" style="background: rgba(0,102,255,0.05);">
+                                <i class="fas fa-university fa-2x text-primary me-3"></i>
+                                <div>
+                                    <strong>Bank Transfer</strong>
+                                    <br><small class="text-muted">Direct bank deposit</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <div class="d-flex align-items-center p-3 rounded" style="background: rgba(220,53,69,0.05);">
+                                <i class="fas fa-mobile-alt fa-2x text-danger me-3"></i>
+                                <div>
+                                    <strong>JazzCash</strong>
+                                    <br><small class="text-muted">Mobile wallet</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <div class="d-flex align-items-center p-3 rounded" style="background: rgba(40,167,69,0.05);">
+                                <i class="fas fa-mobile-alt fa-2x text-success me-3"></i>
+                                <div>
+                                    <strong>Easypaisa</strong>
+                                    <br><small class="text-muted">Mobile wallet</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <div class="d-flex align-items-center p-3 rounded" style="background: rgba(255,193,7,0.05);">
+                                <i class="fas fa-credit-card fa-2x text-warning me-3"></i>
+                                <div>
+                                    <strong>Credit/Debit Card</strong>
+                                    <br><small class="text-muted">Visa, MasterCard</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

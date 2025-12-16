@@ -91,6 +91,7 @@
                     <% } %>
 
                     <form action="/client/login" method="POST">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                         <div class="mb-4">
                             <label class="form-label">
                                 <i class="fas fa-envelope text-primary me-2"></i>Email Address

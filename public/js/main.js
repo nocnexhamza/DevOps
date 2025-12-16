@@ -63,10 +63,14 @@ document.addEventListener('DOMContentLoaded', function() {
             const data = Object.fromEntries(formData);
 
             try {
+                // Get CSRF token from form
+                const csrfToken = this.getAttribute('data-csrf') || this.querySelector('input[name="_csrf"]')?.value;
+
                 const response = await fetch('/contact', {
                     method: 'POST',
                     headers: {
-                        'Content-Type': 'application/json'
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': csrfToken
                     },
                     body: JSON.stringify(data)
                 });
