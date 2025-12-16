@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Code0.space Admin</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #1a1a2e;
+            --secondary: #16213e;
+            --accent: #0f3460;
+            --highlight: #e94560;
+        }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f6f9; }
+        .sidebar { position: fixed; top: 0; left: 0; height: 100vh; width: 260px; background: var(--primary); color: white; overflow-y: auto; z-index: 1000; }
+        .sidebar-header { padding: 20px; background: linear-gradient(135deg, var(--accent) 0%, var(--highlight) 100%); text-align: center; }
+        .sidebar-menu { padding: 15px 0; }
+        .menu-section { padding: 15px 20px 8px; font-size: 11px; text-transform: uppercase; color: #666; letter-spacing: 1px; }
+        .menu-item { padding: 12px 20px; color: #aaa; text-decoration: none; display: flex; align-items: center; transition: all 0.3s; border-left: 3px solid transparent; }
+        .menu-item:hover, .menu-item.active { background: var(--secondary); color: white; border-left-color: var(--highlight); }
+        .menu-item i { width: 25px; margin-right: 10px; font-size: 14px; }
+        .menu-badge { margin-left: auto; background: var(--highlight); color: white; padding: 2px 8px; border-radius: 10px; font-size: 11px; }
+        .menu-divider { border-top: 1px solid #333; margin: 15px 20px; }
+        .main-content { margin-left: 260px; padding: 20px; min-height: 100vh; }
+        .top-bar { background: white; padding: 15px 25px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); margin-bottom: 25px; display: flex; justify-content: space-between; align-items: center; }
+        .card-custom { background: white; border-radius: 15px; padding: 30px; box-shadow: 0 2px 15px rgba(0,0,0,0.08); }
+        .form-label { font-weight: 600; color: #333; }
+        .form-control, .form-select { border-radius: 10px; border: 2px solid #e0e0e0; padding: 12px 15px; }
+        .form-control:focus, .form-select:focus { border-color: var(--accent); box-shadow: 0 0 0 0.2rem rgba(15, 52, 96, 0.1); }
+        .btn-gradient { background: linear-gradient(135deg, var(--accent) 0%, var(--highlight) 100%); border: none; color: white; padding: 12px 30px; border-radius: 10px; font-weight: 600; }
+        .btn-gradient:hover { color: white; opacity: 0.9; }
+        .section-title { font-size: 16px; font-weight: 600; color: var(--primary); margin-bottom: 20px; padding-bottom: 10px; border-bottom: 2px solid #eee; }
+        .required::after { content: '*'; color: var(--highlight); margin-left: 3px; }
+        .amount-preview { background: #f8f9fa; border-radius: 10px; padding: 20px; }
+        .amount-row { display: flex; justify-content: space-between; padding: 8px 0; }
+        .amount-total { font-size: 20px; font-weight: 700; color: var(--primary); border-top: 2px solid var(--primary); padding-top: 15px; margin-top: 10px; }
+        @media (max-width: 768px) { .sidebar { width: 100%; height: auto; position: relative; } .main-content { margin-left: 0; } }
+    </style>
+</head>
+<body>
+    <%- include('../partials/admin-sidebar') %>
+
+    <div class="main-content">
+        <div class="top-bar">
+            <div>
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb mb-0">
+                        <li class="breadcrumb-item"><a href="/admin/dashboard">Dashboard</a></li>
+                        <li class="breadcrumb-item"><a href="/admin/invoices">Invoices</a></li>
+                        <li class="breadcrumb-item active">New Invoice</li>
+                    </ol>
+                </nav>
+            </div>
+            <a href="/admin/invoices" class="btn btn-outline-secondary">
+                <i class="fas fa-arrow-left me-2"></i>Back to Invoices
+            </a>
+        </div>
+
+        <% if (error && error.length > 0) { %>
+            <div class="alert alert-danger alert-dismissible fade show">
+                <i class="fas fa-exclamation-circle me-2"></i><%= error %>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        <% } %>
+
+        <div class="row">
+            <div class="col-lg-8">
+                <div class="card-custom">
+                    <h4 class="mb-4"><i class="fas fa-plus-circle text-primary me-2"></i>Create New Invoice</h4>
+
+                    <form action="/admin/invoices/new" method="POST" id="invoiceForm">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+                        <!-- Client Selection -->
+                        <div class="section-title">
+                            <i class="fas fa-user me-2"></i>Client & Project
+                        </div>
+                        <div class="row mb-4">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label required">Select Client</label>
+                                <select name="user_id" class="form-select" id="clientSelect" required>
+                                    <option value="">-- Select Client --</option>
+                                    <% clients.forEach(client => { %>
+                                        <option value="<%= client.id %>"><%= client.full_name %> (<%= client.email %>)</option>
+                                    <% }); %>
+                                </select>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Select Project (Optional)</label>
+                                <select name="project_id" class="form-select" id="projectSelect">
+                                    <option value="">-- No Project --</option>
+                                    <% projects.forEach(project => { %>
+                                        <option value="<%= project.id %>" data-user="<%= project.user_id %>"><%= project.project_name %></option>
+                                    <% }); %>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Invoice Details -->
+                        <div class="section-title">
+                            <i class="fas fa-file-invoice me-2"></i>Invoice Details
+                        </div>
+                        <div class="row mb-4">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Due Date</label>
+                                <input type="date" class="form-control" name="due_date">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Status</label>
+                                <select name="status" class="form-select">
+                                    <option value="unpaid">Unpaid</option>
+                                    <option value="paid">Paid</option>
+                                    <option value="overdue">Overdue</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Amount -->
+                        <div class="section-title">
+                            <i class="fas fa-dollar-sign me-2"></i>Amount
+                        </div>
+                        <div class="row mb-4">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label required">Total Amount ($)</label>
+                                <input type="number" step="0.01" class="form-control" name="total" id="total" placeholder="0.00" required>
+                            </div>
+                        </div>
+
+                        <div class="d-flex justify-content-end gap-3">
+                            <a href="/admin/invoices" class="btn btn-outline-secondary px-4">Cancel</a>
+                            <button type="submit" class="btn btn-gradient">
+                                <i class="fas fa-plus me-2"></i>Create Invoice
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <div class="col-lg-4">
+                <!-- Amount Preview -->
+                <div class="card-custom">
+                    <h5 class="mb-4"><i class="fas fa-calculator text-primary me-2"></i>Amount Preview</h5>
+                    <div class="amount-preview">
+                        <div class="amount-row amount-total">
+                            <span>Total</span>
+                            <span id="previewTotal">$0.00</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tips -->
+                <div class="card-custom">
+                    <h5 class="mb-3"><i class="fas fa-lightbulb text-warning me-2"></i>Tips</h5>
+                    <ul class="text-muted mb-0" style="font-size: 14px;">
+                        <li class="mb-2">Select a client first, then optionally link a project</li>
+                        <li class="mb-2">Set a due date to track payment deadlines</li>
+                        <li>The invoice number will be auto-generated</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Update preview when total changes
+        document.getElementById('total').addEventListener('input', function() {
+            const total = parseFloat(this.value) || 0;
+            document.getElementById('previewTotal').textContent = '$' + total.toFixed(2);
+        });
+
+        // Filter projects by client
+        document.getElementById('clientSelect').addEventListener('change', function() {
+            const userId = this.value;
+            const projectSelect = document.getElementById('projectSelect');
+            const options = projectSelect.querySelectorAll('option');
+
+            options.forEach(option => {
+                if (option.value === '' || option.dataset.user === userId) {
+                    option.style.display = '';
+                } else {
+                    option.style.display = 'none';
+                }
+            });
+
+            projectSelect.value = '';
+        });
+    </script>
+</body>
+</html>

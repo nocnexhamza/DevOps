@@ -771,6 +771,1042 @@ app.get('/client/logout', (req, res) => {
     });
 });
 
+// ==================== ADMIN ROUTES ====================
+
+// Admin Authentication Middleware
+const isAdminAuthenticated = (req, res, next) => {
+    if (req.session && req.session.userId && (req.session.role === 'admin' || req.session.role === 'super_admin' || req.session.role === 'support')) {
+        return next();
+    }
+    req.flash('error', 'Please login to access admin panel');
+    res.redirect('/admin/login');
+};
+
+// Redirect if already logged in as admin
+const redirectIfAdminAuthenticated = (req, res, next) => {
+    if (req.session && req.session.userId && (req.session.role === 'admin' || req.session.role === 'super_admin' || req.session.role === 'support')) {
+        return res.redirect('/admin/dashboard');
+    }
+    next();
+};
+
+// Admin Login Page
+app.get('/admin/login', redirectIfAdminAuthenticated, (req, res) => {
+    res.render('admin/login', { pageTitle: 'Admin Login' });
+});
+
+// Admin Login POST
+app.post('/admin/login', authLimiter, async (req, res) => {
+    const { email, password } = req.body;
+
+    try {
+        const [users] = await db.query('SELECT * FROM users WHERE email = ?', [email]);
+
+        if (users.length === 0) {
+            req.flash('error', 'Invalid email or password');
+            return res.redirect('/admin/login');
+        }
+
+        const user = users[0];
+
+        // Check if user is admin or support staff
+        if (!['admin', 'super_admin', 'support', 'billing', 'sales', 'technical'].includes(user.role)) {
+            req.flash('error', 'Access denied. Admin privileges required.');
+            return res.redirect('/admin/login');
+        }
+
+        const isMatch = await bcrypt.compare(password, user.password);
+
+        if (!isMatch) {
+            req.flash('error', 'Invalid email or password');
+            return res.redirect('/admin/login');
+        }
+
+        if (user.status !== 'active') {
+            req.flash('error', 'Your account is suspended. Please contact administrator.');
+            return res.redirect('/admin/login');
+        }
+
+        // Set session
+        req.session.userId = user.id;
+        req.session.userEmail = user.email;
+        req.session.userName = user.full_name;
+        req.session.role = user.role;
+        req.session.department = user.department || user.role;
+
+        // Log activity
+        try {
+            await db.query(
+                'INSERT INTO activity_logs (user_id, action, description) VALUES (?, ?, ?)',
+                [user.id, 'admin_login', 'Admin logged in']
+            );
+        } catch (e) {
+            // Activity log might fail, continue anyway
+        }
+
+        req.flash('success', 'Welcome to Admin Panel!');
+        res.redirect('/admin/dashboard');
+    } catch (error) {
+        console.error(error);
+        req.flash('error', 'Login failed. Please try again.');
+        res.redirect('/admin/login');
+    }
+});
+
+// Admin Dashboard
+app.get('/admin/dashboard', isAdminAuthenticated, async (req, res) => {
+    try {
+        // Get all statistics
+        const [totalClients] = await db.query("SELECT COUNT(*) as count FROM users WHERE role = 'client'");
+        const [activeClients] = await db.query("SELECT COUNT(*) as count FROM users WHERE role = 'client' AND status = 'active'");
+
+        const [totalProjects] = await db.query('SELECT COUNT(*) as count FROM projects');
+        const [activeProjects] = await db.query("SELECT COUNT(*) as count FROM projects WHERE status = 'in_progress'");
+
+        const [totalTickets] = await db.query('SELECT COUNT(*) as count FROM support_tickets');
+        const [openTickets] = await db.query("SELECT COUNT(*) as count FROM support_tickets WHERE status = 'open'");
+
+        const [totalInvoices] = await db.query('SELECT COUNT(*) as count FROM invoices');
+        const [unpaidInvoices] = await db.query("SELECT COUNT(*) as count FROM invoices WHERE status = 'unpaid' OR status = 'overdue'");
+
+        let activeServices = [{ count: 0 }];
+        try {
+            const [services] = await db.query("SELECT COUNT(*) as count FROM services WHERE status = 'active'");
+            activeServices = services;
+        } catch (e) {}
+
+        // Monthly revenue
+        let monthlyRevenue = 0;
+        try {
+            const [revenue] = await db.query(`
+                SELECT COALESCE(SUM(total), 0) as total
+                FROM invoices
+                WHERE status = 'paid'
+                AND MONTH(created_at) = MONTH(CURRENT_DATE())
+                AND YEAR(created_at) = YEAR(CURRENT_DATE())
+            `);
+            monthlyRevenue = revenue[0].total || 0;
+        } catch (e) {}
+
+        // Recent clients
+        const [recentClients] = await db.query(`
+            SELECT * FROM users
+            WHERE role = 'client'
+            ORDER BY created_at DESC
+            LIMIT 5
+        `);
+
+        // Recent tickets with client names
+        let recentTickets = [];
+        try {
+            const [tickets] = await db.query(`
+                SELECT t.*, u.full_name as client_name
+                FROM support_tickets t
+                LEFT JOIN users u ON t.user_id = u.id
+                ORDER BY t.created_at DESC
+                LIMIT 5
+            `);
+            recentTickets = tickets;
+        } catch (e) {}
+
+        // Recent invoices with client names
+        let recentInvoices = [];
+        try {
+            const [invoices] = await db.query(`
+                SELECT i.*, u.full_name as client_name
+                FROM invoices i
+                LEFT JOIN users u ON i.user_id = u.id
+                ORDER BY i.created_at DESC
+                LIMIT 5
+            `);
+            recentInvoices = invoices;
+        } catch (e) {}
+
+        res.render('admin/dashboard', {
+            pageTitle: 'Admin Dashboard',
+            activePage: 'dashboard',
+            stats: {
+                clients: {
+                    total: totalClients[0].count,
+                    active: activeClients[0].count
+                },
+                projects: {
+                    total: totalProjects[0].count,
+                    active: activeProjects[0].count
+                },
+                tickets: {
+                    total: totalTickets[0].count,
+                    open: openTickets[0].count
+                },
+                invoices: {
+                    total: totalInvoices[0].count,
+                    unpaid: unpaidInvoices[0].count
+                },
+                services: {
+                    active: activeServices[0].count
+                },
+                revenue: {
+                    monthly: monthlyRevenue
+                }
+            },
+            recentClients,
+            recentTickets,
+            recentInvoices,
+            openTickets: openTickets[0].count
+        });
+    } catch (error) {
+        console.error(error);
+        req.flash('error', 'Error loading dashboard');
+        res.redirect('/admin/login');
+    }
+});
+
+// Admin Logout
+app.get('/admin/logout', (req, res) => {
+    req.session.destroy((err) => {
+        if (err) {
+            console.error('Session destruction error:', err);
+        }
+        res.redirect('/admin/login');
+    });
+});
+
+// ==================== ADMIN CLIENT MANAGEMENT ====================
+
+// List all clients
+app.get('/admin/clients', isAdminAuthenticated, async (req, res) => {
+    try {
+        const [clients] = await db.query(`
+            SELECT u.*,
+                   (SELECT COUNT(*) FROM projects WHERE user_id = u.id) as project_count,
+                   (SELECT COUNT(*) FROM invoices WHERE user_id = u.id) as invoice_count,
+                   (SELECT COUNT(*) FROM support_tickets WHERE user_id = u.id) as ticket_count
+            FROM users u
+            WHERE u.role = 'client'
+            ORDER BY u.created_at DESC
+        `);
+
+        res.render('admin/clients/index', {
+            pageTitle: 'Clients Management',
+            activePage: 'clients',
+            clients,
+            openTickets: 0
+        });
+    } catch (error) {
+        console.error(error);
+        req.flash('error', 'Error loading clients');
+        res.redirect('/admin/dashboard');
+    }
+});
+
+// Add new client form (MUST be before :id route)
+app.get('/admin/clients/new', isAdminAuthenticated, (req, res) => {
+    res.render('admin/clients/new', {
+        pageTitle: 'Add New Client',
+        activePage: 'clients',
+        openTickets: 0
+    });
+});
+
+// Edit client form (MUST be before :id route)
+app.get('/admin/clients/:id/edit', isAdminAuthenticated, async (req, res) => {
+    try {
+        const clientId = req.params.id;
+        const [clients] = await db.query('SELECT * FROM users WHERE id = ? AND role = ?', [clientId, 'client']);
+
+        if (clients.length === 0) {
+            req.flash('error', 'Client not found');
+            return res.redirect('/admin/clients');
+        }
+
+        res.render('admin/clients/edit', {
+            pageTitle: 'Edit Client',
+            activePage: 'clients',
+            client: clients[0],
+            openTickets: 0
+        });
+    } catch (error) {
+        console.error(error);
+        req.flash('error', 'Error loading client');
+        res.redirect('/admin/clients');
+    }
+});
+
+// Update client
+app.post('/admin/clients/:id/edit', isAdminAuthenticated, async (req, res) => {
+    const clientId = req.params.id;
+    const { full_name, email, company_name, phone, address, city, country, status } = req.body;
+
+    try {
+        // Check if email exists for another user
+        const [existing] = await db.query('SELECT id FROM users WHERE email = ? AND id != ?', [email, clientId]);
+        if (existing.length > 0) {
+            req.flash('error', 'Email already exists for another user');
+            return res.redirect('/admin/clients/' + clientId + '/edit');
+        }
+
+        await db.query(`
+            UPDATE users SET
+                full_name = ?, email = ?, company_name = ?, phone = ?,
+                address = ?, city = ?, country = ?, status = ?
+            WHERE id = ?
+        `, [full_name, email, company_name || null, phone || null, address || null, city || null, country || null, status, clientId]);
+
+        req.flash('success', 'Client updated successfully');
+        res.redirect('/admin/clients/' + clientId);
+    } catch (error) {
+        console.error(error);
+        req.flash('error', 'Error updating client');
+        res.redirect('/admin/clients/' + clientId + '/edit');
+    }
+});
+
+// View single client
+app.get('/admin/clients/:id', isAdminAuthenticated, async (req, res) => {
+    try {
+        const clientId = req.params.id;
+
+        const [clients] = await db.query('SELECT * FROM users WHERE id = ? AND role = ?', [clientId, 'client']);
+
+        if (clients.length === 0) {
+            req.flash('error', 'Client not found');
+            return res.redirect('/admin/clients');
+        }
+
+        const client = clients[0];
+
+        // Get client's projects
+        const [projects] = await db.query('SELECT * FROM projects WHERE user_id = ? ORDER BY created_at DESC', [clientId]);
+
+        // Get client's invoices
+        const [invoices] = await db.query('SELECT * FROM invoices WHERE user_id = ? ORDER BY created_at DESC', [clientId]);
+
+        // Get client's tickets
+        const [tickets] = await db.query('SELECT * FROM support_tickets WHERE user_id = ? ORDER BY created_at DESC', [clientId]);
+
+        // Get client's services
+        let services = [];
+        try {
+            const [svc] = await db.query('SELECT * FROM services WHERE user_id = ? ORDER BY created_at DESC', [clientId]);
+            services = svc;
+        } catch (e) {}
+
+        res.render('admin/clients/view', {
+            pageTitle: 'Client Details',
+            activePage: 'clients',
+            client,
+            projects,
+            invoices,
+            tickets,
+            services,
+            openTickets: 0
+        });
+    } catch (error) {
+        console.error(error);
+        req.flash('error', 'Error loading client details');
+        res.redirect('/admin/clients');
+    }
+});
+
+// Create new client
+app.post('/admin/clients/new', isAdminAuthenticated, async (req, res) => {
+    const { full_name, email, password, company_name, phone, address, status } = req.body;
+
+    try {
+        // Check if email exists
+        const [existing] = await db.query('SELECT id FROM users WHERE email = ?', [email]);
+        if (existing.length > 0) {
+            req.flash('error', 'Email already exists');
+            return res.redirect('/admin/clients/new');
+        }
+
+        // Hash password
+        const hashedPassword = await bcrypt.hash(password, 10);
+
+        // Insert client
+        await db.query(`
+            INSERT INTO users (full_name, email, password, company_name, phone, address, role, status)
+            VALUES (?, ?, ?, ?, ?, ?, 'client', ?)
+        `, [full_name, email, hashedPassword, company_name || null, phone || null, address || null, status || 'active']);
+
+        req.flash('success', 'Client created successfully');
+        res.redirect('/admin/clients');
+    } catch (error) {
+        console.error(error);
+        req.flash('error', 'Error creating client');
+        res.redirect('/admin/clients/new');
+    }
+});
+
+// Update client status
+app.post('/admin/clients/:id/status', isAdminAuthenticated, async (req, res) => {
+    const { status } = req.body;
+    const clientId = req.params.id;
+
+    try {
+        await db.query('UPDATE users SET status = ? WHERE id = ?', [status, clientId]);
+        req.flash('success', 'Client status updated');
+        res.redirect('/admin/clients/' + clientId);
+    } catch (error) {
+        console.error(error);
+        req.flash('error', 'Error updating client status');
+        res.redirect('/admin/clients/' + clientId);
+    }
+});
+
+// Reset client password
+app.post('/admin/clients/:id/reset-password', isAdminAuthenticated, async (req, res) => {
+    const clientId = req.params.id;
+    const { new_password, confirm_password } = req.body;
+
+    try {
+        if (new_password !== confirm_password) {
+            req.flash('error', 'Passwords do not match');
+            return res.redirect('/admin/clients/' + clientId + '/edit');
+        }
+
+        if (new_password.length < 6) {
+            req.flash('error', 'Password must be at least 6 characters');
+            return res.redirect('/admin/clients/' + clientId + '/edit');
+        }
+
+        const hashedPassword = await bcrypt.hash(new_password, 10);
+        await db.query('UPDATE users SET password = ? WHERE id = ?', [hashedPassword, clientId]);
+
+        req.flash('success', 'Password reset successfully');
+        res.redirect('/admin/clients/' + clientId);
+    } catch (error) {
+        console.error(error);
+        req.flash('error', 'Error resetting password');
+        res.redirect('/admin/clients/' + clientId + '/edit');
+    }
+});
+
+// ==================== ADMIN TICKET MANAGEMENT ====================
+
+// List all tickets
+app.get('/admin/tickets', isAdminAuthenticated, async (req, res) => {
+    try {
+        const [tickets] = await db.query(`
+            SELECT t.*, u.full_name as client_name, u.email as client_email
+            FROM support_tickets t
+            LEFT JOIN users u ON t.user_id = u.id
+            ORDER BY
+                CASE t.status
+                    WHEN 'open' THEN 1
+                    WHEN 'in_progress' THEN 2
+                    ELSE 3
+                END,
+                CASE t.priority
+                    WHEN 'urgent' THEN 1
+                    WHEN 'high' THEN 2
+                    WHEN 'medium' THEN 3
+                    ELSE 4
+                END,
+                t.created_at DESC
+        `);
+
+        const [openCount] = await db.query("SELECT COUNT(*) as count FROM support_tickets WHERE status = 'open'");
+
+        res.render('admin/tickets/index', {
+            pageTitle: 'Support Tickets',
+            activePage: 'tickets',
+            tickets,
+            openTickets: openCount[0].count
+        });
+    } catch (error) {
+        console.error(error);
+        req.flash('error', 'Error loading tickets');
+        res.redirect('/admin/dashboard');
+    }
+});
+
+// View single ticket
+app.get('/admin/tickets/:id', isAdminAuthenticated, async (req, res) => {
+    try {
+        const ticketId = req.params.id;
+
+        const [tickets] = await db.query(`
+            SELECT t.*, u.full_name as client_name, u.email as client_email
+            FROM support_tickets t
+            LEFT JOIN users u ON t.user_id = u.id
+            WHERE t.id = ?
+        `, [ticketId]);
+
+        if (tickets.length === 0) {
+            req.flash('error', 'Ticket not found');
+            return res.redirect('/admin/tickets');
+        }
+
+        const ticket = tickets[0];
+
+        // Get replies
+        const [replies] = await db.query(`
+            SELECT r.*, u.full_name, u.role
+            FROM ticket_replies r
+            LEFT JOIN users u ON r.user_id = u.id
+            WHERE r.ticket_id = ?
+            ORDER BY r.created_at ASC
+        `, [ticketId]);
+
+        res.render('admin/tickets/view', {
+            pageTitle: 'Ticket #' + ticket.ticket_number,
+            activePage: 'tickets',
+            ticket,
+            replies,
+            openTickets: 0
+        });
+    } catch (error) {
+        console.error(error);
+        req.flash('error', 'Error loading ticket');
+        res.redirect('/admin/tickets');
+    }
+});
+
+// Reply to ticket
+app.post('/admin/tickets/:id/reply', isAdminAuthenticated, async (req, res) => {
+    const ticketId = req.params.id;
+    const { message, status } = req.body;
+    const adminId = req.session.userId;
+
+    try {
+        // Insert reply
+        await db.query(`
+            INSERT INTO ticket_replies (ticket_id, user_id, message, is_staff)
+            VALUES (?, ?, ?, 1)
+        `, [ticketId, adminId, message]);
+
+        // Update ticket status if provided
+        if (status) {
+            await db.query('UPDATE support_tickets SET status = ?, updated_at = NOW() WHERE id = ?', [status, ticketId]);
+        } else {
+            await db.query("UPDATE support_tickets SET status = 'in_progress', updated_at = NOW() WHERE id = ? AND status = 'open'", [ticketId]);
+        }
+
+        req.flash('success', 'Reply sent successfully');
+        res.redirect('/admin/tickets/' + ticketId);
+    } catch (error) {
+        console.error(error);
+        req.flash('error', 'Error sending reply');
+        res.redirect('/admin/tickets/' + ticketId);
+    }
+});
+
+// Update ticket status
+app.post('/admin/tickets/:id/status', isAdminAuthenticated, async (req, res) => {
+    const ticketId = req.params.id;
+    const { status, priority } = req.body;
+
+    try {
+        let updateQuery = 'UPDATE support_tickets SET updated_at = NOW()';
+        let params = [];
+
+        if (status) {
+            updateQuery += ', status = ?';
+            params.push(status);
+        }
+        if (priority) {
+            updateQuery += ', priority = ?';
+            params.push(priority);
+        }
+
+        updateQuery += ' WHERE id = ?';
+        params.push(ticketId);
+
+        await db.query(updateQuery, params);
+
+        req.flash('success', 'Ticket updated successfully');
+        res.redirect('/admin/tickets/' + ticketId);
+    } catch (error) {
+        console.error(error);
+        req.flash('error', 'Error updating ticket');
+        res.redirect('/admin/tickets/' + ticketId);
+    }
+});
+
+// ==================== ADMIN PROJECT MANAGEMENT ====================
+
+// List all projects
+app.get('/admin/projects', isAdminAuthenticated, async (req, res) => {
+    try {
+        const [projects] = await db.query(`
+            SELECT p.*, u.full_name as client_name, u.email as client_email
+            FROM projects p
+            LEFT JOIN users u ON p.user_id = u.id
+            ORDER BY p.created_at DESC
+        `);
+
+        const [openTickets] = await db.query("SELECT COUNT(*) as count FROM support_tickets WHERE status = 'open'");
+
+        res.render('admin/projects/index', {
+            pageTitle: 'Projects Management',
+            activePage: 'projects',
+            projects,
+            openTickets: openTickets[0].count
+        });
+    } catch (error) {
+        console.error(error);
+        req.flash('error', 'Error loading projects');
+        res.redirect('/admin/dashboard');
+    }
+});
+
+// New project form
+app.get('/admin/projects/new', isAdminAuthenticated, async (req, res) => {
+    try {
+        const [clients] = await db.query("SELECT id, full_name, email FROM users WHERE role = 'client' ORDER BY full_name");
+
+        res.render('admin/projects/new', {
+            pageTitle: 'New Project',
+            activePage: 'projects',
+            clients,
+            openTickets: 0
+        });
+    } catch (error) {
+        console.error(error);
+        req.flash('error', 'Error loading form');
+        res.redirect('/admin/projects');
+    }
+});
+
+// Create project
+app.post('/admin/projects/new', isAdminAuthenticated, async (req, res) => {
+    const { user_id, project_name, project_type, description, status, budget, deadline } = req.body;
+
+    try {
+        await db.query(`
+            INSERT INTO projects (user_id, project_name, project_type, description, status, budget, deadline)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        `, [user_id, project_name, project_type || null, description || null, status || 'pending', budget || null, deadline || null]);
+
+        req.flash('success', 'Project created successfully');
+        res.redirect('/admin/projects');
+    } catch (error) {
+        console.error(error);
+        req.flash('error', 'Error creating project');
+        res.redirect('/admin/projects/new');
+    }
+});
+
+// View single project
+app.get('/admin/projects/:id', isAdminAuthenticated, async (req, res) => {
+    try {
+        const projectId = req.params.id;
+
+        const [projects] = await db.query(`
+            SELECT p.*, u.full_name as client_name, u.email as client_email
+            FROM projects p
+            LEFT JOIN users u ON p.user_id = u.id
+            WHERE p.id = ?
+        `, [projectId]);
+
+        if (projects.length === 0) {
+            req.flash('error', 'Project not found');
+            return res.redirect('/admin/projects');
+        }
+
+        res.render('admin/projects/view', {
+            pageTitle: 'Project Details',
+            activePage: 'projects',
+            project: projects[0],
+            openTickets: 0
+        });
+    } catch (error) {
+        console.error(error);
+        req.flash('error', 'Error loading project');
+        res.redirect('/admin/projects');
+    }
+});
+
+// Edit project form
+app.get('/admin/projects/:id/edit', isAdminAuthenticated, async (req, res) => {
+    try {
+        const projectId = req.params.id;
+
+        const [projects] = await db.query('SELECT * FROM projects WHERE id = ?', [projectId]);
+
+        if (projects.length === 0) {
+            req.flash('error', 'Project not found');
+            return res.redirect('/admin/projects');
+        }
+
+        const [clients] = await db.query("SELECT id, full_name, email FROM users WHERE role = 'client' ORDER BY full_name");
+
+        res.render('admin/projects/edit', {
+            pageTitle: 'Edit Project',
+            activePage: 'projects',
+            project: projects[0],
+            clients,
+            openTickets: 0
+        });
+    } catch (error) {
+        console.error(error);
+        req.flash('error', 'Error loading project');
+        res.redirect('/admin/projects');
+    }
+});
+
+// Update project
+app.post('/admin/projects/:id/edit', isAdminAuthenticated, async (req, res) => {
+    const projectId = req.params.id;
+    const { project_name, project_type, description, status, progress, budget, deadline } = req.body;
+
+    try {
+        await db.query(`
+            UPDATE projects SET
+                project_name = ?, project_type = ?, description = ?,
+                status = ?, progress = ?, budget = ?, deadline = ?
+            WHERE id = ?
+        `, [project_name, project_type || null, description || null, status, progress || 0, budget || null, deadline || null, projectId]);
+
+        req.flash('success', 'Project updated successfully');
+        res.redirect('/admin/projects/' + projectId);
+    } catch (error) {
+        console.error(error);
+        req.flash('error', 'Error updating project');
+        res.redirect('/admin/projects/' + projectId + '/edit');
+    }
+});
+
+// ==================== ADMIN INVOICE MANAGEMENT ====================
+
+// List all invoices
+app.get('/admin/invoices', isAdminAuthenticated, async (req, res) => {
+    try {
+        const [invoices] = await db.query(`
+            SELECT i.*, u.full_name as client_name, u.email as client_email
+            FROM invoices i
+            LEFT JOIN users u ON i.user_id = u.id
+            ORDER BY i.created_at DESC
+        `);
+
+        const [openTickets] = await db.query("SELECT COUNT(*) as count FROM support_tickets WHERE status = 'open'");
+
+        // Calculate totals
+        const totalPaid = invoices.filter(i => i.status === 'paid').reduce((sum, i) => sum + parseFloat(i.total || 0), 0);
+        const totalUnpaid = invoices.filter(i => i.status === 'unpaid').reduce((sum, i) => sum + parseFloat(i.total || 0), 0);
+        const totalOverdue = invoices.filter(i => i.status === 'overdue').reduce((sum, i) => sum + parseFloat(i.total || 0), 0);
+
+        res.render('admin/invoices/index', {
+            pageTitle: 'Invoices Management',
+            activePage: 'invoices',
+            invoices,
+            totals: { paid: totalPaid, unpaid: totalUnpaid, overdue: totalOverdue },
+            openTickets: openTickets[0].count
+        });
+    } catch (error) {
+        console.error(error);
+        req.flash('error', 'Error loading invoices');
+        res.redirect('/admin/dashboard');
+    }
+});
+
+// New invoice form
+app.get('/admin/invoices/new', isAdminAuthenticated, async (req, res) => {
+    try {
+        const [clients] = await db.query("SELECT id, full_name, email FROM users WHERE role = 'client' ORDER BY full_name");
+        const [projects] = await db.query("SELECT id, project_name, user_id FROM projects ORDER BY project_name");
+
+        res.render('admin/invoices/new', {
+            pageTitle: 'New Invoice',
+            activePage: 'invoices',
+            clients,
+            projects,
+            openTickets: 0
+        });
+    } catch (error) {
+        console.error(error);
+        req.flash('error', 'Error loading form');
+        res.redirect('/admin/invoices');
+    }
+});
+
+// Create invoice
+app.post('/admin/invoices/new', isAdminAuthenticated, async (req, res) => {
+    const { user_id, project_id, total, due_date, status } = req.body;
+
+    try {
+        // Generate invoice number
+        const invoiceNumber = 'INV-' + Date.now();
+
+        await db.query(`
+            INSERT INTO invoices (user_id, project_id, invoice_number, total, due_date, status)
+            VALUES (?, ?, ?, ?, ?, ?)
+        `, [user_id, project_id || null, invoiceNumber, total, due_date || null, status || 'unpaid']);
+
+        req.flash('success', 'Invoice created successfully');
+        res.redirect('/admin/invoices');
+    } catch (error) {
+        console.error(error);
+        req.flash('error', 'Error creating invoice');
+        res.redirect('/admin/invoices/new');
+    }
+});
+
+// View single invoice
+app.get('/admin/invoices/:id', isAdminAuthenticated, async (req, res) => {
+    try {
+        const invoiceId = req.params.id;
+
+        const [invoices] = await db.query(`
+            SELECT i.*, u.full_name as client_name, u.email as client_email,
+                   u.address, u.city, u.country, u.company_name,
+                   p.project_name
+            FROM invoices i
+            LEFT JOIN users u ON i.user_id = u.id
+            LEFT JOIN projects p ON i.project_id = p.id
+            WHERE i.id = ?
+        `, [invoiceId]);
+
+        if (invoices.length === 0) {
+            req.flash('error', 'Invoice not found');
+            return res.redirect('/admin/invoices');
+        }
+
+        res.render('admin/invoices/view', {
+            pageTitle: 'Invoice Details',
+            activePage: 'invoices',
+            invoice: invoices[0],
+            openTickets: 0
+        });
+    } catch (error) {
+        console.error(error);
+        req.flash('error', 'Error loading invoice');
+        res.redirect('/admin/invoices');
+    }
+});
+
+// Update invoice status
+app.post('/admin/invoices/:id/status', isAdminAuthenticated, async (req, res) => {
+    const invoiceId = req.params.id;
+    const { status } = req.body;
+
+    try {
+        await db.query('UPDATE invoices SET status = ? WHERE id = ?', [status, invoiceId]);
+        req.flash('success', 'Invoice status updated');
+        res.redirect('/admin/invoices/' + invoiceId);
+    } catch (error) {
+        console.error(error);
+        req.flash('error', 'Error updating invoice');
+        res.redirect('/admin/invoices/' + invoiceId);
+    }
+});
+
+// ==================== ADMIN PAYMENTS MANAGEMENT ====================
+
+// List all payments
+app.get('/admin/payments', isAdminAuthenticated, async (req, res) => {
+    try {
+        let payments = [];
+        try {
+            const [result] = await db.query(`
+                SELECT p.*, u.full_name as client_name, i.invoice_number
+                FROM payments p
+                LEFT JOIN users u ON p.user_id = u.id
+                LEFT JOIN invoices i ON p.invoice_id = i.id
+                ORDER BY p.id DESC
+            `);
+            payments = result;
+        } catch (e) {
+            // Table might not exist
+        }
+
+        const [openTickets] = await db.query("SELECT COUNT(*) as count FROM support_tickets WHERE status = 'open'");
+
+        res.render('admin/payments/index', {
+            pageTitle: 'Payments Management',
+            activePage: 'payments',
+            payments,
+            openTickets: openTickets[0].count
+        });
+    } catch (error) {
+        console.error(error);
+        req.flash('error', 'Error loading payments');
+        res.redirect('/admin/dashboard');
+    }
+});
+
+// ==================== ADMIN SERVICES MANAGEMENT ====================
+
+// List all services
+app.get('/admin/services', isAdminAuthenticated, async (req, res) => {
+    try {
+        let services = [];
+        try {
+            const [result] = await db.query(`
+                SELECT s.*, u.full_name as client_name, u.email as client_email
+                FROM services s
+                LEFT JOIN users u ON s.user_id = u.id
+                ORDER BY s.id DESC
+            `);
+            services = result;
+        } catch (e) {
+            // Table might not exist
+        }
+
+        const [openTickets] = await db.query("SELECT COUNT(*) as count FROM support_tickets WHERE status = 'open'");
+
+        res.render('admin/services/index', {
+            pageTitle: 'Services Management',
+            activePage: 'services',
+            services,
+            openTickets: openTickets[0].count
+        });
+    } catch (error) {
+        console.error(error);
+        req.flash('error', 'Error loading services');
+        res.redirect('/admin/dashboard');
+    }
+});
+
+// ==================== ADMIN DOCUMENTS MANAGEMENT ====================
+
+// List all documents
+app.get('/admin/documents', isAdminAuthenticated, async (req, res) => {
+    try {
+        let documents = [];
+        try {
+            const [result] = await db.query(`
+                SELECT d.*, u.full_name as client_name, p.project_name
+                FROM documents d
+                LEFT JOIN users u ON d.user_id = u.id
+                LEFT JOIN projects p ON d.project_id = p.id
+                ORDER BY d.id DESC
+            `);
+            documents = result;
+        } catch (e) {
+            // Table might not exist
+        }
+
+        const [openTickets] = await db.query("SELECT COUNT(*) as count FROM support_tickets WHERE status = 'open'");
+
+        res.render('admin/documents/index', {
+            pageTitle: 'Documents Management',
+            activePage: 'documents',
+            documents,
+            openTickets: openTickets[0].count
+        });
+    } catch (error) {
+        console.error(error);
+        req.flash('error', 'Error loading documents');
+        res.redirect('/admin/dashboard');
+    }
+});
+
+// ==================== ADMIN USERS/STAFF MANAGEMENT ====================
+
+// List all staff users
+app.get('/admin/users', isAdminAuthenticated, async (req, res) => {
+    try {
+        const [users] = await db.query(`
+            SELECT * FROM users
+            WHERE role != 'client'
+            ORDER BY created_at DESC
+        `);
+
+        const [openTickets] = await db.query("SELECT COUNT(*) as count FROM support_tickets WHERE status = 'open'");
+
+        res.render('admin/users/index', {
+            pageTitle: 'Staff & Users',
+            activePage: 'users',
+            users,
+            openTickets: openTickets[0].count
+        });
+    } catch (error) {
+        console.error(error);
+        req.flash('error', 'Error loading users');
+        res.redirect('/admin/dashboard');
+    }
+});
+
+// Add new staff user form
+app.get('/admin/users/new', isAdminAuthenticated, async (req, res) => {
+    const [openTickets] = await db.query("SELECT COUNT(*) as count FROM support_tickets WHERE status = 'open'");
+    res.render('admin/users/new', {
+        pageTitle: 'Add Staff User',
+        activePage: 'users',
+        openTickets: openTickets[0].count
+    });
+});
+
+// Create new staff user
+app.post('/admin/users/new', isAdminAuthenticated, async (req, res) => {
+    const { full_name, email, password, role, status } = req.body;
+
+    try {
+        const [existing] = await db.query('SELECT id FROM users WHERE email = ?', [email]);
+        if (existing.length > 0) {
+            req.flash('error', 'Email already exists');
+            return res.redirect('/admin/users/new');
+        }
+
+        const hashedPassword = await bcrypt.hash(password, 10);
+
+        await db.query(`
+            INSERT INTO users (full_name, email, password, role, status)
+            VALUES (?, ?, ?, ?, ?)
+        `, [full_name, email, hashedPassword, role || 'support', status || 'active']);
+
+        req.flash('success', 'Staff user created successfully');
+        res.redirect('/admin/users');
+    } catch (error) {
+        console.error(error);
+        req.flash('error', 'Error creating user');
+        res.redirect('/admin/users/new');
+    }
+});
+
+// ==================== ADMIN SETTINGS ====================
+
+app.get('/admin/settings', isAdminAuthenticated, async (req, res) => {
+    try {
+        const [openTickets] = await db.query("SELECT COUNT(*) as count FROM support_tickets WHERE status = 'open'");
+
+        res.render('admin/settings/index', {
+            pageTitle: 'Settings',
+            activePage: 'settings',
+            openTickets: openTickets[0].count
+        });
+    } catch (error) {
+        console.error(error);
+        req.flash('error', 'Error loading settings');
+        res.redirect('/admin/dashboard');
+    }
+});
+
+// ==================== ADMIN ACTIVITY LOGS ====================
+
+app.get('/admin/logs', isAdminAuthenticated, async (req, res) => {
+    try {
+        let logs = [];
+        try {
+            const [result] = await db.query(`
+                SELECT l.*, u.full_name, u.email
+                FROM activity_logs l
+                LEFT JOIN users u ON l.user_id = u.id
+                ORDER BY l.created_at DESC
+                LIMIT 100
+            `);
+            logs = result;
+        } catch (e) {
+            // Table might not exist
+        }
+
+        const [openTickets] = await db.query("SELECT COUNT(*) as count FROM support_tickets WHERE status = 'open'");
+
+        res.render('admin/logs/index', {
+            pageTitle: 'Activity Logs',
+            activePage: 'logs',
+            logs,
+            openTickets: openTickets[0].count
+        });
+    } catch (error) {
+        console.error(error);
+        req.flash('error', 'Error loading logs');
+        res.redirect('/admin/dashboard');
+    }
+});
+
 // ==================== ERROR HANDLING ====================
 
 // CSRF Error Handler

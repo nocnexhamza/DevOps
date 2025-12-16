@@ -1,0 +1,71 @@
+<div class="sidebar">
+    <div class="sidebar-header">
+        <h4 class="mb-0"><i class="fas fa-code me-2"></i>Code0.space</h4>
+        <small>Admin Panel</small>
+    </div>
+    <div class="sidebar-menu">
+        <a href="/admin/dashboard" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'dashboard' ? 'active' : '' %>">
+            <i class="fas fa-tachometer-alt"></i>
+            <span>Dashboard</span>
+        </a>
+
+        <div class="menu-section">Management</div>
+
+        <a href="/admin/clients" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'clients' ? 'active' : '' %>">
+            <i class="fas fa-users"></i>
+            <span>Clients</span>
+        </a>
+        <a href="/admin/projects" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'projects' ? 'active' : '' %>">
+            <i class="fas fa-project-diagram"></i>
+            <span>Projects</span>
+        </a>
+        <a href="/admin/invoices" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'invoices' ? 'active' : '' %>">
+            <i class="fas fa-file-invoice-dollar"></i>
+            <span>Invoices</span>
+        </a>
+        <a href="/admin/payments" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'payments' ? 'active' : '' %>">
+            <i class="fas fa-credit-card"></i>
+            <span>Payments</span>
+        </a>
+
+        <div class="menu-section">Support</div>
+
+        <a href="/admin/tickets" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'tickets' ? 'active' : '' %>">
+            <i class="fas fa-ticket-alt"></i>
+            <span>Support Tickets</span>
+            <% if (typeof openTickets !== 'undefined' && openTickets > 0) { %>
+                <span class="menu-badge"><%= openTickets %></span>
+            <% } %>
+        </a>
+        <a href="/admin/services" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'services' ? 'active' : '' %>">
+            <i class="fas fa-server"></i>
+            <span>Services</span>
+        </a>
+        <a href="/admin/documents" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'documents' ? 'active' : '' %>">
+            <i class="fas fa-folder"></i>
+            <span>Documents</span>
+        </a>
+
+        <div class="menu-section">System</div>
+
+        <a href="/admin/users" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'users' ? 'active' : '' %>">
+            <i class="fas fa-user-shield"></i>
+            <span>Staff & Users</span>
+        </a>
+        <a href="/admin/settings" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'settings' ? 'active' : '' %>">
+            <i class="fas fa-cog"></i>
+            <span>Settings</span>
+        </a>
+        <a href="/admin/logs" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'logs' ? 'active' : '' %>">
+            <i class="fas fa-history"></i>
+            <span>Activity Logs</span>
+        </a>
+
+        <div class="menu-divider"></div>
+
+        <a href="/admin/logout" class="menu-item text-danger">
+            <i class="fas fa-sign-out-alt"></i>
+            <span>Logout</span>
+        </a>
+    </div>
+</div>

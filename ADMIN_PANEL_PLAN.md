@@ -198,10 +198,41 @@ Develop a comprehensive admin panel for the support team to manage all clients, 
   - Ticket updates
   - Payment confirmations
 
-### 9.3 User Management (`/admin/users`)
-- Manage admin/support staff
-- Role-based permissions
-- Add new admin users
+### 9.3 User & Role Management (`/admin/users`)
+
+#### Staff Management
+- Add/edit/remove staff members
+- Assign departments and roles
+- Set individual permissions
+- Enable/disable accounts
+
+#### Departments
+- **Sales** - Access to clients, quotes, lead management
+- **Billing** - Access to invoices, payments, financial reports
+- **Support** - Access to tickets, client communication
+- **Technical** - Access to projects, services, technical docs
+- **Admin** - Full access to all modules
+
+#### Permission Levels per Department
+| Module | Sales | Billing | Support | Technical | Admin |
+|--------|-------|---------|---------|-----------|-------|
+| Clients | View/Edit | View | View | View | Full |
+| Projects | View | View | View | Full | Full |
+| Invoices | View | Full | View | View | Full |
+| Payments | No | Full | No | No | Full |
+| Tickets | View | View | Full | View | Full |
+| Services | View | View | View | Full | Full |
+| Documents | View | View | View | Full | Full |
+| Reports | Sales Only | Financial | Tickets | Projects | Full |
+| Settings | No | No | No | No | Full |
+| Users | No | No | No | No | Full |
+
+#### Permission Actions
+- **View** - Read-only access
+- **Create** - Can add new records
+- **Edit** - Can modify existing records
+- **Delete** - Can remove records
+- **Full** - All actions including sensitive operations
 
 ### 9.4 Activity Logs (`/admin/logs`)
 - View all system activity
