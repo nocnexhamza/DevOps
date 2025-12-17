@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= category.name %> - Help Center - Code0.space</title>
+    <meta name="description" content="<%= category.description || 'Browse ' + category.name + ' articles in our help center.' %>">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --primary: #1a1a2e; --secondary: #16213e; --accent: #0f3460; --highlight: #e94560; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .navbar { background: var(--primary); padding: 15px 0; }
+        .navbar-brand { color: white !important; font-weight: 700; font-size: 1.5rem; }
+        .nav-link { color: rgba(255,255,255,0.8) !important; margin: 0 10px; }
+        .nav-link:hover { color: white !important; }
+        .page-header { background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%); color: white; padding: 60px 0; }
+        .page-header h1 { font-weight: 700; margin-bottom: 10px; }
+        .breadcrumb-item a { color: rgba(255,255,255,0.7); }
+        .breadcrumb-item.active { color: white; }
+        .category-icon { width: 80px; height: 80px; border-radius: 20px; background: rgba(255,255,255,0.1); display: flex; align-items: center; justify-content: center; margin-bottom: 20px; }
+        .category-icon i { font-size: 32px; color: white; }
+        .article-card { background: white; border-radius: 15px; box-shadow: 0 5px 20px rgba(0,0,0,0.08); }
+        .article-item { padding: 20px 25px; border-bottom: 1px solid #eee; display: flex; align-items: center; text-decoration: none; transition: all 0.3s; }
+        .article-item:last-child { border: none; }
+        .article-item:hover { background: #f8f9fa; padding-left: 30px; }
+        .article-item .icon { width: 40px; height: 40px; border-radius: 10px; background: linear-gradient(135deg, var(--accent) 0%, var(--highlight) 100%); display: flex; align-items: center; justify-content: center; margin-right: 15px; flex-shrink: 0; }
+        .article-item .icon i { color: white; font-size: 14px; }
+        .article-item .content { flex: 1; }
+        .article-item .content h6 { color: var(--primary); margin: 0 0 5px; font-weight: 600; }
+        .article-item .content small { color: #888; }
+        .article-item .arrow { color: #ccc; font-size: 14px; }
+        .article-item:hover .arrow { color: var(--highlight); }
+        .sidebar-card { background: white; border-radius: 15px; padding: 25px; box-shadow: 0 5px 20px rgba(0,0,0,0.08); margin-bottom: 25px; }
+        .sidebar-card h5 { font-weight: 600; margin-bottom: 20px; padding-bottom: 15px; border-bottom: 2px solid var(--highlight); }
+        .category-link { display: flex; align-items: center; padding: 12px 0; border-bottom: 1px solid #eee; text-decoration: none; color: #333; }
+        .category-link:last-child { border: none; }
+        .category-link:hover { color: var(--highlight); }
+        .category-link i { margin-right: 10px; color: var(--accent); width: 20px; }
+        .category-link.active { color: var(--highlight); font-weight: 600; }
+        .category-link .count { margin-left: auto; background: #f0f0f0; padding: 2px 10px; border-radius: 10px; font-size: 12px; }
+        .btn-gradient { background: linear-gradient(135deg, var(--accent) 0%, var(--highlight) 100%); border: none; color: white; }
+        .btn-gradient:hover { color: white; opacity: 0.9; }
+        footer { background: var(--primary); color: #888; padding: 40px 0; margin-top: 60px; }
+        footer a { color: var(--highlight); }
+    </style>
+</head>
+<body>
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-dark">
+        <div class="container">
+            <a class="navbar-brand" href="/"><i class="fas fa-code me-2"></i>Code0.space</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item"><a class="nav-link" href="/">Home</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/services">Services</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/blog">Blog</a></li>
+                    <li class="nav-item"><a class="nav-link active" href="/knowledgebase">Help Center</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/contact">Contact</a></li>
+                    <% if (user) { %>
+                        <li class="nav-item"><a class="nav-link btn btn-gradient ms-2 px-3" href="/client/dashboard">Dashboard</a></li>
+                    <% } else { %>
+                        <li class="nav-item"><a class="nav-link btn btn-gradient ms-2 px-3" href="/login">Login</a></li>
+                    <% } %>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Page Header -->
+    <section class="page-header">
+        <div class="container">
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-3">
+                    <li class="breadcrumb-item"><a href="/knowledgebase">Help Center</a></li>
+                    <li class="breadcrumb-item active"><%= category.name %></li>
+                </ol>
+            </nav>
+            <div class="category-icon">
+                <i class="fas <%= category.icon || 'fa-folder' %>"></i>
+            </div>
+            <h1><%= category.name %></h1>
+            <p class="lead mb-0"><%= category.description || 'Browse articles in this category' %></p>
+        </div>
+    </section>
+
+    <!-- Content -->
+    <section class="py-5">
+        <div class="container">
+            <div class="row">
+                <!-- Articles -->
+                <div class="col-lg-8">
+                    <% if (articles && articles.length > 0) { %>
+                        <div class="article-card">
+                            <% articles.forEach(article => { %>
+                                <a href="/knowledgebase/<%= article.slug %>" class="article-item">
+                                    <div class="icon">
+                                        <i class="fas fa-file-alt"></i>
+                                    </div>
+                                    <div class="content">
+                                        <h6><%= article.title %></h6>
+                                        <small><i class="far fa-eye me-1"></i> <%= article.views || 0 %> views</small>
+                                    </div>
+                                    <i class="fas fa-chevron-right arrow"></i>
+                                </a>
+                            <% }); %>
+                        </div>
+                    <% } else { %>
+                        <div class="text-center py-5">
+                            <i class="fas fa-folder-open fa-4x text-muted mb-3"></i>
+                            <h4>No articles in this category yet</h4>
+                            <p class="text-muted">Check back soon for new content</p>
+                            <a href="/knowledgebase" class="btn btn-gradient">Browse Other Categories</a>
+                        </div>
+                    <% } %>
+                </div>
+
+                <!-- Sidebar -->
+                <div class="col-lg-4">
+                    <div class="sidebar-card">
+                        <h5><i class="fas fa-folder me-2"></i>Categories</h5>
+                        <% categories.forEach(cat => { %>
+                            <a href="/knowledgebase/category/<%= cat.slug %>" class="category-link <%= cat.id === category.id ? 'active' : '' %>">
+                                <i class="fas <%= cat.icon || 'fa-folder' %>"></i>
+                                <span><%= cat.name %></span>
+                                <span class="count"><%= cat.article_count || 0 %></span>
+                            </a>
+                        <% }); %>
+                    </div>
+
+                    <div class="sidebar-card text-center">
+                        <i class="fas fa-question-circle fa-3x text-muted mb-3"></i>
+                        <h6>Need more help?</h6>
+                        <p class="text-muted small">Can't find what you're looking for?</p>
+                        <% if (user) { %>
+                            <a href="/client/tickets/new" class="btn btn-gradient btn-sm w-100">Open Support Ticket</a>
+                        <% } else { %>
+                            <a href="/contact" class="btn btn-gradient btn-sm w-100">Contact Us</a>
+                        <% } %>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer>
+        <div class="container text-center">
+            <p class="mb-0">&copy; <%= new Date().getFullYear() %> Code0.space. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

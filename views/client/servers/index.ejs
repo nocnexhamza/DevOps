@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Servers - Code0.space</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/admin.css">
+    <style>
+        .server-card {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 2px 15px rgba(0,0,0,0.08);
+            transition: all 0.3s ease;
+            border: 1px solid #eee;
+            height: 100%;
+        }
+        .server-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 5px 25px rgba(0,0,0,0.12);
+        }
+        .server-icon {
+            width: 50px;
+            height: 50px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+        }
+        .server-icon.vps { background: rgba(13, 110, 253, 0.1); color: #0d6efd; }
+        .server-icon.dedicated { background: rgba(111, 66, 193, 0.1); color: #6f42c1; }
+        .server-icon.cloud { background: rgba(255, 193, 7, 0.15); color: #fd7e14; }
+        .server-icon.shared { background: rgba(25, 135, 84, 0.1); color: #198754; }
+        .server-icon.other { background: rgba(108, 117, 125, 0.1); color: #6c757d; }
+        .server-status {
+            display: inline-flex;
+            align-items: center;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+        .server-status.active { background: rgba(25, 135, 84, 0.1); color: #198754; }
+        .server-status.inactive { background: rgba(108, 117, 125, 0.1); color: #6c757d; }
+        .server-status.suspended { background: rgba(220, 53, 69, 0.1); color: #dc3545; }
+        .server-status i { margin-right: 5px; font-size: 8px; }
+        .server-meta {
+            font-size: 13px;
+            color: #6c757d;
+        }
+        .server-meta i {
+            width: 18px;
+            color: #adb5bd;
+        }
+        .connect-btn {
+            background: linear-gradient(135deg, #0f3460 0%, #e94560 100%);
+            border: none;
+            color: white;
+            padding: 8px 20px;
+            border-radius: 8px;
+            font-weight: 500;
+            transition: all 0.3s;
+        }
+        .connect-btn:hover {
+            opacity: 0.9;
+            color: white;
+            transform: scale(1.02);
+        }
+        .connect-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            background: white;
+            border-radius: 12px;
+        }
+        .empty-state i {
+            font-size: 60px;
+            color: #ddd;
+            margin-bottom: 20px;
+        }
+        .add-server-btn {
+            background: linear-gradient(135deg, #0f3460 0%, #e94560 100%);
+            border: none;
+            color: white;
+        }
+        .add-server-btn:hover {
+            color: white;
+            opacity: 0.9;
+        }
+    </style>
+</head>
+<body>
+    <div class="admin-wrapper">
+        <%- include('../partials/client-sidebar') %>
+
+        <div class="admin-content">
+            <div class="content-header d-flex justify-content-between align-items-center">
+                <div>
+                    <h1 class="h4 mb-1"><i class="fas fa-server text-primary me-2"></i>My Servers</h1>
+                    <p class="text-muted mb-0">Manage and connect to your servers</p>
+                </div>
+                <a href="/client/servers/new" class="btn add-server-btn">
+                    <i class="fas fa-plus me-2"></i>Add Server
+                </a>
+            </div>
+
+            <% if (typeof success !== 'undefined' && success) { %>
+                <div class="alert alert-success alert-dismissible fade show">
+                    <i class="fas fa-check-circle me-2"></i><%= success %>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            <% } %>
+
+            <% if (typeof error !== 'undefined' && error) { %>
+                <div class="alert alert-danger alert-dismissible fade show">
+                    <i class="fas fa-exclamation-circle me-2"></i><%= error %>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            <% } %>
+
+            <% if (servers && servers.length > 0) { %>
+                <div class="row">
+                    <% servers.forEach(server => { %>
+                        <div class="col-lg-6 col-xl-4 mb-4">
+                            <div class="server-card">
+                                <div class="d-flex align-items-start mb-3">
+                                    <div class="server-icon <%= server.server_type %> me-3">
+                                        <% if (server.server_type === 'vps') { %>
+                                            <i class="fas fa-server"></i>
+                                        <% } else if (server.server_type === 'dedicated') { %>
+                                            <i class="fas fa-hdd"></i>
+                                        <% } else if (server.server_type === 'cloud') { %>
+                                            <i class="fas fa-cloud"></i>
+                                        <% } else if (server.server_type === 'shared') { %>
+                                            <i class="fas fa-share-alt"></i>
+                                        <% } else { %>
+                                            <i class="fas fa-desktop"></i>
+                                        <% } %>
+                                    </div>
+                                    <div class="flex-grow-1">
+                                        <h5 class="mb-1"><%= server.name %></h5>
+                                        <span class="server-status <%= server.status %>">
+                                            <i class="fas fa-circle"></i>
+                                            <%= server.status.charAt(0).toUpperCase() + server.status.slice(1) %>
+                                        </span>
+                                    </div>
+                                    <div class="dropdown">
+                                        <button class="btn btn-sm btn-light" data-bs-toggle="dropdown">
+                                            <i class="fas fa-ellipsis-v"></i>
+                                        </button>
+                                        <ul class="dropdown-menu dropdown-menu-end">
+                                            <li><a class="dropdown-item" href="/client/servers/<%= server.id %>/edit"><i class="fas fa-edit me-2"></i>Edit</a></li>
+                                            <li><hr class="dropdown-divider"></li>
+                                            <li>
+                                                <form action="/client/servers/<%= server.id %>/delete" method="POST" onsubmit="return confirm('Are you sure you want to delete this server?');">
+                                                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                                    <button type="submit" class="dropdown-item text-danger"><i class="fas fa-trash me-2"></i>Delete</button>
+                                                </form>
+                                            </li>
+                                        </ul>
+                                    </div>
+                                </div>
+
+                                <% if (server.description) { %>
+                                    <p class="text-muted small mb-3"><%= server.description.substring(0, 80) %><%= server.description.length > 80 ? '...' : '' %></p>
+                                <% } %>
+
+                                <div class="server-meta mb-3">
+                                    <div class="mb-1">
+                                        <i class="fas fa-globe"></i>
+                                        <span><%= server.hostname %></span>
+                                    </div>
+                                    <% if (server.ip_address) { %>
+                                        <div class="mb-1">
+                                            <i class="fas fa-network-wired"></i>
+                                            <span><%= server.ip_address %></span>
+                                        </div>
+                                    <% } %>
+                                    <div class="mb-1">
+                                        <i class="fas fa-plug"></i>
+                                        <span>Port <%= server.port %></span>
+                                    </div>
+                                    <div class="mb-1">
+                                        <i class="fas fa-user"></i>
+                                        <span><%= server.username %></span>
+                                    </div>
+                                    <% if (server.os_type) { %>
+                                        <div class="mb-1">
+                                            <i class="fab fa-linux"></i>
+                                            <span><%= server.os_type %></span>
+                                        </div>
+                                    <% } %>
+                                </div>
+
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <small class="text-muted">
+                                        <% if (server.last_connected_at) { %>
+                                            <i class="fas fa-clock me-1"></i>
+                                            Last: <%= new Date(server.last_connected_at).toLocaleDateString() %>
+                                        <% } else { %>
+                                            <i class="fas fa-info-circle me-1"></i>
+                                            Never connected
+                                        <% } %>
+                                    </small>
+                                    <a href="/client/servers/<%= server.id %>/connect"
+                                       class="btn connect-btn btn-sm <%= server.status !== 'active' ? 'disabled' : '' %>"
+                                       <%= server.status !== 'active' ? 'aria-disabled="true" tabindex="-1"' : '' %>>
+                                        <i class="fas fa-terminal me-1"></i>Connect
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    <% }); %>
+                </div>
+            <% } else { %>
+                <div class="empty-state">
+                    <i class="fas fa-server"></i>
+                    <h4>No Servers Added Yet</h4>
+                    <p class="text-muted mb-4">Add your first server to connect via web terminal</p>
+                    <a href="/client/servers/new" class="btn add-server-btn">
+                        <i class="fas fa-plus me-2"></i>Add Your First Server
+                    </a>
+                </div>
+            <% } %>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

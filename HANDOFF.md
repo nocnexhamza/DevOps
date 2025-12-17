@@ -1,529 +1,470 @@
 # Project Handoff Document - Code0.space
+## Last Updated: Phase 3B Complete
+
+---
+
+## Quick Start for Next Session
+
+```
+Read HANDOFF.md at /home/hamza/Desktop/project
+Phase 3B completed:
+- Server connectivity feature for clients (web SSH terminal)
+- TinyMCE rich text editor for Blog posts
+- Client can add/edit/delete server credentials
+- Web-based SSH terminal using xterm.js
+- Encrypted credential storage (AES-256-CBC)
+- Connection logging and tracking
+PENDING: Actual payment API integration (JazzCash, EasyPaisa)
+```
+
+---
 
 ## Project Overview
-A Node.js/Express web application with client portal and admin panel for Code0.space.
+Node.js/Express web application with client portal and admin panel for Code0.space.
 
-## Tech Stack
-- **Backend**: Node.js, Express.js
-- **Database**: MySQL (AWS RDS in production)
-- **Templating**: EJS
-- **Frontend**: Bootstrap 5.3.3, Font Awesome 6.4.0
-- **Security**: CSRF protection, bcrypt password hashing, session-based auth
-- **Production**: AWS EC2 + RDS, PM2 process manager
-
-## Completed Work
-
-### Client Portal (Fully Functional)
-- `/` - Homepage
-- `/about` - About page
-- `/services` - Services page
-- `/contact` - Contact page with form
-- `/login` - Client login
-- `/register` - Client registration
-- `/dashboard` - Client dashboard
-- `/profile` - Profile management
-- `/invoices` - View invoices
-- `/projects` - View projects
-- `/tickets` - Support tickets
-- `/tickets/new` - Create new ticket
-
-### Admin Panel (Fully Functional)
-- `/admin/login` - Admin login
-- `/admin/dashboard` - Admin dashboard with stats
-- `/admin/clients` - Client management (list, view, edit, delete)
-- `/admin/projects` - Project management (list, new, view, edit)
-- `/admin/invoices` - Invoice management (list, new)
-- `/admin/tickets` - Ticket management (list, view, reply)
-- `/admin/payments` - Payments list
-- `/admin/services` - Services list
-- `/admin/documents` - Documents list
-- `/admin/users` - Staff users management (list, add new)
-- `/admin/settings` - System settings
-- `/admin/logs` - Activity logs
-
-## Database Tables (Existing)
-- `users` - Client accounts
-- `admin_users` - Admin/staff accounts
-- `projects` - Client projects
-- `invoices` - Invoices (columns: id, user_id, project_id, invoice_number, total, due_date, status, created_at)
-- `support_tickets` - Support tickets
-- `ticket_replies` - Ticket responses
-- `activity_logs` - User activity tracking
-- `payments` - Payment records
-- `services` - Services offered
-- `documents` - Client documents
-- `settings` - System settings
-- `notifications` - User notifications
-
-## Key Files
-- `/home/hamza/Desktop/project/server.js` - Main Express server with all routes
-- `/home/hamza/Desktop/project/config/database.js` - MySQL connection
-- `/home/hamza/Desktop/project/views/` - All EJS templates
-  - `views/client/` - Client portal views
-  - `views/admin/` - Admin panel views
-  - `views/admin/partials/admin-sidebar.ejs` - Reusable admin sidebar
-
-## Authentication
-- **Client Auth**: Session-based, middleware `isAuthenticated`
-- **Admin Auth**: Separate session, middleware `isAdminAuthenticated`
-
-## AWS Production Setup
-- **EC2**: Ubuntu server at `/var/www/html`
-- **RDS**: MySQL database `code0space_db`
-- **PM2**: Process manager for Node.js
-- **Fix Required**: Add `app.set('trust proxy', 1)` in server.js for X-Forwarded-For header
+**Tech Stack:** Node.js, Express.js, MySQL (AWS RDS), EJS, Bootstrap 5.3.3, Font Awesome 6.4.0
 
 ---
 
-# PHASE 2 - NEW FEATURES TO IMPLEMENT
+## COMPLETED WORK
 
-## 1. Theme & Appearance Settings (Admin GUI)
+### Phase 1 - Client Portal & Admin Panel (100% Complete)
+- Full client portal (login, register, dashboard, profile, invoices, projects, tickets)
+- Full admin panel (clients, projects, invoices, tickets, payments, services, documents, users, settings, logs)
 
-### Database Table: `site_settings`
-```sql
-CREATE TABLE site_settings (
-    id INT PRIMARY KEY AUTO_INCREMENT,
-    setting_key VARCHAR(100) UNIQUE NOT NULL,
-    setting_value TEXT,
-    setting_type ENUM('text', 'color', 'image', 'boolean', 'json') DEFAULT 'text',
-    category VARCHAR(50) DEFAULT 'general',
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-);
+### Phase 2A - Immediate Fixes (100% Complete)
+- [x] Trust proxy for AWS (`app.set('trust proxy', 1)`)
+- [x] Session auto-logout (30 min client / 15 min admin)
+- [x] Keep-alive API endpoint (`/api/keep-alive`)
+- [x] robots.txt file created
 
--- Default values
-INSERT INTO site_settings (setting_key, setting_value, setting_type, category) VALUES
-('site_name', 'Code0.space', 'text', 'general'),
-('site_logo', '/images/logo.png', 'image', 'general'),
-('site_favicon', '/images/favicon.ico', 'image', 'general'),
-('primary_color', '#1a1a2e', 'color', 'theme'),
-('secondary_color', '#16213e', 'color', 'theme'),
-('accent_color', '#0f3460', 'color', 'theme'),
-('highlight_color', '#e94560', 'color', 'theme'),
-('company_email', 'info@code0.space', 'text', 'contact'),
-('company_phone', '+1234567890', 'text', 'contact'),
-('company_address', '123 Tech Street', 'text', 'contact'),
-('footer_text', '© 2025 Code0.space. All rights reserved.', 'text', 'general'),
-('social_facebook', '', 'text', 'social'),
-('social_twitter', '', 'text', 'social'),
-('social_linkedin', '', 'text', 'social'),
-('social_github', '', 'text', 'social');
+### Phase 2A - Products & Orders Admin (100% Complete)
+- [x] Database migration file created (`/database/migrations/phase2_tables.sql`)
+- [x] Admin sidebar updated with new menu structure
+- [x] Products list page (`/admin/products`)
+- [x] Products create page (`/admin/products/new`)
+- [x] Products edit page (`/admin/products/:id/edit`)
+- [x] Product categories management (`/admin/product-categories`)
+- [x] Orders list page (`/admin/orders`)
+- [x] Order view page (`/admin/orders/:id`)
+- [x] All routes added to server.js
+
+### Phase 2A - Client Self-Service Ordering (100% Complete)
+- [x] Public services catalog page (`/services` - dynamic from DB with category filtering)
+- [x] Service detail page (`/services/:slug`)
+- [x] Shopping cart (`/cart` - guest & authenticated users)
+- [x] Checkout page (`/checkout` - requires login)
+- [x] Order confirmation & auto-invoice generation
+- [x] Client orders list (`/client/orders`)
+- [x] Client order view (`/client/orders/:id`)
+- [x] Client sidebar updated with Orders menu
+
+### Phase 2B - Theme & Appearance (100% Complete)
+- [x] Appearance settings admin page (`/admin/appearance`)
+- [x] Color picker for theme colors (with live preview)
+- [x] Logo/favicon upload (using Multer)
+- [x] Company info editing (email, phone, address)
+- [x] Social media links management (Facebook, Twitter, LinkedIn, Instagram, GitHub)
+- [x] Business settings (currency, tax rate)
+
+### Phase 2C - SEO & Content (100% Complete)
+- [x] Dynamic sitemap.xml route (`/sitemap.xml`)
+- [x] SEO settings admin page (`/admin/seo`)
+  - Per-page meta tags (title, description, keywords)
+  - Open Graph settings (og:title, og:description, og:image)
+  - Twitter card settings
+  - Canonical URL management
+  - noindex/nofollow options
+  - Google search preview
+- [x] Blog system (Admin + Public)
+  - Blog posts CRUD (`/admin/blog`)
+  - Blog categories management
+  - Featured images with upload
+  - Tags support
+  - SEO fields per post
+  - Public blog listing (`/blog`)
+  - Blog category pages (`/blog/category/:slug`)
+  - Single post view (`/blog/:slug`)
+  - View counter
+  - Social sharing
+- [x] Knowledgebase system (Admin + Public)
+  - KB articles CRUD (`/admin/knowledgebase`)
+  - KB categories with icons
+  - Display order management
+  - "Was this helpful?" feedback
+  - Public KB home (`/knowledgebase`)
+  - Category pages (`/knowledgebase/category/:slug`)
+  - Article view (`/knowledgebase/:slug`)
+  - Search functionality
+- [x] Email templates management (`/admin/email-templates`)
+  - Template listing with status
+  - Subject and body editing
+  - Variable insertion
+  - Live preview
+  - Active/inactive toggle
+
+---
+
+## DATABASE MIGRATION
+
+**IMPORTANT:** Run this SQL before testing Phase 2 features!
+
+```bash
+# On your local machine
+mysql -u root -p code0space_db < /home/hamza/Desktop/project/database/migrations/phase2_tables.sql
+
+# On AWS RDS
+mysql -h code0space.cm5uqasu6gvm.us-east-1.rds.amazonaws.com -u root -p code0space_db < phase2_tables.sql
 ```
 
-### Admin Routes
-- `GET /admin/appearance` - Theme settings page
-- `POST /admin/appearance` - Save theme settings
-- `POST /admin/appearance/logo` - Upload logo (multer)
-- `GET /admin/appearance/preview` - Live preview
+**Migration file location:** `/home/hamza/Desktop/project/database/migrations/phase2_tables.sql`
 
-### Features
-- Color picker for theme colors (primary, secondary, accent, highlight)
-- Logo upload with preview
-- Favicon upload
-- Company information (name, email, phone, address)
-- Social media links
-- Footer text customization
-- Live preview before saving
-
----
-
-## 2. Products & Services Management (Admin CRUD)
-
-### Database Table: `products`
-```sql
-CREATE TABLE products (
-    id INT PRIMARY KEY AUTO_INCREMENT,
-    name VARCHAR(255) NOT NULL,
-    slug VARCHAR(255) UNIQUE NOT NULL,
-    short_description TEXT,
-    full_description LONGTEXT,
-    category_id INT,
-    price DECIMAL(10,2) NOT NULL,
-    price_type ENUM('one_time', 'monthly', 'yearly', 'hourly', 'custom') DEFAULT 'one_time',
-    features JSON,  -- ["Feature 1", "Feature 2", "Feature 3"]
-    image VARCHAR(255),
-    status ENUM('active', 'inactive', 'coming_soon') DEFAULT 'active',
-    display_order INT DEFAULT 0,
-    is_featured BOOLEAN DEFAULT FALSE,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    FOREIGN KEY (category_id) REFERENCES product_categories(id)
-);
-
-CREATE TABLE product_categories (
-    id INT PRIMARY KEY AUTO_INCREMENT,
-    name VARCHAR(100) NOT NULL,
-    slug VARCHAR(100) UNIQUE NOT NULL,
-    description TEXT,
-    icon VARCHAR(50),  -- FontAwesome icon class
-    display_order INT DEFAULT 0,
-    status ENUM('active', 'inactive') DEFAULT 'active',
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-
--- Sample categories
-INSERT INTO product_categories (name, slug, icon) VALUES
-('Web Development', 'web-development', 'fa-globe'),
-('Mobile Apps', 'mobile-apps', 'fa-mobile-alt'),
-('UI/UX Design', 'ui-ux-design', 'fa-paint-brush'),
-('Cloud Services', 'cloud-services', 'fa-cloud'),
-('Consulting', 'consulting', 'fa-handshake'),
-('Maintenance', 'maintenance', 'fa-tools');
-```
-
-### Admin Routes
-- `GET /admin/products` - List all products
-- `GET /admin/products/new` - New product form
-- `POST /admin/products/new` - Create product
-- `GET /admin/products/:id/edit` - Edit product form
-- `POST /admin/products/:id/edit` - Update product
-- `POST /admin/products/:id/delete` - Delete product
-- `GET /admin/product-categories` - List categories
-- `POST /admin/product-categories` - CRUD categories
-
-### Features
-- Product listing with search/filter
-- Rich text editor for descriptions (TinyMCE or Quill)
-- Image upload for products
-- Category management
-- Pricing options (one-time, monthly, yearly, hourly)
-- Feature list builder (JSON array)
-- Drag & drop reordering
-- Featured products toggle
-- Status management (active/inactive/coming soon)
+**Tables created:**
+- `product_categories` (6 default categories)
+- `products` (9 sample products)
+- `cart`
+- `orders`
+- `order_items`
+- `site_settings` (theme config with defaults)
+- `seo_settings` (SEO config with defaults)
+- `blog_posts`
+- `blog_categories` (6 default categories)
+- `kb_categories` (6 default categories)
+- `kb_articles`
+- `email_templates` (6 default templates)
 
 ---
 
-## 3. Blog System (Admin CMS)
+## KEY FILES MODIFIED/CREATED
 
-### Database Tables
-```sql
-CREATE TABLE blog_posts (
-    id INT PRIMARY KEY AUTO_INCREMENT,
-    title VARCHAR(255) NOT NULL,
-    slug VARCHAR(255) UNIQUE NOT NULL,
-    excerpt TEXT,
-    content LONGTEXT,
-    featured_image VARCHAR(255),
-    author_id INT,
-    category_id INT,
-    tags JSON,  -- ["tag1", "tag2"]
-    status ENUM('draft', 'published', 'scheduled') DEFAULT 'draft',
-    published_at TIMESTAMP NULL,
-    views INT DEFAULT 0,
-    meta_title VARCHAR(255),
-    meta_description TEXT,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    FOREIGN KEY (author_id) REFERENCES admin_users(id),
-    FOREIGN KEY (category_id) REFERENCES blog_categories(id)
-);
+### Server
+- `/home/hamza/Desktop/project/server.js` - Added:
+  - Trust proxy setting
+  - Multer file upload configuration
+  - Session timeout config
+  - Session activity tracking middleware
+  - Keep-alive API endpoint
+  - Public services routes with DB
+  - Shopping cart routes
+  - Checkout routes
+  - Client orders routes
+  - Admin Products routes
+  - Admin Product categories routes
+  - Admin Orders routes
+  - Admin Appearance routes
+  - Admin SEO routes
+  - Admin Blog routes
+  - Admin Knowledgebase routes
+  - Admin Email Templates routes
+  - Public Blog routes
+  - Public Knowledgebase routes
+  - Dynamic sitemap.xml route
 
-CREATE TABLE blog_categories (
-    id INT PRIMARY KEY AUTO_INCREMENT,
-    name VARCHAR(100) NOT NULL,
-    slug VARCHAR(100) UNIQUE NOT NULL,
-    description TEXT,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-```
+### Admin Views Created (Phase 2C)
+- `/views/admin/seo/index.ejs` - SEO settings per page
+- `/views/admin/blog/index.ejs` - Blog posts list
+- `/views/admin/blog/form.ejs` - Blog post create/edit
+- `/views/admin/knowledgebase/index.ejs` - KB articles list
+- `/views/admin/knowledgebase/form.ejs` - KB article create/edit
+- `/views/admin/email-templates/index.ejs` - Email templates list
+- `/views/admin/email-templates/edit.ejs` - Email template editor
 
-### Admin Routes
-- `GET /admin/blog` - List all posts
-- `GET /admin/blog/new` - New post form
-- `POST /admin/blog/new` - Create post
-- `GET /admin/blog/:id/edit` - Edit post
-- `POST /admin/blog/:id/edit` - Update post
-- `POST /admin/blog/:id/delete` - Delete post
-- `GET /admin/blog/categories` - Manage categories
+### Public Views Created (Phase 2C)
+- `/views/blog/index.ejs` - Blog listing page
+- `/views/blog/post.ejs` - Single blog post
+- `/views/knowledgebase/index.ejs` - KB home page
+- `/views/knowledgebase/category.ejs` - KB category page
+- `/views/knowledgebase/article.ejs` - KB article page
 
-### Public Routes
-- `GET /blog` - Blog listing page
-- `GET /blog/:slug` - Single post page
-- `GET /blog/category/:slug` - Posts by category
+### Previous Phase Files
+- `/views/admin/products/index.ejs` - Products list
+- `/views/admin/products/new.ejs` - Create product
+- `/views/admin/products/edit.ejs` - Edit product
+- `/views/admin/products/categories.ejs` - Categories modal CRUD
+- `/views/admin/orders/index.ejs` - Orders list
+- `/views/admin/orders/view.ejs` - Order details
+- `/views/admin/appearance/index.ejs` - Theme & appearance settings
+- `/views/services.ejs` - Updated with dynamic products from DB
+- `/views/service-detail.ejs` - Product detail page
+- `/views/cart.ejs` - Shopping cart page
+- `/views/checkout.ejs` - Checkout page
+- `/views/client/orders.ejs` - Client orders list
+- `/views/client/order-detail.ejs` - Client order detail/confirmation
 
-### Features
-- Rich text editor (TinyMCE/Quill)
-- Featured image upload
-- Categories and tags
-- SEO fields (meta title, description)
-- Draft/Published/Scheduled status
-- View counter
-- Related posts
-- Social sharing buttons
+### Updated Files
+- `/views/admin/partials/admin-sidebar.ejs` - Full menu structure
+- `/views/client/partials/client-sidebar.ejs` - Added Orders menu item
+- `/public/robots.txt` - SEO robots file
 
----
-
-## 4. Knowledgebase System
-
-### Database Tables
-```sql
-CREATE TABLE kb_categories (
-    id INT PRIMARY KEY AUTO_INCREMENT,
-    name VARCHAR(100) NOT NULL,
-    slug VARCHAR(100) UNIQUE NOT NULL,
-    description TEXT,
-    icon VARCHAR(50),
-    display_order INT DEFAULT 0,
-    status ENUM('active', 'inactive') DEFAULT 'active',
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE TABLE kb_articles (
-    id INT PRIMARY KEY AUTO_INCREMENT,
-    title VARCHAR(255) NOT NULL,
-    slug VARCHAR(255) UNIQUE NOT NULL,
-    content LONGTEXT,
-    category_id INT,
-    author_id INT,
-    status ENUM('draft', 'published') DEFAULT 'draft',
-    views INT DEFAULT 0,
-    helpful_yes INT DEFAULT 0,
-    helpful_no INT DEFAULT 0,
-    display_order INT DEFAULT 0,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    FOREIGN KEY (category_id) REFERENCES kb_categories(id),
-    FOREIGN KEY (author_id) REFERENCES admin_users(id)
-);
-```
-
-### Admin Routes
-- `GET /admin/knowledgebase` - List articles
-- `GET /admin/knowledgebase/new` - New article
-- `POST /admin/knowledgebase/new` - Create article
-- `GET /admin/knowledgebase/:id/edit` - Edit article
-- `GET /admin/knowledgebase/categories` - Manage categories
-
-### Public Routes
-- `GET /knowledgebase` - KB homepage with categories
-- `GET /knowledgebase/:category` - Articles in category
-- `GET /knowledgebase/:category/:slug` - Single article
-- `GET /knowledgebase/search` - Search articles
-
-### Features
-- Category-based organization
-- Search functionality
-- "Was this helpful?" voting
-- View counter
-- Related articles
-- Print-friendly view
+### Database
+- `/database/migrations/phase2_tables.sql` - All Phase 2 tables
 
 ---
 
-## 5. Client Self-Service Ordering System
+## AWS PRODUCTION NOTES
 
-### Database Tables
-```sql
-CREATE TABLE orders (
-    id INT PRIMARY KEY AUTO_INCREMENT,
-    order_number VARCHAR(50) UNIQUE NOT NULL,
-    user_id INT NOT NULL,
-    status ENUM('pending', 'confirmed', 'in_progress', 'completed', 'cancelled') DEFAULT 'pending',
-    subtotal DECIMAL(10,2) NOT NULL,
-    tax DECIMAL(10,2) DEFAULT 0,
-    discount DECIMAL(10,2) DEFAULT 0,
-    total DECIMAL(10,2) NOT NULL,
-    notes TEXT,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    FOREIGN KEY (user_id) REFERENCES users(id)
-);
+**EC2 Instance:** `/var/www/html`
+**RDS MySQL:** `code0space.cm5uqasu6gvm.us-east-1.rds.amazonaws.com`
+**PM2 Process:** `code0.space`
 
-CREATE TABLE order_items (
-    id INT PRIMARY KEY AUTO_INCREMENT,
-    order_id INT NOT NULL,
-    product_id INT NOT NULL,
-    product_name VARCHAR(255),  -- Snapshot at time of order
-    quantity INT DEFAULT 1,
-    unit_price DECIMAL(10,2) NOT NULL,
-    total_price DECIMAL(10,2) NOT NULL,
-    custom_requirements TEXT,  -- Client's specific requirements
-    FOREIGN KEY (order_id) REFERENCES orders(id),
-    FOREIGN KEY (product_id) REFERENCES products(id)
-);
-
-CREATE TABLE cart (
-    id INT PRIMARY KEY AUTO_INCREMENT,
-    user_id INT NOT NULL,
-    product_id INT NOT NULL,
-    quantity INT DEFAULT 1,
-    custom_requirements TEXT,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (user_id) REFERENCES users(id),
-    FOREIGN KEY (product_id) REFERENCES products(id)
-);
-```
-
-### Client Routes
-- `GET /services` - Browse all products/services (public)
-- `GET /services/:category` - Browse by category (public)
-- `GET /services/:slug` - Single service details (public)
-- `POST /cart/add` - Add to cart (authenticated)
-- `GET /cart` - View cart (authenticated)
-- `POST /cart/update` - Update cart quantities
-- `POST /cart/remove` - Remove from cart
-- `GET /checkout` - Checkout page
-- `POST /checkout` - Place order (creates order + invoice)
-- `GET /orders` - My orders list
-- `GET /orders/:id` - Order details
-
-### Admin Routes
-- `GET /admin/orders` - List all orders
-- `GET /admin/orders/:id` - Order details
-- `POST /admin/orders/:id/status` - Update order status
-- `POST /admin/orders/:id/invoice` - Generate invoice from order
-
-### Client Workflow
-1. Client browses `/services` page
-2. Clicks on a service to see details
-3. Adds to cart with optional custom requirements
-4. Goes to cart, reviews items
-5. Proceeds to checkout
-6. Order created → Invoice auto-generated → Admin notified
-7. Admin reviews and processes order
-
-### Features
-- Service catalog with categories
-- Shopping cart functionality
-- Custom requirements field per item
-- Auto-invoice generation on checkout
-- Order status tracking
-- Email notifications (order placed, status update)
-
----
-
-## 6. Additional Admin Enhancements
-
-### Dashboard Widgets
-- Recent orders widget
-- Popular services widget
-- Revenue chart (daily/weekly/monthly)
-- Client growth chart
-
-### Email Templates (Admin Editable)
-```sql
-CREATE TABLE email_templates (
-    id INT PRIMARY KEY AUTO_INCREMENT,
-    name VARCHAR(100) NOT NULL,
-    slug VARCHAR(100) UNIQUE NOT NULL,
-    subject VARCHAR(255) NOT NULL,
-    body LONGTEXT,
-    variables JSON,  -- Available placeholders
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-);
-
--- Default templates
-INSERT INTO email_templates (name, slug, subject, variables) VALUES
-('Welcome Email', 'welcome', 'Welcome to Code0.space!', '["{{name}}", "{{email}}"]'),
-('Order Confirmation', 'order-confirmation', 'Order #{{order_number}} Confirmed', '["{{name}}", "{{order_number}}", "{{total}}"]'),
-('Invoice Created', 'invoice-created', 'New Invoice #{{invoice_number}}', '["{{name}}", "{{invoice_number}}", "{{amount}}", "{{due_date}}"]'),
-('Ticket Reply', 'ticket-reply', 'Reply to Ticket #{{ticket_id}}', '["{{name}}", "{{ticket_id}}", "{{message}}"]'),
-('Password Reset', 'password-reset', 'Reset Your Password', '["{{name}}", "{{reset_link}}"]');
-```
-
-### Admin Routes for Email Templates
-- `GET /admin/email-templates` - List templates
-- `GET /admin/email-templates/:id/edit` - Edit template
-- `POST /admin/email-templates/:id/edit` - Save template
-- `POST /admin/email-templates/:id/test` - Send test email
-
----
-
-## Implementation Priority
-
-### Phase 2A (Core)
-1. Products & Services Management
-2. Client Service Ordering System
-3. Theme & Appearance Settings
-
-### Phase 2B (Content)
-4. Blog System
-5. Knowledgebase System
-
-### Phase 2C (Polish)
-6. Email Templates
-7. Dashboard Enhancements
-8. Reports & Analytics
-
----
-
-## AWS Production Notes
-
-### Current Setup
-- EC2 Instance: `/var/www/html`
-- RDS MySQL: `code0space.cm5uqasu6gvm.us-east-1.rds.amazonaws.com`
-- PM2 Process: `code0.space`
-
-### Required Fixes
-1. Add to server.js after `const app = express();`:
-   ```javascript
-   app.set('trust proxy', 1);
-   ```
-
-2. For file uploads (logos, images), configure:
-   - Install multer: `npm install multer`
-   - Create uploads directory: `mkdir -p public/uploads`
-   - Consider S3 for production file storage
-
-### Deployment Commands
+### Deploy New Changes
 ```bash
 cd /var/www/html
 git pull origin main
 npm install
+mysql -h code0space.cm5uqasu6gvm.us-east-1.rds.amazonaws.com -u root -p code0space_db < database/migrations/phase2_tables.sql
 pm2 restart all --update-env
-pm2 flush  # Clear old logs
+pm2 flush
 ```
 
 ---
 
-## File Upload Setup (For Phase 2)
+## ADMIN SIDEBAR MENU STRUCTURE
 
-### Install Dependencies
+```
+Dashboard
+─────────────
+CATALOG
+├── Products & Services
+├── Categories
+└── Orders
+
+CLIENTS
+├── Clients
+├── Projects
+├── Invoices
+└── Payments
+
+SUPPORT
+├── Support Tickets
+└── Documents
+
+CONTENT
+├── Blog Posts
+└── Knowledgebase
+
+SYSTEM
+├── Staff & Users
+├── Appearance
+├── SEO Settings
+├── Email Templates
+├── Settings
+└── Activity Logs
+─────────────
+Logout
+```
+
+---
+
+## TESTING CHECKLIST
+
+After running migration, test these URLs:
+
+### Admin Panel - Phase 2C
+- [ ] `/admin/seo` - SEO settings page
+- [ ] `/admin/blog` - Blog posts list
+- [ ] `/admin/blog/new` - Create new blog post
+- [ ] `/admin/knowledgebase` - KB articles list
+- [ ] `/admin/knowledgebase/new` - Create new KB article
+- [ ] `/admin/email-templates` - Email templates list
+
+### Public Pages - Phase 2C
+- [ ] `/sitemap.xml` - Dynamic sitemap
+- [ ] `/blog` - Blog listing
+- [ ] `/blog/category/web-development` - Blog category
+- [ ] `/knowledgebase` - Help center home
+- [ ] `/knowledgebase/category/getting-started` - KB category
+
+### Admin Panel - Previous Phases
+- [ ] `/admin/products` - Should show 9 sample products
+- [ ] `/admin/products/new` - Create new product
+- [ ] `/admin/product-categories` - Should show 6 categories
+- [ ] `/admin/orders` - Orders list (may be empty initially)
+- [ ] `/admin/appearance` - Theme & appearance settings
+
+### Client Ordering (Public)
+- [ ] `/services` - Should show products from DB with category filters
+- [ ] `/services/basic-website` - Service detail page
+- [ ] `/cart` - Shopping cart (works for guests too)
+- [ ] `/cart/add/1` - Add product to cart
+
+### Client Ordering (Authenticated)
+- [ ] `/checkout` - Checkout page (requires login)
+- [ ] `/client/orders` - Client orders list
+- [ ] `/client/orders/:id` - Order detail page
+
+### Session Timeout
+- [ ] Stay idle for 30+ minutes as client → should auto-logout
+- [ ] Stay idle for 15+ minutes as admin → should auto-logout
+
+### API
+- [ ] `GET /api/keep-alive` → `{"success":true,"message":"Session extended"}`
+
+---
+
+## PHASE 2 COMPLETE
+
+All Phase 2 features have been implemented:
+
+1. **Products & Orders** - Admin CRUD + client self-service ordering
+2. **Cart & Checkout** - Full shopping experience with invoice generation
+3. **Appearance Settings** - Theme colors, logo, company info, social links
+4. **SEO Settings** - Per-page meta tags, Open Graph, sitemap
+5. **Blog System** - Full CMS with categories, tags, images
+6. **Knowledgebase** - Help center with categories and helpful feedback
+7. **Email Templates** - Editable system email templates
+
+---
+
+## PHASE 3A - COMPLETE
+
+### Services Page Restructure (100% Complete)
+- [x] Created new services overview page (`/services`) - DevOps-focused service cards
+- [x] Moved product ordering to `/products` route
+- [x] Added Services dropdown in navbar (Overview, Products, Knowledgebase)
+- [x] Updated client sidebar "Order Products" link
+- [x] Redirects: `/services/:slug` → `/products/:slug`
+
+### Knowledgebase Unification (100% Complete)
+- [x] Redirect `/knowledge-base` → `/knowledgebase` (dynamic from DB)
+- [x] Added DevOps-focused KB categories to migration
+- [x] Added sample KB articles (CI/CD, Docker, AWS, etc.)
+- [x] TinyMCE rich text editor for KB article editing (replaces raw HTML)
+
+### Payment Gateways UI (100% Complete)
+- [x] Database tables: `payment_gateways`, `payment_transactions`
+- [x] Admin UI: `/admin/payment-gateways`
+  - JazzCash configuration (API credentials, settings)
+  - EasyPaisa configuration (API credentials, settings)
+  - Bank Transfer configuration (account details, instructions)
+- [x] Admin UI: `/admin/transactions` - Transaction list with stats
+- [x] Admin sidebar updated with Transactions & Payment Gateways links
+
+### Activity Logs Redesign (100% Complete)
+- [x] Stats cards showing total logs, logins, updates, today's activity
+- [x] Improved table styling with scrollable body
+- [x] IP address and browser detection display
+- [x] Action type badges (Login, Logout, Update, Create, Delete)
+- [x] Action filter dropdown
+
+### Settings Page Overhaul (100% Complete)
+- [x] Created `site_settings` database table
+- [x] 4-tab layout: General, Payment Methods, Email/SMTP, System
+- [x] Inline editing with AJAX and CSRF protection
+- [x] General tab: Site name, description, contact info, address
+- [x] Payment Methods tab: JazzCash, EasyPaisa, Bank Transfer configuration
+- [x] Email/SMTP tab: SMTP settings (host, port, auth, encryption)
+- [x] System tab: Timezone, currency, date format, maintenance mode
+
+### Public Payment Methods Page (100% Complete)
+- [x] `/payment-methods` page pulls from database settings
+- [x] Conditional display based on enabled payment methods
+- [x] JazzCash, EasyPaisa, Bank Transfer sections
+- [x] Dynamic account details from admin configuration
+
+### Sidebar UX Fix (100% Complete)
+- [x] Admin sidebar scroll position persists across page navigation
+- [x] Client sidebar scroll position persists across page navigation
+- [x] Uses localStorage for seamless experience
+
+---
+
+## PHASE 3B - COMPLETE
+
+### Blog Rich Text Editor (100% Complete)
+- [x] TinyMCE integration for blog post editor
+- [x] Code sample support with syntax highlighting
+- [x] Image and media insertion
+- [x] Full formatting toolbar
+
+### Server Connectivity Feature (100% Complete)
+- [x] Client servers management (`/client/servers`)
+  - Add/Edit/Delete server credentials
+  - Support for password and SSH key authentication
+  - Server types: VPS, Dedicated, Cloud, Shared
+  - OS type tracking
+- [x] Web-based SSH terminal (`/client/servers/:id/connect`)
+  - xterm.js terminal emulator
+  - WebSocket real-time communication
+  - Full color support (xterm-256color)
+  - Resize handling
+  - Connection status indicators
+- [x] Server credentials encryption (AES-256-CBC)
+- [x] Connection logging (`server_connection_logs` table)
+  - Track connections, disconnections, failures
+  - IP address and user agent logging
+  - Connection count tracking
+- [x] Client sidebar updated with "My Servers" menu item
+- [x] npm packages: `ssh2`, `ws`
+
+---
+
+## PHASE 3C - PENDING
+
+### Payment API Integration
+- [ ] Actual JazzCash API integration
+- [ ] Actual EasyPaisa API integration
+- [ ] Payment webhook handlers
+
+---
+
+## PHASE 3 DATABASE MIGRATION
+
+**IMPORTANT:** Run Phase 3 migration after Phase 2!
+
 ```bash
-npm install multer sharp  # Image processing
+mysql -u root -p code0space_db < /home/hamza/Desktop/project/database/migrations/phase3_tables.sql
 ```
 
-### Multer Configuration
-```javascript
-const multer = require('multer');
-const path = require('path');
+**Migration file:** `/database/migrations/phase3_tables.sql`
 
-const storage = multer.diskStorage({
-    destination: (req, file, cb) => {
-        cb(null, 'public/uploads/');
-    },
-    filename: (req, file, cb) => {
-        const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-        cb(null, uniqueSuffix + path.extname(file.originalname));
-    }
-});
-
-const upload = multer({
-    storage: storage,
-    limits: { fileSize: 5 * 1024 * 1024 }, // 5MB limit
-    fileFilter: (req, file, cb) => {
-        const allowed = /jpeg|jpg|png|gif|webp/;
-        const ext = allowed.test(path.extname(file.originalname).toLowerCase());
-        const mime = allowed.test(file.mimetype);
-        if (ext && mime) cb(null, true);
-        else cb(new Error('Only images allowed'));
-    }
-});
-```
+**Tables created:**
+- `payment_gateways` (JazzCash, EasyPaisa, Bank Transfer)
+- `payment_transactions`
+- `client_servers`
+- `server_connection_logs`
+- Added payment fields to `orders` table
+- Updated KB categories with DevOps content
+- Added sample KB articles
 
 ---
 
-## Summary
+## NEW FILES CREATED (Phase 3)
 
-**Completed**: Full client portal + admin panel with clients, projects, invoices, tickets, payments, services, documents, users, settings, logs management.
+### Admin Views
+- `/views/admin/payments/gateways.ejs` - Payment gateway settings
+- `/views/admin/payments/transactions.ejs` - Transactions list
+- `/views/admin/settings/index.ejs` - Comprehensive settings with 4 tabs
+- `/views/admin/logs/index.ejs` - Redesigned activity logs with stats
 
-**Next Phase**:
-- Admin GUI for theme/appearance customization
-- Products & Services CRUD with categories
-- Blog CMS system
-- Knowledgebase system
-- Client self-service ordering (browse services → add to cart → checkout → auto-invoice)
-- Email template management
+### Client Views (Server Connectivity)
+- `/views/client/servers/index.ejs` - Servers list page
+- `/views/client/servers/form.ejs` - Add/Edit server form
+- `/views/client/servers/terminal.ejs` - Web-based SSH terminal (xterm.js)
 
-All features will be manageable through the admin UI without code changes.
+### Public Views
+- `/views/services-overview.ejs` - New services overview page
+
+### CSS
+- `/public/css/admin.css` - Admin panel styles
+
+### Database
+- `/database/migrations/phase3_tables.sql` - Phase 3 tables (including `site_settings`, `client_servers`, `server_connection_logs`)
+
+### Updated Files
+- `/views/partials/navbar.ejs` - Services dropdown menu
+- `/views/services.ejs` - Now used for `/products` route
+- `/views/client/partials/client-sidebar.ejs` - Order Products link + scroll persistence + My Servers menu
+- `/views/admin/partials/admin-sidebar.ejs` - Payment menu items + scroll persistence
+- `/views/admin/knowledgebase/form.ejs` - TinyMCE rich text editor
+- `/views/admin/blog/form.ejs` - TinyMCE rich text editor
+- `/views/payment-methods.ejs` - Dynamic content from database
+- `/server.js` - New routes for services, products, payment gateways, settings API, client servers, WebSocket SSH terminal
+
+---
+
+## CONTACT & RESOURCES
+
+- **Project Path:** `/home/hamza/Desktop/project`
+- **AWS EC2:** `/var/www/html`
+- **Database:** `code0space_db`

@@ -10,7 +10,17 @@
         <div class="collapse navbar-collapse" id="navbarNav">
             <ul class="navbar-nav ms-auto">
                 <li class="nav-item"><a class="nav-link" href="/">Home</a></li>
-                <li class="nav-item"><a class="nav-link" href="/services">Services</a></li>
+                <li class="nav-item dropdown">
+                    <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        Services
+                    </a>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" href="/services"><i class="fas fa-info-circle me-2"></i>Overview</a></li>
+                        <li><a class="dropdown-item" href="/products"><i class="fas fa-box me-2"></i>Products & Pricing</a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item" href="/knowledgebase"><i class="fas fa-book me-2"></i>Knowledge Base</a></li>
+                    </ul>
+                </li>
                 <li class="nav-item"><a class="nav-link" href="/about">About</a></li>
                 <li class="nav-item"><a class="nav-link" href="/pricing">Pricing</a></li>
                 <li class="nav-item"><a class="nav-link" href="/blog">Blog</a></li>

@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= article.title %> - Help Center - Code0.space</title>
+    <meta name="description" content="<%= article.title %> - Help article from Code0.space">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --primary: #1a1a2e; --secondary: #16213e; --accent: #0f3460; --highlight: #e94560; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .navbar { background: var(--primary); padding: 15px 0; }
+        .navbar-brand { color: white !important; font-weight: 700; font-size: 1.5rem; }
+        .nav-link { color: rgba(255,255,255,0.8) !important; margin: 0 10px; }
+        .nav-link:hover { color: white !important; }
+        .page-header { background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%); color: white; padding: 60px 0; }
+        .page-header h1 { font-weight: 700; font-size: 2rem; margin-bottom: 15px; }
+        .breadcrumb-item a { color: rgba(255,255,255,0.7); }
+        .breadcrumb-item.active { color: white; }
+        .article-meta { color: rgba(255,255,255,0.7); font-size: 14px; }
+        .article-meta span { margin-right: 20px; }
+        .article-meta i { margin-right: 5px; }
+        .article-content { background: white; border-radius: 15px; padding: 40px; box-shadow: 0 5px 20px rgba(0,0,0,0.08); margin-top: -40px; }
+        .article-content h2 { color: var(--primary); margin: 30px 0 15px; font-weight: 600; font-size: 1.5rem; }
+        .article-content h3 { color: var(--primary); margin: 25px 0 12px; font-weight: 600; font-size: 1.25rem; }
+        .article-content p { color: #444; line-height: 1.8; margin-bottom: 20px; }
+        .article-content ul, .article-content ol { color: #444; margin-bottom: 20px; padding-left: 30px; }
+        .article-content li { margin-bottom: 10px; line-height: 1.7; }
+        .article-content img { max-width: 100%; height: auto; border-radius: 8px; margin: 20px 0; }
+        .article-content pre { background: #1e1e1e; color: #d4d4d4; padding: 20px; border-radius: 8px; overflow-x: auto; margin: 20px 0; }
+        .article-content code { background: #f4f4f4; padding: 2px 6px; border-radius: 4px; font-size: 14px; }
+        .article-content pre code { background: none; padding: 0; }
+        .article-content blockquote { border-left: 4px solid var(--highlight); padding-left: 20px; margin: 20px 0; color: #666; font-style: italic; }
+        .helpful-box { background: #f8f9fa; border-radius: 12px; padding: 25px; margin-top: 30px; text-align: center; }
+        .helpful-box h5 { margin-bottom: 20px; }
+        .helpful-box .btn { min-width: 120px; margin: 0 10px; }
+        .helpful-box .btn-success { background: #28a745; border: none; }
+        .helpful-box .btn-danger { background: #dc3545; border: none; }
+        .helpful-thanks { display: none; }
+        .sidebar-card { background: white; border-radius: 15px; padding: 25px; box-shadow: 0 5px 20px rgba(0,0,0,0.08); margin-bottom: 25px; }
+        .sidebar-card h5 { font-weight: 600; margin-bottom: 20px; padding-bottom: 15px; border-bottom: 2px solid var(--highlight); }
+        .related-article { display: block; padding: 12px 0; border-bottom: 1px solid #eee; text-decoration: none; color: #333; }
+        .related-article:last-child { border: none; }
+        .related-article:hover { color: var(--highlight); }
+        .related-article i { margin-right: 10px; color: var(--accent); }
+        .btn-gradient { background: linear-gradient(135deg, var(--accent) 0%, var(--highlight) 100%); border: none; color: white; }
+        .btn-gradient:hover { color: white; opacity: 0.9; }
+        footer { background: var(--primary); color: #888; padding: 40px 0; margin-top: 60px; }
+        footer a { color: var(--highlight); }
+    </style>
+</head>
+<body>
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-dark">
+        <div class="container">
+            <a class="navbar-brand" href="/"><i class="fas fa-code me-2"></i>Code0.space</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item"><a class="nav-link" href="/">Home</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/services">Services</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/blog">Blog</a></li>
+                    <li class="nav-item"><a class="nav-link active" href="/knowledgebase">Help Center</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/contact">Contact</a></li>
+                    <% if (user) { %>
+                        <li class="nav-item"><a class="nav-link btn btn-gradient ms-2 px-3" href="/client/dashboard">Dashboard</a></li>
+                    <% } else { %>
+                        <li class="nav-item"><a class="nav-link btn btn-gradient ms-2 px-3" href="/login">Login</a></li>
+                    <% } %>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Page Header -->
+    <section class="page-header">
+        <div class="container">
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-3">
+                    <li class="breadcrumb-item"><a href="/knowledgebase">Help Center</a></li>
+                    <% if (article.category_name) { %>
+                        <li class="breadcrumb-item"><a href="/knowledgebase/category/<%= article.category_slug %>"><%= article.category_name %></a></li>
+                    <% } %>
+                    <li class="breadcrumb-item active">Article</li>
+                </ol>
+            </nav>
+            <h1><%= article.title %></h1>
+            <div class="article-meta">
+                <span><i class="far fa-clock"></i> Updated <%= new Date(article.updated_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) %></span>
+                <span><i class="far fa-eye"></i> <%= article.views || 0 %> views</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- Content -->
+    <section class="py-5">
+        <div class="container">
+            <div class="row">
+                <!-- Article -->
+                <div class="col-lg-8">
+                    <div class="article-content">
+                        <%- article.content %>
+
+                        <div class="helpful-box" id="helpfulBox">
+                            <h5>Was this article helpful?</h5>
+                            <button class="btn btn-success" onclick="rateArticle('yes')">
+                                <i class="fas fa-thumbs-up me-2"></i>Yes
+                            </button>
+                            <button class="btn btn-danger" onclick="rateArticle('no')">
+                                <i class="fas fa-thumbs-down me-2"></i>No
+                            </button>
+                        </div>
+                        <div class="helpful-box helpful-thanks" id="helpfulThanks">
+                            <i class="fas fa-check-circle fa-3x text-success mb-3"></i>
+                            <h5>Thank you for your feedback!</h5>
+                            <p class="text-muted mb-0">Your feedback helps us improve our documentation.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sidebar -->
+                <div class="col-lg-4">
+                    <!-- Related Articles -->
+                    <% if (relatedArticles && relatedArticles.length > 0) { %>
+                    <div class="sidebar-card">
+                        <h5><i class="fas fa-file-alt me-2"></i>Related Articles</h5>
+                        <% relatedArticles.forEach(related => { %>
+                            <a href="/knowledgebase/<%= related.slug %>" class="related-article">
+                                <i class="fas fa-chevron-right"></i><%= related.title %>
+                            </a>
+                        <% }); %>
+                    </div>
+                    <% } %>
+
+                    <!-- Back to Category -->
+                    <% if (article.category_name) { %>
+                    <div class="sidebar-card">
+                        <h5><i class="fas fa-<%= article.category_icon || 'folder' %> me-2"></i><%= article.category_name %></h5>
+                        <a href="/knowledgebase/category/<%= article.category_slug %>" class="btn btn-outline-secondary w-100">
+                            <i class="fas fa-arrow-left me-2"></i>Back to Category
+                        </a>
+                    </div>
+                    <% } %>
+
+                    <!-- Need Help -->
+                    <div class="sidebar-card text-center">
+                        <i class="fas fa-headset fa-3x text-primary mb-3"></i>
+                        <h6>Still need help?</h6>
+                        <p class="text-muted small">Our support team is ready to assist</p>
+                        <% if (user) { %>
+                            <a href="/client/tickets/new" class="btn btn-gradient btn-sm w-100">Open Support Ticket</a>
+                        <% } else { %>
+                            <a href="/contact" class="btn btn-gradient btn-sm w-100">Contact Us</a>
+                        <% } %>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer>
+        <div class="container text-center">
+            <p class="mb-0">&copy; <%= new Date().getFullYear() %> Code0.space. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function rateArticle(rating) {
+            fetch('/knowledgebase/<%= article.id %>/helpful', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ helpful: rating })
+            })
+            .then(response => response.json())
+            .then(data => {
+                document.getElementById('helpfulBox').style.display = 'none';
+                document.getElementById('helpfulThanks').style.display = 'block';
+            })
+            .catch(error => {
+                console.error('Error:', error);
+            });
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+# Robots.txt for Code0.space
+# https://code0.space
+
+User-agent: *
+Allow: /
+
+# Disallow admin and private client areas
+Disallow: /admin/
+Disallow: /dashboard
+Disallow: /profile
+Disallow: /cart
+Disallow: /checkout
+Disallow: /orders
+Disallow: /invoices
+Disallow: /projects
+Disallow: /tickets
+Disallow: /api/
+
+# Allow public content
+Allow: /services
+Allow: /blog
+Allow: /knowledgebase
+Allow: /about
+Allow: /contact
+
+# Sitemap location
+Sitemap: https://code0.space/sitemap.xml
+
+# Crawl delay (be nice to servers)
+Crawl-delay: 1

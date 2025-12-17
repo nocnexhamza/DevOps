@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Code0.space Admin</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --primary: #1a1a2e; --secondary: #16213e; --accent: #0f3460; --highlight: #e94560; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f6f9; }
+        .sidebar { position: fixed; top: 0; left: 0; height: 100vh; width: 260px; background: var(--primary); color: white; overflow-y: auto; z-index: 1000; }
+        .sidebar-header { padding: 20px; background: linear-gradient(135deg, var(--accent) 0%, var(--highlight) 100%); text-align: center; }
+        .sidebar-menu { padding: 15px 0; }
+        .menu-section { padding: 15px 20px 8px; font-size: 11px; text-transform: uppercase; color: #666; letter-spacing: 1px; }
+        .menu-item { padding: 12px 20px; color: #aaa; text-decoration: none; display: flex; align-items: center; transition: all 0.3s; border-left: 3px solid transparent; }
+        .menu-item:hover, .menu-item.active { background: var(--secondary); color: white; border-left-color: var(--highlight); }
+        .menu-item i { width: 25px; margin-right: 10px; font-size: 14px; }
+        .menu-badge { margin-left: auto; background: var(--highlight); color: white; padding: 2px 8px; border-radius: 10px; font-size: 11px; }
+        .menu-divider { border-top: 1px solid #333; margin: 15px 20px; }
+        .main-content { margin-left: 260px; padding: 20px; min-height: 100vh; }
+        .top-bar { background: white; padding: 15px 25px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); margin-bottom: 25px; display: flex; justify-content: space-between; align-items: center; }
+        .data-card { background: white; border-radius: 15px; padding: 25px; box-shadow: 0 2px 15px rgba(0,0,0,0.08); }
+        .btn-gradient { background: linear-gradient(135deg, var(--accent) 0%, var(--highlight) 100%); border: none; color: white; }
+        .btn-gradient:hover { color: white; opacity: 0.9; }
+        .table th { background-color: #f8f9fa; font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .badge-status { padding: 5px 12px; border-radius: 20px; font-size: 12px; }
+        .badge-draft { background: #6c757d; color: white; }
+        .badge-published { background: #28a745; color: white; }
+        .badge-scheduled { background: #17a2b8; color: white; }
+        .post-title { font-weight: 500; color: var(--primary); text-decoration: none; }
+        .post-title:hover { color: var(--highlight); }
+        .post-excerpt { color: #666; font-size: 13px; max-width: 300px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .post-image { width: 60px; height: 40px; object-fit: cover; border-radius: 6px; }
+        .nav-pills .nav-link { color: #666; border-radius: 8px; }
+        .nav-pills .nav-link.active { background: var(--highlight); }
+        .stats-card { background: white; border-radius: 10px; padding: 15px 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .stats-card .number { font-size: 28px; font-weight: 700; color: var(--primary); }
+        .stats-card .label { color: #888; font-size: 13px; }
+        @media (max-width: 768px) { .sidebar { width: 100%; height: auto; position: relative; } .main-content { margin-left: 0; } }
+    </style>
+</head>
+<body>
+    <%- include('../partials/admin-sidebar', { activePage: 'blog' }) %>
+
+    <div class="main-content">
+        <div class="top-bar">
+            <div>
+                <h4 class="mb-0"><i class="fas fa-blog text-primary me-2"></i>Blog Posts</h4>
+                <small class="text-muted">Manage your blog content</small>
+            </div>
+            <div>
+                <button class="btn btn-outline-secondary me-2" data-bs-toggle="modal" data-bs-target="#categoriesModal">
+                    <i class="fas fa-tags me-1"></i>Categories
+                </button>
+                <a href="/admin/blog/new" class="btn btn-gradient">
+                    <i class="fas fa-plus me-1"></i>New Post
+                </a>
+            </div>
+        </div>
+
+        <% if (typeof success !== 'undefined' && success && success.length > 0) { %>
+            <div class="alert alert-success alert-dismissible fade show">
+                <i class="fas fa-check-circle me-2"></i><%= success %>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        <% } %>
+
+        <% if (typeof error !== 'undefined' && error && error.length > 0) { %>
+            <div class="alert alert-danger alert-dismissible fade show">
+                <i class="fas fa-exclamation-circle me-2"></i><%= error %>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        <% } %>
+
+        <!-- Stats Row -->
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="stats-card">
+                    <div class="number"><%= stats.total %></div>
+                    <div class="label">Total Posts</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stats-card">
+                    <div class="number"><%= stats.published %></div>
+                    <div class="label">Published</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stats-card">
+                    <div class="number"><%= stats.draft %></div>
+                    <div class="label">Drafts</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stats-card">
+                    <div class="number"><%= stats.views %></div>
+                    <div class="label">Total Views</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Filter Tabs -->
+        <ul class="nav nav-pills mb-3">
+            <li class="nav-item">
+                <a class="nav-link <%= !filter || filter === 'all' ? 'active' : '' %>" href="/admin/blog">All</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link <%= filter === 'published' ? 'active' : '' %>" href="/admin/blog?filter=published">Published</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link <%= filter === 'draft' ? 'active' : '' %>" href="/admin/blog?filter=draft">Drafts</a>
+            </li>
+        </ul>
+
+        <div class="data-card">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <th width="60"></th>
+                            <th>Title</th>
+                            <th>Category</th>
+                            <th>Status</th>
+                            <th>Views</th>
+                            <th>Date</th>
+                            <th width="120">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <% if (posts && posts.length > 0) { %>
+                            <% posts.forEach(post => { %>
+                                <tr>
+                                    <td>
+                                        <% if (post.featured_image) { %>
+                                            <img src="<%= post.featured_image %>" class="post-image" alt="">
+                                        <% } else { %>
+                                            <div class="post-image bg-secondary d-flex align-items-center justify-content-center">
+                                                <i class="fas fa-image text-white"></i>
+                                            </div>
+                                        <% } %>
+                                    </td>
+                                    <td>
+                                        <a href="/admin/blog/<%= post.id %>/edit" class="post-title"><%= post.title %></a>
+                                        <div class="post-excerpt"><%= post.excerpt || '' %></div>
+                                    </td>
+                                    <td>
+                                        <% if (post.category_name) { %>
+                                            <span class="badge bg-light text-dark"><%= post.category_name %></span>
+                                        <% } else { %>
+                                            <span class="text-muted">-</span>
+                                        <% } %>
+                                    </td>
+                                    <td>
+                                        <span class="badge-status badge-<%= post.status %>"><%= post.status %></span>
+                                    </td>
+                                    <td><%= post.views || 0 %></td>
+                                    <td>
+                                        <small>
+                                            <% if (post.status === 'published' && post.published_at) { %>
+                                                <%= new Date(post.published_at).toLocaleDateString() %>
+                                            <% } else { %>
+                                                <%= new Date(post.created_at).toLocaleDateString() %>
+                                            <% } %>
+                                        </small>
+                                    </td>
+                                    <td>
+                                        <a href="/admin/blog/<%= post.id %>/edit" class="btn btn-sm btn-outline-primary me-1" title="Edit">
+                                            <i class="fas fa-edit"></i>
+                                        </a>
+                                        <a href="/blog/<%= post.slug %>" target="_blank" class="btn btn-sm btn-outline-secondary me-1" title="View">
+                                            <i class="fas fa-external-link-alt"></i>
+                                        </a>
+                                        <form action="/admin/blog/<%= post.id %>/delete" method="POST" class="d-inline" onsubmit="return confirm('Are you sure you want to delete this post?');">
+                                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete">
+                                                <i class="fas fa-trash"></i>
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            <% }); %>
+                        <% } else { %>
+                            <tr>
+                                <td colspan="7" class="text-center py-5">
+                                    <i class="fas fa-blog fa-3x text-muted mb-3"></i>
+                                    <p class="text-muted mb-3">No blog posts yet</p>
+                                    <a href="/admin/blog/new" class="btn btn-gradient">Create Your First Post</a>
+                                </td>
+                            </tr>
+                        <% } %>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Categories Modal -->
+    <div class="modal fade" id="categoriesModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fas fa-tags me-2"></i>Blog Categories</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form action="/admin/blog/categories" method="POST" class="mb-4">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                        <div class="row g-2">
+                            <div class="col-md-5">
+                                <input type="text" name="name" class="form-control" placeholder="Category Name" required>
+                            </div>
+                            <div class="col-md-5">
+                                <input type="text" name="description" class="form-control" placeholder="Description (optional)">
+                            </div>
+                            <div class="col-md-2">
+                                <button type="submit" class="btn btn-gradient w-100"><i class="fas fa-plus"></i></button>
+                            </div>
+                        </div>
+                    </form>
+
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Name</th>
+                                <th>Slug</th>
+                                <th>Posts</th>
+                                <th width="80">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <% categories.forEach(cat => { %>
+                                <tr>
+                                    <td><%= cat.name %></td>
+                                    <td><code><%= cat.slug %></code></td>
+                                    <td><%= cat.post_count || 0 %></td>
+                                    <td>
+                                        <form action="/admin/blog/categories/<%= cat.id %>/delete" method="POST" class="d-inline" onsubmit="return confirm('Delete this category?');">
+                                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash"></i></button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            <% }); %>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

@@ -1,14 +1,17 @@
-<div class="sidebar">
+<div class="sidebar" id="clientSidebar">
     <div class="sidebar-header">
         <h4 class="mb-0"><i class="fas fa-code me-2"></i>Code0.space</h4>
         <small>Client Portal</small>
     </div>
-    <div class="sidebar-menu">
+    <div class="sidebar-menu" id="sidebarMenu">
         <a href="/client/dashboard" class="menu-item <%= pageTitle === 'Dashboard' ? 'active' : '' %>">
             <i class="fas fa-home"></i> Dashboard
         </a>
         <a href="/client/projects" class="menu-item <%= pageTitle === 'Projects' ? 'active' : '' %>">
             <i class="fas fa-project-diagram"></i> Projects
+        </a>
+        <a href="/client/orders" class="menu-item <%= pageTitle === 'My Orders' || pageTitle.startsWith('Order #') ? 'active' : '' %>">
+            <i class="fas fa-shopping-bag"></i> Orders
         </a>
         <a href="/client/invoices" class="menu-item <%= pageTitle === 'Invoices' ? 'active' : '' %>">
             <i class="fas fa-file-invoice"></i> Invoices
@@ -19,8 +22,11 @@
         <a href="/client/tickets" class="menu-item <%= pageTitle === 'Support Tickets' ? 'active' : '' %>">
             <i class="fas fa-ticket-alt"></i> Support Tickets
         </a>
-        <a href="/client/services" class="menu-item <%= pageTitle === 'Services' ? 'active' : '' %>">
-            <i class="fas fa-server"></i> Services
+        <a href="/client/servers" class="menu-item <%= pageTitle === 'My Servers' || pageTitle === 'Add Server' || pageTitle === 'Edit Server' || pageTitle.includes('Terminal') ? 'active' : '' %>">
+            <i class="fas fa-server"></i> My Servers
+        </a>
+        <a href="/products" class="menu-item <%= pageTitle === 'Products & Services' ? 'active' : '' %>">
+            <i class="fas fa-box"></i> Order Products
         </a>
         <a href="/client/documents" class="menu-item <%= pageTitle === 'Documents' ? 'active' : '' %>">
             <i class="fas fa-folder"></i> Documents
@@ -34,3 +40,28 @@
         </a>
     </div>
 </div>
+
+<script>
+(function() {
+    const sidebar = document.getElementById('clientSidebar');
+    const storageKey = 'clientSidebarScrollPos';
+
+    // Restore scroll position on page load
+    const savedPos = localStorage.getItem(storageKey);
+    if (savedPos !== null) {
+        sidebar.scrollTop = parseInt(savedPos, 10);
+    }
+
+    // Save scroll position on scroll
+    sidebar.addEventListener('scroll', function() {
+        localStorage.setItem(storageKey, sidebar.scrollTop);
+    });
+
+    // Save scroll position before navigating away
+    document.querySelectorAll('#clientSidebar .menu-item').forEach(function(link) {
+        link.addEventListener('click', function() {
+            localStorage.setItem(storageKey, sidebar.scrollTop);
+        });
+    });
+})();
+</script>

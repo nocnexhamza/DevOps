@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Code0.space Admin</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --primary: #1a1a2e; --secondary: #16213e; --accent: #0f3460; --highlight: #e94560; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f6f9; }
+        .sidebar { position: fixed; top: 0; left: 0; height: 100vh; width: 260px; background: var(--primary); color: white; overflow-y: auto; z-index: 1000; }
+        .sidebar-header { padding: 20px; background: linear-gradient(135deg, var(--accent) 0%, var(--highlight) 100%); text-align: center; }
+        .sidebar-menu { padding: 15px 0; }
+        .menu-section { padding: 15px 20px 8px; font-size: 11px; text-transform: uppercase; color: #666; letter-spacing: 1px; }
+        .menu-item { padding: 12px 20px; color: #aaa; text-decoration: none; display: flex; align-items: center; transition: all 0.3s; border-left: 3px solid transparent; }
+        .menu-item:hover, .menu-item.active { background: var(--secondary); color: white; border-left-color: var(--highlight); }
+        .menu-item i { width: 25px; margin-right: 10px; font-size: 14px; }
+        .menu-badge { margin-left: auto; background: var(--highlight); color: white; padding: 2px 8px; border-radius: 10px; font-size: 11px; }
+        .menu-divider { border-top: 1px solid #333; margin: 15px 20px; }
+        .main-content { margin-left: 260px; padding: 20px; min-height: 100vh; }
+        .top-bar { background: white; padding: 15px 25px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); margin-bottom: 25px; display: flex; justify-content: space-between; align-items: center; }
+        .settings-card { background: white; border-radius: 15px; padding: 25px; box-shadow: 0 2px 15px rgba(0,0,0,0.08); margin-bottom: 25px; }
+        .settings-card h5 { margin-bottom: 20px; padding-bottom: 15px; border-bottom: 1px solid #eee; }
+        .page-card { background: white; border-radius: 12px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 20px; border-left: 4px solid var(--accent); cursor: pointer; transition: all 0.3s; }
+        .page-card:hover { transform: translateX(5px); box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        .page-card.active { border-left-color: var(--highlight); background: #fafafa; }
+        .page-card h6 { margin: 0; color: var(--primary); }
+        .page-card small { color: #888; }
+        .btn-gradient { background: linear-gradient(135deg, var(--accent) 0%, var(--highlight) 100%); border: none; color: white; }
+        .btn-gradient:hover { color: white; opacity: 0.9; }
+        .seo-preview { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 15px; margin-top: 20px; }
+        .seo-preview-title { color: #1a0dab; font-size: 18px; margin-bottom: 3px; }
+        .seo-preview-url { color: #006621; font-size: 14px; margin-bottom: 3px; }
+        .seo-preview-description { color: #545454; font-size: 14px; line-height: 1.4; }
+        .char-count { font-size: 12px; color: #888; }
+        .char-count.warning { color: #f0ad4e; }
+        .char-count.danger { color: #dc3545; }
+        @media (max-width: 768px) { .sidebar { width: 100%; height: auto; position: relative; } .main-content { margin-left: 0; } }
+    </style>
+</head>
+<body>
+    <%- include('../partials/admin-sidebar', { activePage: 'seo' }) %>
+
+    <div class="main-content">
+        <div class="top-bar">
+            <div>
+                <h4 class="mb-0"><i class="fas fa-search text-primary me-2"></i>SEO Settings</h4>
+                <small class="text-muted">Manage meta tags, Open Graph, and sitemap settings</small>
+            </div>
+            <a href="/sitemap.xml" target="_blank" class="btn btn-outline-secondary btn-sm">
+                <i class="fas fa-sitemap me-1"></i>View Sitemap
+            </a>
+        </div>
+
+        <% if (typeof success !== 'undefined' && success && success.length > 0) { %>
+            <div class="alert alert-success alert-dismissible fade show">
+                <i class="fas fa-check-circle me-2"></i><%= success %>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        <% } %>
+
+        <% if (typeof error !== 'undefined' && error && error.length > 0) { %>
+            <div class="alert alert-danger alert-dismissible fade show">
+                <i class="fas fa-exclamation-circle me-2"></i><%= error %>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        <% } %>
+
+        <div class="row">
+            <!-- Page Selector -->
+            <div class="col-lg-3">
+                <div class="settings-card">
+                    <h5><i class="fas fa-file-alt text-primary me-2"></i>Pages</h5>
+                    <div id="pageList">
+                        <% seoSettings.forEach((page, index) => { %>
+                            <div class="page-card <%= index === 0 ? 'active' : '' %>" data-page="<%= page.page_key %>" onclick="selectPage('<%= page.page_key %>')">
+                                <h6><%= page.page_key.charAt(0).toUpperCase() + page.page_key.slice(1).replace(/-/g, ' ') %></h6>
+                                <small><%= page.meta_title ? page.meta_title.substring(0, 30) + '...' : 'Not configured' %></small>
+                            </div>
+                        <% }); %>
+                    </div>
+                    <button type="button" class="btn btn-outline-primary btn-sm w-100 mt-3" data-bs-toggle="modal" data-bs-target="#addPageModal">
+                        <i class="fas fa-plus me-1"></i>Add Custom Page
+                    </button>
+                </div>
+            </div>
+
+            <!-- SEO Editor -->
+            <div class="col-lg-9">
+                <form id="seoForm" action="/admin/seo" method="POST">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <input type="hidden" name="page_key" id="page_key" value="<%= seoSettings.length > 0 ? seoSettings[0].page_key : '' %>">
+
+                    <div class="settings-card">
+                        <h5><i class="fas fa-heading text-primary me-2"></i>Basic Meta Tags</h5>
+
+                        <div class="mb-3">
+                            <label class="form-label">Meta Title</label>
+                            <input type="text" name="meta_title" id="meta_title" class="form-control" maxlength="70" value="<%= seoSettings.length > 0 ? (seoSettings[0].meta_title || '') : '' %>" onkeyup="updatePreview(); updateCharCount(this, 60)">
+                            <div class="d-flex justify-content-between">
+                                <small class="text-muted">Recommended: 50-60 characters</small>
+                                <span class="char-count" id="meta_title_count">0/60</span>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Meta Description</label>
+                            <textarea name="meta_description" id="meta_description" class="form-control" rows="3" maxlength="170" onkeyup="updatePreview(); updateCharCount(this, 155)"><%= seoSettings.length > 0 ? (seoSettings[0].meta_description || '') : '' %></textarea>
+                            <div class="d-flex justify-content-between">
+                                <small class="text-muted">Recommended: 150-155 characters</small>
+                                <span class="char-count" id="meta_description_count">0/155</span>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Meta Keywords</label>
+                            <input type="text" name="meta_keywords" id="meta_keywords" class="form-control" value="<%= seoSettings.length > 0 ? (seoSettings[0].meta_keywords || '') : '' %>" placeholder="keyword1, keyword2, keyword3">
+                            <small class="text-muted">Comma-separated keywords (less important for modern SEO)</small>
+                        </div>
+
+                        <!-- Google Preview -->
+                        <div class="seo-preview">
+                            <strong class="text-muted mb-2 d-block"><i class="fab fa-google me-1"></i>Google Preview</strong>
+                            <div class="seo-preview-title" id="preview-title"><%= seoSettings.length > 0 ? (seoSettings[0].meta_title || 'Page Title') : 'Page Title' %></div>
+                            <div class="seo-preview-url">https://code0.space/<span id="preview-url"><%= seoSettings.length > 0 ? seoSettings[0].page_key : '' %></span></div>
+                            <div class="seo-preview-description" id="preview-description"><%= seoSettings.length > 0 ? (seoSettings[0].meta_description || 'Meta description will appear here...') : 'Meta description will appear here...' %></div>
+                        </div>
+                    </div>
+
+                    <div class="settings-card">
+                        <h5><i class="fab fa-facebook text-primary me-2"></i>Open Graph (Social Sharing)</h5>
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">OG Title</label>
+                                <input type="text" name="og_title" id="og_title" class="form-control" value="<%= seoSettings.length > 0 ? (seoSettings[0].og_title || '') : '' %>" placeholder="Leave blank to use Meta Title">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">OG Image URL</label>
+                                <input type="text" name="og_image" id="og_image" class="form-control" value="<%= seoSettings.length > 0 ? (seoSettings[0].og_image || '') : '' %>" placeholder="/images/og-image.jpg">
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">OG Description</label>
+                            <textarea name="og_description" id="og_description" class="form-control" rows="2" placeholder="Leave blank to use Meta Description"><%= seoSettings.length > 0 ? (seoSettings[0].og_description || '') : '' %></textarea>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Twitter Card Type</label>
+                            <select name="twitter_card" id="twitter_card" class="form-select" style="max-width: 300px;">
+                                <option value="summary" <%= seoSettings.length > 0 && seoSettings[0].twitter_card === 'summary' ? 'selected' : '' %>>Summary</option>
+                                <option value="summary_large_image" <%= seoSettings.length > 0 && seoSettings[0].twitter_card === 'summary_large_image' ? 'selected' : '' %>>Summary with Large Image</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="settings-card">
+                        <h5><i class="fas fa-cog text-primary me-2"></i>Advanced Settings</h5>
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Canonical URL</label>
+                                <input type="text" name="canonical_url" id="canonical_url" class="form-control" value="<%= seoSettings.length > 0 ? (seoSettings[0].canonical_url || '') : '' %>" placeholder="https://code0.space/page">
+                                <small class="text-muted">Leave blank to auto-generate</small>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-check mb-2">
+                                    <input class="form-check-input" type="checkbox" name="no_index" id="no_index" value="1" <%= seoSettings.length > 0 && seoSettings[0].no_index ? 'checked' : '' %>>
+                                    <label class="form-check-label" for="no_index">
+                                        <strong>noindex</strong> - Prevent search engines from indexing this page
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-check mb-2">
+                                    <input class="form-check-input" type="checkbox" name="no_follow" id="no_follow" value="1" <%= seoSettings.length > 0 && seoSettings[0].no_follow ? 'checked' : '' %>>
+                                    <label class="form-check-label" for="no_follow">
+                                        <strong>nofollow</strong> - Prevent search engines from following links
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="settings-card">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <small class="text-muted">Changes will be applied immediately after saving</small>
+                            <button type="submit" class="btn btn-gradient btn-lg">
+                                <i class="fas fa-save me-2"></i>Save SEO Settings
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Page Modal -->
+    <div class="modal fade" id="addPageModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fas fa-plus me-2"></i>Add Custom Page</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <form action="/admin/seo/add-page" method="POST">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label">Page Key</label>
+                            <input type="text" name="page_key" class="form-control" required placeholder="e.g., pricing, portfolio">
+                            <small class="text-muted">URL path without slashes (e.g., "pricing" for /pricing)</small>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Meta Title</label>
+                            <input type="text" name="meta_title" class="form-control" required placeholder="Page Title - Code0.space">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Meta Description</label>
+                            <textarea name="meta_description" class="form-control" rows="2" placeholder="Brief description of this page"></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-gradient">Add Page</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // SEO data for all pages
+        const seoData = <%- JSON.stringify(seoSettings) %>;
+
+        function selectPage(pageKey) {
+            // Update active state
+            document.querySelectorAll('.page-card').forEach(card => {
+                card.classList.remove('active');
+                if (card.dataset.page === pageKey) {
+                    card.classList.add('active');
+                }
+            });
+
+            // Find page data
+            const pageData = seoData.find(p => p.page_key === pageKey) || {};
+
+            // Update form fields
+            document.getElementById('page_key').value = pageKey;
+            document.getElementById('meta_title').value = pageData.meta_title || '';
+            document.getElementById('meta_description').value = pageData.meta_description || '';
+            document.getElementById('meta_keywords').value = pageData.meta_keywords || '';
+            document.getElementById('og_title').value = pageData.og_title || '';
+            document.getElementById('og_description').value = pageData.og_description || '';
+            document.getElementById('og_image').value = pageData.og_image || '';
+            document.getElementById('twitter_card').value = pageData.twitter_card || 'summary_large_image';
+            document.getElementById('canonical_url').value = pageData.canonical_url || '';
+            document.getElementById('no_index').checked = pageData.no_index == 1;
+            document.getElementById('no_follow').checked = pageData.no_follow == 1;
+
+            // Update preview
+            document.getElementById('preview-url').textContent = pageKey === 'home' ? '' : pageKey;
+            updatePreview();
+            updateCharCount(document.getElementById('meta_title'), 60);
+            updateCharCount(document.getElementById('meta_description'), 155);
+        }
+
+        function updatePreview() {
+            const title = document.getElementById('meta_title').value || 'Page Title';
+            const description = document.getElementById('meta_description').value || 'Meta description will appear here...';
+            document.getElementById('preview-title').textContent = title;
+            document.getElementById('preview-description').textContent = description;
+        }
+
+        function updateCharCount(input, recommended) {
+            const count = input.value.length;
+            const countEl = document.getElementById(input.id + '_count');
+            countEl.textContent = count + '/' + recommended;
+
+            countEl.classList.remove('warning', 'danger');
+            if (count > recommended) {
+                countEl.classList.add('danger');
+            } else if (count > recommended * 0.9) {
+                countEl.classList.add('warning');
+            }
+        }
+
+        // Initialize char counts on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            updateCharCount(document.getElementById('meta_title'), 60);
+            updateCharCount(document.getElementById('meta_description'), 155);
+        });
+    </script>
+</body>
+</html>

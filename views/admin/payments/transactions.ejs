@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Admin Panel</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/admin.css">
+    <style>
+        .status-badge {
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .status-pending { background: #fff3cd; color: #856404; }
+        .status-processing { background: #cce5ff; color: #004085; }
+        .status-completed { background: #d4edda; color: #155724; }
+        .status-failed { background: #f8d7da; color: #721c24; }
+        .status-refunded { background: #e2e3e5; color: #383d41; }
+        .status-cancelled { background: #f5c6cb; color: #721c24; }
+        .gateway-icon {
+            width: 35px;
+            height: 35px;
+            border-radius: 8px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            color: white;
+        }
+        .gateway-icon.jazzcash { background: #e60000; }
+        .gateway-icon.easypaisa { background: #00a651; }
+        .gateway-icon.bank_transfer { background: #1a1a2e; }
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+        }
+        .empty-state i {
+            font-size: 60px;
+            color: #ddd;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="admin-wrapper">
+        <%- include('../partials/admin-sidebar') %>
+
+        <div class="admin-content">
+            <div class="content-header d-flex justify-content-between align-items-center">
+                <div>
+                    <h1 class="h3 mb-1"><i class="fas fa-exchange-alt me-2"></i>Transactions</h1>
+                    <p class="text-muted mb-0">View all payment transactions</p>
+                </div>
+                <div>
+                    <a href="/admin/payment-gateways" class="btn btn-outline-primary">
+                        <i class="fas fa-cog me-2"></i>Gateway Settings
+                    </a>
+                </div>
+            </div>
+
+            <% if (typeof error !== 'undefined' && error) { %>
+                <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                    <i class="fas fa-exclamation-circle me-2"></i><%= error %>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            <% } %>
+
+            <div class="card">
+                <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+                    <h5 class="mb-0">Recent Transactions</h5>
+                    <div class="d-flex gap-2">
+                        <select class="form-select form-select-sm" style="width: auto;" id="statusFilter">
+                            <option value="">All Status</option>
+                            <option value="pending">Pending</option>
+                            <option value="processing">Processing</option>
+                            <option value="completed">Completed</option>
+                            <option value="failed">Failed</option>
+                            <option value="refunded">Refunded</option>
+                        </select>
+                        <select class="form-select form-select-sm" style="width: auto;" id="gatewayFilter">
+                            <option value="">All Gateways</option>
+                            <option value="jazzcash">JazzCash</option>
+                            <option value="easypaisa">EasyPaisa</option>
+                            <option value="bank_transfer">Bank Transfer</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <% if (transactions && transactions.length > 0) { %>
+                        <div class="table-responsive">
+                            <table class="table table-hover mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Transaction ID</th>
+                                        <th>Customer</th>
+                                        <th>Gateway</th>
+                                        <th>Amount</th>
+                                        <th>Status</th>
+                                        <th>Date</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <% transactions.forEach(txn => { %>
+                                        <tr>
+                                            <td>
+                                                <code><%= txn.transaction_id %></code>
+                                                <% if (txn.order_id) { %>
+                                                    <br><small class="text-muted">Order #<%= txn.order_id %></small>
+                                                <% } %>
+                                            </td>
+                                            <td>
+                                                <strong><%= txn.user_name || 'Unknown' %></strong>
+                                                <br><small class="text-muted"><%= txn.user_email || '' %></small>
+                                            </td>
+                                            <td>
+                                                <span class="gateway-icon <%= txn.gateway_slug %> me-2">
+                                                    <% if (txn.gateway_slug === 'jazzcash') { %>
+                                                        <i class="fas fa-mobile-alt"></i>
+                                                    <% } else if (txn.gateway_slug === 'easypaisa') { %>
+                                                        <i class="fas fa-wallet"></i>
+                                                    <% } else { %>
+                                                        <i class="fas fa-university"></i>
+                                                    <% } %>
+                                                </span>
+                                                <%= txn.gateway_name || txn.gateway_slug %>
+                                            </td>
+                                            <td>
+                                                <strong>PKR <%= parseFloat(txn.amount).toLocaleString() %></strong>
+                                            </td>
+                                            <td>
+                                                <span class="status-badge status-<%= txn.status %>">
+                                                    <%= txn.status.charAt(0).toUpperCase() + txn.status.slice(1) %>
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <%= new Date(txn.created_at).toLocaleDateString() %>
+                                                <br><small class="text-muted"><%= new Date(txn.created_at).toLocaleTimeString() %></small>
+                                            </td>
+                                            <td>
+                                                <div class="btn-group btn-group-sm">
+                                                    <button type="button" class="btn btn-outline-primary" title="View Details"
+                                                            onclick="viewTransaction('<%= txn.transaction_id %>')">
+                                                        <i class="fas fa-eye"></i>
+                                                    </button>
+                                                    <% if (txn.status === 'pending') { %>
+                                                        <button type="button" class="btn btn-outline-success" title="Approve">
+                                                            <i class="fas fa-check"></i>
+                                                        </button>
+                                                        <button type="button" class="btn btn-outline-danger" title="Reject">
+                                                            <i class="fas fa-times"></i>
+                                                        </button>
+                                                    <% } %>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    <% }); %>
+                                </tbody>
+                            </table>
+                        </div>
+                    <% } else { %>
+                        <div class="empty-state">
+                            <i class="fas fa-receipt"></i>
+                            <h4>No Transactions Yet</h4>
+                            <p class="text-muted">Transactions will appear here once customers make payments.</p>
+                            <a href="/admin/payment-gateways" class="btn btn-primary mt-3">
+                                <i class="fas fa-cog me-2"></i>Configure Payment Gateways
+                            </a>
+                        </div>
+                    <% } %>
+                </div>
+            </div>
+
+            <!-- Stats Cards -->
+            <div class="row mt-4">
+                <div class="col-md-3">
+                    <div class="card bg-success text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h6 class="card-title opacity-75">Completed</h6>
+                                    <h3 class="mb-0"><%= transactions.filter(t => t.status === 'completed').length %></h3>
+                                </div>
+                                <i class="fas fa-check-circle fa-2x opacity-50"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card bg-warning text-dark">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h6 class="card-title opacity-75">Pending</h6>
+                                    <h3 class="mb-0"><%= transactions.filter(t => t.status === 'pending').length %></h3>
+                                </div>
+                                <i class="fas fa-clock fa-2x opacity-50"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card bg-danger text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h6 class="card-title opacity-75">Failed</h6>
+                                    <h3 class="mb-0"><%= transactions.filter(t => t.status === 'failed').length %></h3>
+                                </div>
+                                <i class="fas fa-times-circle fa-2x opacity-50"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card bg-primary text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h6 class="card-title opacity-75">Total Volume</h6>
+                                    <h3 class="mb-0">PKR <%= transactions.filter(t => t.status === 'completed').reduce((sum, t) => sum + parseFloat(t.amount || 0), 0).toLocaleString() %></h3>
+                                </div>
+                                <i class="fas fa-coins fa-2x opacity-50"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function viewTransaction(id) {
+            alert('Transaction details for: ' + id);
+            // TODO: Implement transaction detail modal
+        }
+    </script>
+</body>
+</html>

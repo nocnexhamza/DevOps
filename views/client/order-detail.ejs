@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Code0.space Client Area</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #0066ff;
+            --secondary: #00d4ff;
+            --sidebar-bg: #1a1a2e;
+            --sidebar-hover: #2d2d44;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f8f9fa;
+        }
+        .sidebar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 100vh;
+            width: 260px;
+            background: var(--sidebar-bg);
+            color: white;
+            overflow-y: auto;
+            z-index: 1000;
+        }
+        .sidebar-header {
+            padding: 20px;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            text-align: center;
+        }
+        .sidebar-menu {
+            padding: 20px 0;
+        }
+        .menu-item {
+            padding: 12px 20px;
+            color: #aaa;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            transition: all 0.3s;
+        }
+        .menu-item:hover, .menu-item.active {
+            background: var(--sidebar-hover);
+            color: white;
+            border-left: 4px solid var(--primary);
+        }
+        .menu-item i {
+            width: 30px;
+            margin-right: 10px;
+        }
+        .main-content {
+            margin-left: 260px;
+            padding: 20px;
+            min-height: 100vh;
+        }
+        .top-bar {
+            background: white;
+            padding: 15px 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .order-card {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 2px 15px rgba(0,0,0,0.1);
+            overflow: hidden;
+            margin-bottom: 20px;
+        }
+        .order-header {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            color: white;
+            padding: 20px;
+        }
+        .order-body {
+            padding: 25px;
+        }
+        .success-banner {
+            background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+            margin-bottom: 20px;
+            border-radius: 15px;
+        }
+        .success-icon {
+            font-size: 60px;
+            margin-bottom: 15px;
+        }
+        .status-badge {
+            padding: 8px 20px;
+            border-radius: 25px;
+            font-size: 14px;
+            font-weight: 600;
+            display: inline-block;
+        }
+        .status-pending {
+            background: rgba(255,193,7,0.15);
+            color: #d39e00;
+        }
+        .status-confirmed {
+            background: rgba(0,123,255,0.15);
+            color: #0056b3;
+        }
+        .status-in_progress {
+            background: rgba(23,162,184,0.15);
+            color: #117a8b;
+        }
+        .status-completed {
+            background: rgba(40,167,69,0.15);
+            color: #1e7e34;
+        }
+        .status-cancelled {
+            background: rgba(220,53,69,0.15);
+            color: #bd2130;
+        }
+        .order-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 0;
+            border-bottom: 1px solid #eee;
+        }
+        .order-item:last-child {
+            border-bottom: none;
+        }
+        .item-icon {
+            width: 45px;
+            height: 45px;
+            background: linear-gradient(135deg, #1a1a2e 0%, #0f3460 100%);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 18px;
+            margin-right: 15px;
+        }
+        .item-name {
+            font-weight: 600;
+            color: #1a1a2e;
+        }
+        .item-desc {
+            font-size: 13px;
+            color: #888;
+        }
+        .item-price {
+            font-weight: 700;
+            color: #1a1a2e;
+            font-size: 1.1rem;
+        }
+        .summary-box {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+        }
+        .summary-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+        }
+        .summary-row.total {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: #1a1a2e;
+            border-top: 2px solid #ddd;
+            padding-top: 15px;
+            margin-top: 10px;
+        }
+        .info-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+        }
+        .info-item {
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 10px;
+        }
+        .info-label {
+            font-size: 12px;
+            color: #888;
+            text-transform: uppercase;
+            margin-bottom: 5px;
+        }
+        .info-value {
+            font-weight: 600;
+            color: #1a1a2e;
+        }
+        .timeline {
+            position: relative;
+            padding-left: 30px;
+        }
+        .timeline::before {
+            content: '';
+            position: absolute;
+            left: 10px;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: #e9ecef;
+        }
+        .timeline-item {
+            position: relative;
+            padding-bottom: 20px;
+        }
+        .timeline-item::before {
+            content: '';
+            position: absolute;
+            left: -24px;
+            top: 5px;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #e9ecef;
+            border: 2px solid white;
+        }
+        .timeline-item.active::before {
+            background: var(--primary);
+        }
+        .timeline-item.completed::before {
+            background: #28a745;
+        }
+        .btn-gradient {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            border: none;
+            color: white;
+            padding: 10px 25px;
+            border-radius: 25px;
+            font-weight: 600;
+        }
+        @media (max-width: 768px) {
+            .sidebar {
+                width: 100%;
+                height: auto;
+                position: relative;
+            }
+            .main-content {
+                margin-left: 0;
+            }
+            .info-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <%- include('partials/client-sidebar') %>
+
+    <div class="main-content">
+        <div class="top-bar">
+            <div>
+                <a href="/client/orders" class="text-decoration-none text-muted">
+                    <i class="fas fa-arrow-left me-2"></i>Back to Orders
+                </a>
+                <h4 class="mb-0 mt-2"><i class="fas fa-shopping-bag text-primary me-2"></i>Order #<%= order.order_number %></h4>
+            </div>
+            <div>
+                <span class="status-badge status-<%= order.status %>">
+                    <% if (order.status === 'pending') { %>
+                        <i class="fas fa-clock me-1"></i>Pending
+                    <% } else if (order.status === 'confirmed') { %>
+                        <i class="fas fa-check me-1"></i>Confirmed
+                    <% } else if (order.status === 'in_progress') { %>
+                        <i class="fas fa-spinner me-1"></i>In Progress
+                    <% } else if (order.status === 'completed') { %>
+                        <i class="fas fa-check-circle me-1"></i>Completed
+                    <% } else if (order.status === 'cancelled') { %>
+                        <i class="fas fa-times me-1"></i>Cancelled
+                    <% } %>
+                </span>
+            </div>
+        </div>
+
+        <% if (isNew) { %>
+            <div class="success-banner">
+                <div class="success-icon"><i class="fas fa-check-circle"></i></div>
+                <h3>Order Placed Successfully!</h3>
+                <p class="mb-0">Thank you for your order. We'll begin processing it shortly.</p>
+            </div>
+        <% } %>
+
+        <% if (success && success.length > 0) { %>
+            <div class="alert alert-success alert-dismissible fade show">
+                <i class="fas fa-check-circle me-2"></i><%= success %>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        <% } %>
+
+        <% if (error && error.length > 0) { %>
+            <div class="alert alert-danger alert-dismissible fade show">
+                <i class="fas fa-exclamation-circle me-2"></i><%= error %>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        <% } %>
+
+        <div class="row">
+            <div class="col-lg-8">
+                <!-- Order Details -->
+                <div class="order-card">
+                    <div class="order-header">
+                        <h5 class="mb-0"><i class="fas fa-box me-2"></i>Order Items</h5>
+                    </div>
+                    <div class="order-body">
+                        <% orderItems.forEach(item => { %>
+                            <div class="order-item">
+                                <div class="d-flex align-items-center">
+                                    <div class="item-icon">
+                                        <i class="fas fa-cube"></i>
+                                    </div>
+                                    <div>
+                                        <div class="item-name"><%= item.product_name %></div>
+                                        <div class="item-desc">
+                                            <%= item.product_description ? item.product_description.substring(0, 60) + '...' : '' %>
+                                        </div>
+                                        <small class="text-muted">Qty: <%= item.quantity %></small>
+                                    </div>
+                                </div>
+                                <div class="item-price">
+                                    $<%= parseFloat(item.total_price).toLocaleString() %>
+                                </div>
+                            </div>
+                        <% }); %>
+
+                        <div class="summary-box mt-4">
+                            <div class="summary-row">
+                                <span>Subtotal</span>
+                                <span>$<%= parseFloat(order.subtotal).toLocaleString() %></span>
+                            </div>
+                            <% if (parseFloat(order.tax) > 0) { %>
+                                <div class="summary-row">
+                                    <span>Tax</span>
+                                    <span>$<%= parseFloat(order.tax).toFixed(2) %></span>
+                                </div>
+                            <% } %>
+                            <% if (parseFloat(order.discount) > 0) { %>
+                                <div class="summary-row text-success">
+                                    <span>Discount</span>
+                                    <span>-$<%= parseFloat(order.discount).toFixed(2) %></span>
+                                </div>
+                            <% } %>
+                            <div class="summary-row total">
+                                <span>Total</span>
+                                <span>$<%= parseFloat(order.total).toLocaleString() %></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Order Notes -->
+                <% if (order.notes) { %>
+                    <div class="order-card">
+                        <div class="order-header">
+                            <h5 class="mb-0"><i class="fas fa-sticky-note me-2"></i>Order Notes</h5>
+                        </div>
+                        <div class="order-body">
+                            <p class="mb-0"><%= order.notes %></p>
+                        </div>
+                    </div>
+                <% } %>
+            </div>
+
+            <div class="col-lg-4">
+                <!-- Order Info -->
+                <div class="order-card">
+                    <div class="order-header">
+                        <h5 class="mb-0"><i class="fas fa-info-circle me-2"></i>Order Information</h5>
+                    </div>
+                    <div class="order-body">
+                        <div class="info-grid">
+                            <div class="info-item">
+                                <div class="info-label">Order Number</div>
+                                <div class="info-value">#<%= order.order_number %></div>
+                            </div>
+                            <div class="info-item">
+                                <div class="info-label">Order Date</div>
+                                <div class="info-value">
+                                    <%= new Date(order.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) %>
+                                </div>
+                            </div>
+                            <% if (order.invoice_number) { %>
+                                <div class="info-item">
+                                    <div class="info-label">Invoice</div>
+                                    <div class="info-value">
+                                        <a href="/client/invoices/<%= order.invoice_id %>">#<%= order.invoice_number %></a>
+                                    </div>
+                                </div>
+                            <% } %>
+                            <div class="info-item">
+                                <div class="info-label">Status</div>
+                                <div class="info-value" style="text-transform: capitalize;">
+                                    <%= order.status.replace('_', ' ') %>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Order Status Timeline -->
+                <div class="order-card">
+                    <div class="order-header">
+                        <h5 class="mb-0"><i class="fas fa-tasks me-2"></i>Order Progress</h5>
+                    </div>
+                    <div class="order-body">
+                        <div class="timeline">
+                            <div class="timeline-item completed">
+                                <strong>Order Placed</strong>
+                                <div class="text-muted small">
+                                    <%= new Date(order.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) %>
+                                </div>
+                            </div>
+                            <div class="timeline-item <%= ['confirmed', 'in_progress', 'completed'].includes(order.status) ? 'completed' : (order.status === 'pending' ? 'active' : '') %>">
+                                <strong>Confirmed</strong>
+                                <div class="text-muted small">Order confirmation & invoice generated</div>
+                            </div>
+                            <div class="timeline-item <%= ['in_progress', 'completed'].includes(order.status) ? 'completed' : (order.status === 'confirmed' ? 'active' : '') %>">
+                                <strong>In Progress</strong>
+                                <div class="text-muted small">Work has started on your order</div>
+                            </div>
+                            <div class="timeline-item <%= order.status === 'completed' ? 'completed' : (order.status === 'in_progress' ? 'active' : '') %>">
+                                <strong>Completed</strong>
+                                <div class="text-muted small">Order delivered</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Actions -->
+                <div class="order-card">
+                    <div class="order-body">
+                        <% if (order.invoice_id) { %>
+                            <a href="/client/invoices/<%= order.invoice_id %>" class="btn btn-gradient w-100 mb-2">
+                                <i class="fas fa-file-invoice me-2"></i>View Invoice
+                            </a>
+                        <% } %>
+                        <a href="/client/tickets/new?order=<%= order.id %>" class="btn btn-outline-primary w-100">
+                            <i class="fas fa-headset me-2"></i>Get Support
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

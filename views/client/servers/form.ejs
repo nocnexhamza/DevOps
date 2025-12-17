@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Code0.space</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/admin.css">
+    <style>
+        .form-card {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 2px 15px rgba(0,0,0,0.08);
+            margin-bottom: 20px;
+        }
+        .form-card h5 {
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #eee;
+        }
+        .btn-gradient {
+            background: linear-gradient(135deg, #0f3460 0%, #e94560 100%);
+            border: none;
+            color: white;
+        }
+        .btn-gradient:hover {
+            color: white;
+            opacity: 0.9;
+        }
+        .auth-toggle {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        .auth-toggle .btn {
+            flex: 1;
+            padding: 12px;
+            border-radius: 8px;
+        }
+        .auth-toggle .btn.active {
+            background: linear-gradient(135deg, #0f3460 0%, #e94560 100%);
+            color: white;
+            border-color: transparent;
+        }
+        .auth-method {
+            display: none;
+        }
+        .auth-method.active {
+            display: block;
+        }
+        .security-note {
+            background: rgba(255, 193, 7, 0.1);
+            border-left: 4px solid #ffc107;
+            padding: 15px;
+            border-radius: 0 8px 8px 0;
+            margin-bottom: 20px;
+        }
+        .security-note i {
+            color: #ffc107;
+        }
+    </style>
+</head>
+<body>
+    <div class="admin-wrapper">
+        <%- include('../partials/client-sidebar') %>
+
+        <div class="admin-content">
+            <div class="content-header d-flex justify-content-between align-items-center">
+                <div>
+                    <h1 class="h4 mb-1">
+                        <i class="fas fa-<%= server ? 'edit' : 'plus' %> text-primary me-2"></i>
+                        <%= pageTitle %>
+                    </h1>
+                    <p class="text-muted mb-0"><%= server ? 'Update server details' : 'Add a new server for web terminal access' %></p>
+                </div>
+                <a href="/client/servers" class="btn btn-outline-secondary">
+                    <i class="fas fa-arrow-left me-2"></i>Back to Servers
+                </a>
+            </div>
+
+            <% if (typeof error !== 'undefined' && error) { %>
+                <div class="alert alert-danger alert-dismissible fade show">
+                    <i class="fas fa-exclamation-circle me-2"></i><%= error %>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            <% } %>
+
+            <div class="security-note">
+                <i class="fas fa-shield-alt me-2"></i>
+                <strong>Security Note:</strong> Your server credentials are encrypted and stored securely. We recommend using SSH keys for enhanced security.
+            </div>
+
+            <form action="<%= server ? '/client/servers/' + server.id : '/client/servers' %>" method="POST">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+                <div class="row">
+                    <div class="col-lg-8">
+                        <!-- Server Details -->
+                        <div class="form-card">
+                            <h5><i class="fas fa-server text-primary me-2"></i>Server Details</h5>
+
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Server Name <span class="text-danger">*</span></label>
+                                    <input type="text" name="name" class="form-control" value="<%= server ? server.name : '' %>" required placeholder="e.g., Production Server">
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Server Type</label>
+                                    <select name="server_type" class="form-select">
+                                        <option value="vps" <%= server && server.server_type === 'vps' ? 'selected' : (!server ? 'selected' : '') %>>VPS</option>
+                                        <option value="dedicated" <%= server && server.server_type === 'dedicated' ? 'selected' : '' %>>Dedicated Server</option>
+                                        <option value="cloud" <%= server && server.server_type === 'cloud' ? 'selected' : '' %>>Cloud Instance</option>
+                                        <option value="shared" <%= server && server.server_type === 'shared' ? 'selected' : '' %>>Shared Hosting</option>
+                                        <option value="other" <%= server && server.server_type === 'other' ? 'selected' : '' %>>Other</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Description</label>
+                                <textarea name="description" class="form-control" rows="2" placeholder="Brief description of this server (optional)"><%= server ? server.description || '' : '' %></textarea>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">OS Type</label>
+                                    <select name="os_type" class="form-select">
+                                        <option value="">-- Select OS --</option>
+                                        <option value="Ubuntu" <%= server && server.os_type === 'Ubuntu' ? 'selected' : '' %>>Ubuntu</option>
+                                        <option value="CentOS" <%= server && server.os_type === 'CentOS' ? 'selected' : '' %>>CentOS</option>
+                                        <option value="Debian" <%= server && server.os_type === 'Debian' ? 'selected' : '' %>>Debian</option>
+                                        <option value="RHEL" <%= server && server.os_type === 'RHEL' ? 'selected' : '' %>>RHEL</option>
+                                        <option value="Amazon Linux" <%= server && server.os_type === 'Amazon Linux' ? 'selected' : '' %>>Amazon Linux</option>
+                                        <option value="Windows" <%= server && server.os_type === 'Windows' ? 'selected' : '' %>>Windows Server</option>
+                                        <option value="Other" <%= server && server.os_type === 'Other' ? 'selected' : '' %>>Other</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Status</label>
+                                    <select name="status" class="form-select">
+                                        <option value="active" <%= server && server.status === 'active' ? 'selected' : (!server ? 'selected' : '') %>>Active</option>
+                                        <option value="inactive" <%= server && server.status === 'inactive' ? 'selected' : '' %>>Inactive</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Connection Details -->
+                        <div class="form-card">
+                            <h5><i class="fas fa-plug text-primary me-2"></i>Connection Details</h5>
+
+                            <div class="row">
+                                <div class="col-md-8 mb-3">
+                                    <label class="form-label">Hostname / IP Address <span class="text-danger">*</span></label>
+                                    <input type="text" name="hostname" class="form-control" value="<%= server ? server.hostname : '' %>" required placeholder="e.g., server.example.com or 192.168.1.100">
+                                </div>
+                                <div class="col-md-4 mb-3">
+                                    <label class="form-label">SSH Port <span class="text-danger">*</span></label>
+                                    <input type="number" name="port" class="form-control" value="<%= server ? server.port : 22 %>" required min="1" max="65535">
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">IP Address (Optional)</label>
+                                <input type="text" name="ip_address" class="form-control" value="<%= server ? server.ip_address || '' : '' %>" placeholder="e.g., 192.168.1.100">
+                                <small class="text-muted">If different from hostname</small>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Username <span class="text-danger">*</span></label>
+                                <input type="text" name="username" class="form-control" value="<%= server ? server.username : '' %>" required placeholder="e.g., root or ubuntu">
+                            </div>
+                        </div>
+
+                        <!-- Authentication -->
+                        <div class="form-card">
+                            <h5><i class="fas fa-key text-primary me-2"></i>Authentication</h5>
+
+                            <label class="form-label mb-2">Authentication Method</label>
+                            <div class="auth-toggle">
+                                <button type="button" class="btn btn-outline-secondary <%= !server || server.auth_method === 'password' ? 'active' : '' %>" onclick="toggleAuth('password')">
+                                    <i class="fas fa-lock me-2"></i>Password
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary <%= server && server.auth_method === 'ssh_key' ? 'active' : '' %>" onclick="toggleAuth('ssh_key')">
+                                    <i class="fas fa-key me-2"></i>SSH Key
+                                </button>
+                            </div>
+                            <input type="hidden" name="auth_method" id="auth_method" value="<%= server ? server.auth_method : 'password' %>">
+
+                            <div class="auth-method <%= !server || server.auth_method === 'password' ? 'active' : '' %>" id="password-auth">
+                                <div class="mb-3">
+                                    <label class="form-label">Password <%= server ? '' : '<span class="text-danger">*</span>' %></label>
+                                    <input type="password" name="password" class="form-control" placeholder="<%= server ? 'Leave blank to keep current password' : 'Enter SSH password' %>" <%= !server ? 'required' : '' %>>
+                                    <% if (server) { %>
+                                        <small class="text-muted">Leave blank to keep current password</small>
+                                    <% } %>
+                                </div>
+                            </div>
+
+                            <div class="auth-method <%= server && server.auth_method === 'ssh_key' ? 'active' : '' %>" id="ssh_key-auth">
+                                <div class="mb-3">
+                                    <label class="form-label">Private SSH Key <%= server ? '' : '<span class="text-danger">*</span>' %></label>
+                                    <textarea name="ssh_key" class="form-control" rows="6" placeholder="-----BEGIN RSA PRIVATE KEY-----&#10;...&#10;-----END RSA PRIVATE KEY-----"><%= server && server.auth_method === 'ssh_key' ? '(key stored securely)' : '' %></textarea>
+                                    <small class="text-muted">Paste your private key here. It will be encrypted before storage.</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-lg-4">
+                        <!-- Notes -->
+                        <div class="form-card">
+                            <h5><i class="fas fa-sticky-note text-primary me-2"></i>Notes</h5>
+                            <div class="mb-3">
+                                <textarea name="notes" class="form-control" rows="4" placeholder="Private notes about this server (optional)"><%= server ? server.notes || '' : '' %></textarea>
+                            </div>
+                        </div>
+
+                        <!-- Actions -->
+                        <div class="form-card">
+                            <div class="d-grid gap-2">
+                                <button type="submit" class="btn btn-gradient btn-lg">
+                                    <i class="fas fa-save me-2"></i><%= server ? 'Update Server' : 'Add Server' %>
+                                </button>
+                                <a href="/client/servers" class="btn btn-outline-secondary">
+                                    <i class="fas fa-times me-2"></i>Cancel
+                                </a>
+                            </div>
+                        </div>
+
+                        <!-- Tips -->
+                        <div class="form-card">
+                            <h6 class="text-muted mb-3"><i class="fas fa-lightbulb text-warning me-2"></i>Tips</h6>
+                            <ul class="small text-muted mb-0">
+                                <li class="mb-2">Use SSH keys for better security</li>
+                                <li class="mb-2">Make sure port 22 (or custom SSH port) is open</li>
+                                <li class="mb-2">Test connection after saving</li>
+                                <li>Use a non-root user when possible</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function toggleAuth(method) {
+            // Update hidden input
+            document.getElementById('auth_method').value = method;
+
+            // Update toggle buttons
+            document.querySelectorAll('.auth-toggle .btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            event.target.closest('.btn').classList.add('active');
+
+            // Show/hide auth methods
+            document.querySelectorAll('.auth-method').forEach(el => {
+                el.classList.remove('active');
+            });
+            document.getElementById(method + '-auth').classList.add('active');
+
+            // Update required fields
+            const passwordInput = document.querySelector('input[name="password"]');
+            const sshKeyInput = document.querySelector('textarea[name="ssh_key"]');
+
+            if (method === 'password') {
+                <% if (!server) { %>
+                passwordInput.setAttribute('required', '');
+                <% } %>
+                sshKeyInput.removeAttribute('required');
+            } else {
+                passwordInput.removeAttribute('required');
+                <% if (!server) { %>
+                sshKeyInput.setAttribute('required', '');
+                <% } %>
+            }
+        }
+    </script>
+</body>
+</html>
