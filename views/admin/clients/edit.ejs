@@ -6,6 +6,7 @@
     <title><%= pageTitle %> - Code0.space Admin</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/admin.css">
     <style>
         :root {
             --primary: #1a1a2e;
@@ -14,92 +15,238 @@
             --highlight: #e94560;
         }
         body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f6f9; }
-        .sidebar { position: fixed; top: 0; left: 0; height: 100vh; width: 260px; background: var(--primary); color: white; overflow-y: auto; z-index: 1000; }
-        .sidebar-header { padding: 20px; background: linear-gradient(135deg, var(--accent) 0%, var(--highlight) 100%); text-align: center; }
-        .sidebar-menu { padding: 15px 0; }
-        .menu-section { padding: 15px 20px 8px; font-size: 11px; text-transform: uppercase; color: #666; letter-spacing: 1px; }
-        .menu-item { padding: 12px 20px; color: #aaa; text-decoration: none; display: flex; align-items: center; transition: all 0.3s; border-left: 3px solid transparent; }
-        .menu-item:hover, .menu-item.active { background: var(--secondary); color: white; border-left-color: var(--highlight); }
-        .menu-item i { width: 25px; margin-right: 10px; font-size: 14px; }
-        .menu-badge { margin-left: auto; background: var(--highlight); color: white; padding: 2px 8px; border-radius: 10px; font-size: 11px; }
-        .menu-divider { border-top: 1px solid #333; margin: 15px 20px; }
         .main-content { margin-left: 260px; padding: 20px; min-height: 100vh; }
         .top-bar { background: white; padding: 15px 25px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); margin-bottom: 25px; display: flex; justify-content: space-between; align-items: center; }
-        .card-custom { background: white; border-radius: 15px; padding: 30px; box-shadow: 0 2px 15px rgba(0,0,0,0.08); }
-        .form-label { font-weight: 600; color: #333; }
-        .form-control { border-radius: 10px; border: 2px solid #e0e0e0; padding: 12px 15px; }
-        .form-control:focus { border-color: var(--accent); box-shadow: 0 0 0 0.2rem rgba(15, 52, 96, 0.1); }
-        .form-select { border-radius: 10px; border: 2px solid #e0e0e0; padding: 12px 15px; }
-        .form-select:focus { border-color: var(--accent); box-shadow: 0 0 0 0.2rem rgba(15, 52, 96, 0.1); }
-        .btn-gradient { background: linear-gradient(135deg, var(--accent) 0%, var(--highlight) 100%); border: none; color: white; padding: 12px 30px; border-radius: 10px; font-weight: 600; }
-        .btn-gradient:hover { color: white; opacity: 0.9; }
-        .section-title { font-size: 16px; font-weight: 600; color: var(--primary); margin-bottom: 20px; padding-bottom: 10px; border-bottom: 2px solid #eee; }
+
+        /* Client Header */
+        .client-header {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
+            border-radius: 15px;
+            padding: 30px;
+            color: white;
+            margin-bottom: 25px;
+            position: relative;
+            overflow: hidden;
+        }
+        .client-header::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            right: -50%;
+            width: 100%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(233, 69, 96, 0.1) 0%, transparent 70%);
+        }
+        .client-avatar-large {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            border: 4px solid rgba(255,255,255,0.3);
+            background: linear-gradient(135deg, var(--highlight) 0%, var(--accent) 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 36px;
+            font-weight: bold;
+            color: white;
+        }
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .status-active { background: rgba(25, 135, 84, 0.2); color: #198754; }
+        .status-suspended { background: rgba(220, 53, 69, 0.2); color: #dc3545; }
+        .status-pending { background: rgba(255, 193, 7, 0.2); color: #ffc107; }
+
+        /* Cards */
+        .card-custom {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 2px 15px rgba(0,0,0,0.08);
+            margin-bottom: 20px;
+            border: none;
+        }
+        .card-custom .card-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--primary);
+            margin-bottom: 20px;
+            padding-bottom: 12px;
+            border-bottom: 2px solid #f0f0f0;
+            display: flex;
+            align-items: center;
+        }
+        .card-custom .card-title i {
+            margin-right: 10px;
+            color: var(--highlight);
+        }
+
+        /* Form Styles */
+        .form-label { font-weight: 600; color: #444; font-size: 13px; margin-bottom: 6px; }
+        .form-control, .form-select {
+            border-radius: 8px;
+            border: 2px solid #e8e8e8;
+            padding: 10px 14px;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+        .form-control:focus, .form-select:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(15, 52, 96, 0.1);
+        }
+        .form-control:disabled {
+            background: #f8f9fa;
+            color: #6c757d;
+        }
         .required::after { content: '*'; color: var(--highlight); margin-left: 3px; }
-        .client-avatar { width: 80px; height: 80px; border-radius: 50%; border: 3px solid var(--highlight); }
-        @media (max-width: 768px) { .sidebar { width: 100%; height: auto; position: relative; } .main-content { margin-left: 0; } }
+
+        /* Tabs */
+        .nav-tabs-custom {
+            border-bottom: 2px solid #e8e8e8;
+            margin-bottom: 25px;
+        }
+        .nav-tabs-custom .nav-link {
+            border: none;
+            color: #666;
+            font-weight: 500;
+            padding: 12px 20px;
+            border-radius: 8px 8px 0 0;
+            transition: all 0.3s;
+        }
+        .nav-tabs-custom .nav-link:hover {
+            color: var(--primary);
+            background: #f8f9fa;
+        }
+        .nav-tabs-custom .nav-link.active {
+            color: var(--highlight);
+            border-bottom: 3px solid var(--highlight);
+            background: transparent;
+        }
+
+        /* Quick Stats */
+        .quick-stat {
+            text-align: center;
+            padding: 15px;
+            border-radius: 10px;
+            background: #f8f9fa;
+        }
+        .quick-stat .stat-value {
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--primary);
+        }
+        .quick-stat .stat-label {
+            font-size: 12px;
+            color: #666;
+            text-transform: uppercase;
+        }
+
+        /* Quick Actions */
+        .quick-action-btn {
+            display: flex;
+            align-items: center;
+            padding: 12px 15px;
+            border-radius: 8px;
+            border: 2px solid #e8e8e8;
+            background: white;
+            color: #444;
+            font-weight: 500;
+            width: 100%;
+            margin-bottom: 10px;
+            transition: all 0.3s;
+            text-decoration: none;
+        }
+        .quick-action-btn:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+            transform: translateX(5px);
+        }
+        .quick-action-btn i {
+            margin-right: 10px;
+            width: 20px;
+            text-align: center;
+        }
+        .quick-action-btn.danger:hover {
+            border-color: #dc3545;
+            color: #dc3545;
+        }
+        .quick-action-btn.success:hover {
+            border-color: #198754;
+            color: #198754;
+        }
+
+        /* Activity Item */
+        .activity-item {
+            display: flex;
+            padding: 12px 0;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        .activity-item:last-child { border-bottom: none; }
+        .activity-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 12px;
+            font-size: 14px;
+        }
+        .activity-icon.login { background: rgba(25, 135, 84, 0.1); color: #198754; }
+        .activity-icon.invoice { background: rgba(13, 110, 253, 0.1); color: #0d6efd; }
+        .activity-icon.ticket { background: rgba(255, 193, 7, 0.15); color: #fd7e14; }
+        .activity-icon.project { background: rgba(111, 66, 193, 0.1); color: #6f42c1; }
+
+        /* Buttons */
+        .btn-gradient {
+            background: linear-gradient(135deg, var(--accent) 0%, var(--highlight) 100%);
+            border: none;
+            color: white;
+            padding: 12px 25px;
+            border-radius: 8px;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+        .btn-gradient:hover {
+            color: white;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(233, 69, 96, 0.3);
+        }
+
+        /* Notes Textarea */
+        .notes-textarea {
+            min-height: 120px;
+            resize: vertical;
+        }
+
+        /* Input Group */
+        .input-group-text {
+            background: #f8f9fa;
+            border: 2px solid #e8e8e8;
+            border-right: none;
+            color: #666;
+        }
+        .input-group .form-control {
+            border-left: none;
+        }
+        .input-group:focus-within .input-group-text {
+            border-color: var(--accent);
+        }
+
+        @media (max-width: 768px) {
+            .main-content { margin-left: 0; }
+            .client-header { padding: 20px; }
+            .client-avatar-large { width: 70px; height: 70px; font-size: 24px; }
+        }
     </style>
 </head>
 <body>
-    <div class="sidebar">
-        <div class="sidebar-header">
-            <h4 class="mb-0"><i class="fas fa-code me-2"></i>Code0.space</h4>
-            <small>Admin Panel</small>
-        </div>
-        <div class="sidebar-menu">
-            <a href="/admin/dashboard" class="menu-item">
-                <i class="fas fa-tachometer-alt"></i>
-                <span>Dashboard</span>
-            </a>
-            <div class="menu-section">Management</div>
-            <a href="/admin/clients" class="menu-item active">
-                <i class="fas fa-users"></i>
-                <span>Clients</span>
-            </a>
-            <a href="/admin/projects" class="menu-item">
-                <i class="fas fa-project-diagram"></i>
-                <span>Projects</span>
-            </a>
-            <a href="/admin/invoices" class="menu-item">
-                <i class="fas fa-file-invoice-dollar"></i>
-                <span>Invoices</span>
-            </a>
-            <a href="/admin/payments" class="menu-item">
-                <i class="fas fa-credit-card"></i>
-                <span>Payments</span>
-            </a>
-            <div class="menu-section">Support</div>
-            <a href="/admin/tickets" class="menu-item">
-                <i class="fas fa-ticket-alt"></i>
-                <span>Support Tickets</span>
-            </a>
-            <a href="/admin/services" class="menu-item">
-                <i class="fas fa-server"></i>
-                <span>Services</span>
-            </a>
-            <a href="/admin/documents" class="menu-item">
-                <i class="fas fa-folder"></i>
-                <span>Documents</span>
-            </a>
-            <div class="menu-section">System</div>
-            <a href="/admin/users" class="menu-item">
-                <i class="fas fa-user-shield"></i>
-                <span>Staff & Users</span>
-            </a>
-            <a href="/admin/settings" class="menu-item">
-                <i class="fas fa-cog"></i>
-                <span>Settings</span>
-            </a>
-            <a href="/admin/logs" class="menu-item">
-                <i class="fas fa-history"></i>
-                <span>Activity Logs</span>
-            </a>
-            <div class="menu-divider"></div>
-            <a href="/admin/logout" class="menu-item text-danger">
-                <i class="fas fa-sign-out-alt"></i>
-                <span>Logout</span>
-            </a>
-        </div>
-    </div>
+    <%- include('../partials/admin-sidebar') %>
 
     <div class="main-content">
         <div class="top-bar">
@@ -113,9 +260,14 @@
                     </ol>
                 </nav>
             </div>
-            <a href="/admin/clients/<%= client.id %>" class="btn btn-outline-secondary">
-                <i class="fas fa-arrow-left me-2"></i>Back to Client
-            </a>
+            <div class="d-flex gap-2">
+                <a href="/admin/clients/<%= client.id %>" class="btn btn-outline-secondary">
+                    <i class="fas fa-eye me-2"></i>View Profile
+                </a>
+                <a href="/admin/clients" class="btn btn-outline-secondary">
+                    <i class="fas fa-arrow-left me-2"></i>Back to Clients
+                </a>
+            </div>
         </div>
 
         <% if (typeof error !== 'undefined' && error && error.length > 0) { %>
@@ -132,124 +284,419 @@
             </div>
         <% } %>
 
-        <div class="card-custom">
-            <div class="d-flex align-items-center mb-4">
-                <img src="https://ui-avatars.com/api/?name=<%= encodeURIComponent(client.full_name) %>&background=random&size=80" class="client-avatar me-3" alt="Avatar">
-                <div>
-                    <h4 class="mb-1"><i class="fas fa-user-edit text-primary me-2"></i>Edit Client</h4>
-                    <p class="text-muted mb-0">Update client information for <%= client.full_name %></p>
+        <!-- Client Header -->
+        <div class="client-header">
+            <div class="row align-items-center">
+                <div class="col-auto">
+                    <div class="client-avatar-large">
+                        <%= client.full_name ? client.full_name.charAt(0).toUpperCase() : 'C' %>
+                    </div>
+                </div>
+                <div class="col">
+                    <h3 class="mb-1"><%= client.full_name %></h3>
+                    <p class="mb-2 opacity-75"><%= client.email %></p>
+                    <span class="status-badge status-<%= client.status %>">
+                        <i class="fas fa-<%= client.status === 'active' ? 'check-circle' : client.status === 'suspended' ? 'ban' : 'clock' %> me-1"></i>
+                        <%= client.status.charAt(0).toUpperCase() + client.status.slice(1) %>
+                    </span>
+                    <% if (client.company_name) { %>
+                        <span class="ms-2 opacity-75"><i class="fas fa-building me-1"></i><%= client.company_name %></span>
+                    <% } %>
+                </div>
+                <div class="col-auto">
+                    <div class="text-end">
+                        <div class="opacity-75 small">Client since</div>
+                        <div class="fw-bold"><%= new Date(client.created_at).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) %></div>
+                    </div>
                 </div>
             </div>
+        </div>
 
-            <form action="/admin/clients/<%= client.id %>/edit" method="POST">
-                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-
-                <div class="section-title">
-                    <i class="fas fa-user me-2"></i>Basic Information
-                </div>
-                <div class="row mb-4">
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label required">Full Name</label>
-                        <input type="text" class="form-control" name="full_name" value="<%= client.full_name %>" required>
-                    </div>
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label required">Email Address</label>
-                        <input type="email" class="form-control" name="email" value="<%= client.email %>" required>
-                    </div>
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label">Phone Number</label>
-                        <input type="tel" class="form-control" name="phone" value="<%= client.phone || '' %>">
-                    </div>
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label">Status</label>
-                        <select name="status" class="form-select">
-                            <option value="active" <%= client.status === 'active' ? 'selected' : '' %>>Active</option>
-                            <option value="suspended" <%= client.status === 'suspended' ? 'selected' : '' %>>Suspended</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div class="section-title">
-                    <i class="fas fa-building me-2"></i>Company Information
-                </div>
-                <div class="row mb-4">
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label">Company Name</label>
-                        <input type="text" class="form-control" name="company_name" value="<%= client.company_name || '' %>">
-                    </div>
-                </div>
-
-                <div class="section-title">
-                    <i class="fas fa-map-marker-alt me-2"></i>Address Information
-                </div>
-                <div class="row mb-4">
-                    <div class="col-12 mb-3">
-                        <label class="form-label">Address</label>
-                        <input type="text" class="form-control" name="address" value="<%= client.address || '' %>">
-                    </div>
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label">City</label>
-                        <input type="text" class="form-control" name="city" value="<%= client.city || '' %>">
-                    </div>
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label">Country</label>
-                        <input type="text" class="form-control" name="country" value="<%= client.country || '' %>">
-                    </div>
-                </div>
-
-                <div class="section-title">
-                    <i class="fas fa-info-circle me-2"></i>Account Information
-                </div>
-                <div class="row mb-4">
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label">Client ID</label>
-                        <input type="text" class="form-control" value="#<%= client.id %>" disabled>
-                    </div>
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label">Registered Date</label>
-                        <input type="text" class="form-control" value="<%= new Date(client.created_at).toLocaleDateString() %>" disabled>
-                    </div>
-                </div>
-
-                <div class="d-flex justify-content-between">
-                    <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#resetPasswordModal">
-                        <i class="fas fa-key me-2"></i>Reset Password
-                    </button>
-                    <div class="d-flex gap-3">
-                        <a href="/admin/clients/<%= client.id %>" class="btn btn-outline-secondary px-4">Cancel</a>
-                        <button type="submit" class="btn btn-gradient">
-                            <i class="fas fa-save me-2"></i>Save Changes
+        <div class="row">
+            <!-- Main Content -->
+            <div class="col-lg-8">
+                <!-- Tabs Navigation -->
+                <ul class="nav nav-tabs nav-tabs-custom" id="clientTabs" role="tablist">
+                    <li class="nav-item">
+                        <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#basicInfo">
+                            <i class="fas fa-user me-2"></i>Basic Info
                         </button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#companyInfo">
+                            <i class="fas fa-building me-2"></i>Company
+                        </button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#addressInfo">
+                            <i class="fas fa-map-marker-alt me-2"></i>Address
+                        </button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#notesInfo">
+                            <i class="fas fa-sticky-note me-2"></i>Notes
+                        </button>
+                    </li>
+                </ul>
+
+                <form action="/admin/clients/<%= client.id %>/edit" method="POST" id="clientForm">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+                    <div class="tab-content">
+                        <!-- Basic Information -->
+                        <div class="tab-pane fade show active" id="basicInfo">
+                            <div class="card-custom">
+                                <h5 class="card-title"><i class="fas fa-user"></i>Personal Information</h5>
+                                <div class="row">
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label required">Full Name</label>
+                                        <input type="text" class="form-control" name="full_name" value="<%= client.full_name %>" required>
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label required">Email Address</label>
+                                        <div class="input-group">
+                                            <span class="input-group-text"><i class="fas fa-envelope"></i></span>
+                                            <input type="email" class="form-control" name="email" value="<%= client.email %>" required>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label">Phone Number</label>
+                                        <div class="input-group">
+                                            <span class="input-group-text"><i class="fas fa-phone"></i></span>
+                                            <input type="tel" class="form-control" name="phone" value="<%= client.phone || '' %>" placeholder="+92 300 1234567">
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label">Account Status</label>
+                                        <select name="status" class="form-select">
+                                            <option value="active" <%= client.status === 'active' ? 'selected' : '' %>>Active</option>
+                                            <option value="suspended" <%= client.status === 'suspended' ? 'selected' : '' %>>Suspended</option>
+                                            <option value="pending" <%= client.status === 'pending' ? 'selected' : '' %>>Pending Verification</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Company Information -->
+                        <div class="tab-pane fade" id="companyInfo">
+                            <div class="card-custom">
+                                <h5 class="card-title"><i class="fas fa-building"></i>Company Details</h5>
+                                <div class="row">
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label">Company Name</label>
+                                        <input type="text" class="form-control" name="company_name" value="<%= client.company_name || '' %>" placeholder="Enter company name">
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label">Tax ID / NTN</label>
+                                        <input type="text" class="form-control" name="tax_id" value="<%= client.tax_id || '' %>" placeholder="Tax identification number">
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label">Website</label>
+                                        <div class="input-group">
+                                            <span class="input-group-text"><i class="fas fa-globe"></i></span>
+                                            <input type="url" class="form-control" name="website" value="<%= client.website || '' %>" placeholder="https://example.com">
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label">Industry</label>
+                                        <select name="industry" class="form-select">
+                                            <option value="">Select Industry</option>
+                                            <option value="technology" <%= client.industry === 'technology' ? 'selected' : '' %>>Technology</option>
+                                            <option value="ecommerce" <%= client.industry === 'ecommerce' ? 'selected' : '' %>>E-commerce</option>
+                                            <option value="healthcare" <%= client.industry === 'healthcare' ? 'selected' : '' %>>Healthcare</option>
+                                            <option value="finance" <%= client.industry === 'finance' ? 'selected' : '' %>>Finance & Banking</option>
+                                            <option value="education" <%= client.industry === 'education' ? 'selected' : '' %>>Education</option>
+                                            <option value="manufacturing" <%= client.industry === 'manufacturing' ? 'selected' : '' %>>Manufacturing</option>
+                                            <option value="retail" <%= client.industry === 'retail' ? 'selected' : '' %>>Retail</option>
+                                            <option value="other" <%= client.industry === 'other' ? 'selected' : '' %>>Other</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Address Information -->
+                        <div class="tab-pane fade" id="addressInfo">
+                            <div class="card-custom">
+                                <h5 class="card-title"><i class="fas fa-map-marker-alt"></i>Address Information</h5>
+                                <div class="row">
+                                    <div class="col-12 mb-3">
+                                        <label class="form-label">Street Address</label>
+                                        <input type="text" class="form-control" name="address" value="<%= client.address || '' %>" placeholder="House/Building number, Street name">
+                                    </div>
+                                    <div class="col-md-4 mb-3">
+                                        <label class="form-label">City</label>
+                                        <input type="text" class="form-control" name="city" value="<%= client.city || '' %>" placeholder="City">
+                                    </div>
+                                    <div class="col-md-4 mb-3">
+                                        <label class="form-label">State / Province</label>
+                                        <input type="text" class="form-control" name="state" value="<%= client.state || '' %>" placeholder="State or Province">
+                                    </div>
+                                    <div class="col-md-4 mb-3">
+                                        <label class="form-label">Postal Code</label>
+                                        <input type="text" class="form-control" name="postal_code" value="<%= client.postal_code || '' %>" placeholder="Postal / ZIP code">
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label">Country</label>
+                                        <select name="country" class="form-select">
+                                            <option value="">Select Country</option>
+                                            <option value="Pakistan" <%= client.country === 'Pakistan' ? 'selected' : '' %>>Pakistan</option>
+                                            <option value="United States" <%= client.country === 'United States' ? 'selected' : '' %>>United States</option>
+                                            <option value="United Kingdom" <%= client.country === 'United Kingdom' ? 'selected' : '' %>>United Kingdom</option>
+                                            <option value="Canada" <%= client.country === 'Canada' ? 'selected' : '' %>>Canada</option>
+                                            <option value="Australia" <%= client.country === 'Australia' ? 'selected' : '' %>>Australia</option>
+                                            <option value="UAE" <%= client.country === 'UAE' ? 'selected' : '' %>>UAE</option>
+                                            <option value="Saudi Arabia" <%= client.country === 'Saudi Arabia' ? 'selected' : '' %>>Saudi Arabia</option>
+                                            <option value="India" <%= client.country === 'India' ? 'selected' : '' %>>India</option>
+                                            <option value="Germany" <%= client.country === 'Germany' ? 'selected' : '' %>>Germany</option>
+                                            <option value="Other" <%= client.country && !['Pakistan', 'United States', 'United Kingdom', 'Canada', 'Australia', 'UAE', 'Saudi Arabia', 'India', 'Germany'].includes(client.country) ? 'selected' : '' %>>Other</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label">Timezone</label>
+                                        <select name="timezone" class="form-select">
+                                            <option value="">Select Timezone</option>
+                                            <option value="Asia/Karachi" <%= client.timezone === 'Asia/Karachi' ? 'selected' : '' %>>Asia/Karachi (PKT)</option>
+                                            <option value="America/New_York" <%= client.timezone === 'America/New_York' ? 'selected' : '' %>>America/New York (EST)</option>
+                                            <option value="America/Los_Angeles" <%= client.timezone === 'America/Los_Angeles' ? 'selected' : '' %>>America/Los Angeles (PST)</option>
+                                            <option value="Europe/London" <%= client.timezone === 'Europe/London' ? 'selected' : '' %>>Europe/London (GMT)</option>
+                                            <option value="Asia/Dubai" <%= client.timezone === 'Asia/Dubai' ? 'selected' : '' %>>Asia/Dubai (GST)</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Notes -->
+                        <div class="tab-pane fade" id="notesInfo">
+                            <div class="card-custom">
+                                <h5 class="card-title"><i class="fas fa-sticky-note"></i>Internal Notes</h5>
+                                <p class="text-muted small mb-3">Add private notes about this client. These notes are only visible to admin staff.</p>
+                                <textarea class="form-control notes-textarea" name="admin_notes" placeholder="Add notes about this client..."><%= client.admin_notes || '' %></textarea>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Form Actions -->
+                    <div class="card-custom">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div class="text-muted small">
+                                <i class="fas fa-info-circle me-1"></i>
+                                Last updated: <%= client.updated_at ? new Date(client.updated_at).toLocaleString() : 'Never' %>
+                            </div>
+                            <div class="d-flex gap-2">
+                                <a href="/admin/clients/<%= client.id %>" class="btn btn-outline-secondary px-4">Cancel</a>
+                                <button type="submit" class="btn btn-gradient">
+                                    <i class="fas fa-save me-2"></i>Save Changes
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Sidebar -->
+            <div class="col-lg-4">
+                <!-- Quick Stats -->
+                <div class="card-custom">
+                    <h5 class="card-title"><i class="fas fa-chart-pie"></i>Quick Stats</h5>
+                    <div class="row g-3">
+                        <div class="col-6">
+                            <div class="quick-stat">
+                                <div class="stat-value"><%= typeof stats !== 'undefined' ? stats.projects : '0' %></div>
+                                <div class="stat-label">Projects</div>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="quick-stat">
+                                <div class="stat-value"><%= typeof stats !== 'undefined' ? stats.invoices : '0' %></div>
+                                <div class="stat-label">Invoices</div>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="quick-stat">
+                                <div class="stat-value"><%= typeof stats !== 'undefined' ? stats.tickets : '0' %></div>
+                                <div class="stat-label">Tickets</div>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="quick-stat">
+                                <div class="stat-value"><%= typeof stats !== 'undefined' ? stats.servers : '0' %></div>
+                                <div class="stat-label">Servers</div>
+                            </div>
+                        </div>
                     </div>
                 </div>
-            </form>
+
+                <!-- Quick Actions -->
+                <div class="card-custom">
+                    <h5 class="card-title"><i class="fas fa-bolt"></i>Quick Actions</h5>
+
+                    <button type="button" class="quick-action-btn" data-bs-toggle="modal" data-bs-target="#resetPasswordModal">
+                        <i class="fas fa-key"></i>
+                        <span>Reset Password</span>
+                    </button>
+
+                    <a href="/admin/clients/<%= client.id %>/login-as" class="quick-action-btn">
+                        <i class="fas fa-user-secret"></i>
+                        <span>Login as Client</span>
+                    </a>
+
+                    <a href="/admin/invoices/new?client_id=<%= client.id %>" class="quick-action-btn">
+                        <i class="fas fa-file-invoice-dollar"></i>
+                        <span>Create Invoice</span>
+                    </a>
+
+                    <a href="/admin/projects/new?client_id=<%= client.id %>" class="quick-action-btn">
+                        <i class="fas fa-project-diagram"></i>
+                        <span>Create Project</span>
+                    </a>
+
+                    <a href="/admin/tickets?client_id=<%= client.id %>" class="quick-action-btn">
+                        <i class="fas fa-ticket-alt"></i>
+                        <span>View Tickets</span>
+                    </a>
+
+                    <% if (client.status === 'active') { %>
+                        <form action="/admin/clients/<%= client.id %>/status" method="POST" class="d-inline w-100">
+                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                            <input type="hidden" name="status" value="suspended">
+                            <button type="submit" class="quick-action-btn danger" onclick="return confirm('Are you sure you want to suspend this client?')">
+                                <i class="fas fa-ban"></i>
+                                <span>Suspend Account</span>
+                            </button>
+                        </form>
+                    <% } else { %>
+                        <form action="/admin/clients/<%= client.id %>/status" method="POST" class="d-inline w-100">
+                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                            <input type="hidden" name="status" value="active">
+                            <button type="submit" class="quick-action-btn success">
+                                <i class="fas fa-check-circle"></i>
+                                <span>Activate Account</span>
+                            </button>
+                        </form>
+                    <% } %>
+                </div>
+
+                <!-- Account Details -->
+                <div class="card-custom">
+                    <h5 class="card-title"><i class="fas fa-info-circle"></i>Account Details</h5>
+                    <div class="row mb-2">
+                        <div class="col-5 text-muted small">Client ID</div>
+                        <div class="col-7"><strong>#<%= client.id %></strong></div>
+                    </div>
+                    <div class="row mb-2">
+                        <div class="col-5 text-muted small">Registered</div>
+                        <div class="col-7"><%= new Date(client.created_at).toLocaleDateString() %></div>
+                    </div>
+                    <div class="row mb-2">
+                        <div class="col-5 text-muted small">Last Login</div>
+                        <div class="col-7">
+                            <% if (client.last_login) { %>
+                                <%= new Date(client.last_login).toLocaleDateString() %>
+                            <% } else { %>
+                                <span class="text-muted">Never</span>
+                            <% } %>
+                        </div>
+                    </div>
+                    <div class="row mb-2">
+                        <div class="col-5 text-muted small">Login Count</div>
+                        <div class="col-7"><%= client.login_count || 0 %></div>
+                    </div>
+                    <div class="row">
+                        <div class="col-5 text-muted small">Email Verified</div>
+                        <div class="col-7">
+                            <% if (client.email_verified) { %>
+                                <span class="text-success"><i class="fas fa-check-circle"></i> Yes</span>
+                            <% } else { %>
+                                <span class="text-warning"><i class="fas fa-exclamation-circle"></i> No</span>
+                            <% } %>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recent Activity -->
+                <div class="card-custom">
+                    <h5 class="card-title"><i class="fas fa-history"></i>Recent Activity</h5>
+                    <% if (typeof activities !== 'undefined' && activities.length > 0) { %>
+                        <% activities.slice(0, 5).forEach(activity => { %>
+                            <div class="activity-item">
+                                <div class="activity-icon <%= activity.type || 'login' %>">
+                                    <i class="fas fa-<%= activity.type === 'invoice' ? 'file-invoice' : activity.type === 'ticket' ? 'ticket-alt' : activity.type === 'project' ? 'project-diagram' : 'sign-in-alt' %>"></i>
+                                </div>
+                                <div class="flex-grow-1">
+                                    <div class="small fw-medium"><%= activity.description || activity.action %></div>
+                                    <div class="small text-muted"><%= new Date(activity.created_at).toLocaleString() %></div>
+                                </div>
+                            </div>
+                        <% }); %>
+                    <% } else { %>
+                        <p class="text-muted small mb-0">No recent activity</p>
+                    <% } %>
+                </div>
+
+                <!-- Danger Zone -->
+                <div class="card-custom border border-danger">
+                    <h5 class="card-title text-danger"><i class="fas fa-exclamation-triangle"></i>Danger Zone</h5>
+                    <p class="small text-muted mb-3">Permanently delete this client and all associated data. This action cannot be undone.</p>
+                    <form action="/admin/clients/<%= client.id %>/delete" method="POST" onsubmit="return confirm('Are you sure you want to permanently delete this client? All associated projects, invoices, and tickets will be deleted. This action CANNOT be undone!');">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                        <button type="submit" class="btn btn-outline-danger w-100">
+                            <i class="fas fa-trash me-2"></i>Delete Client
+                        </button>
+                    </form>
+                </div>
+            </div>
         </div>
     </div>
 
+    <!-- Reset Password Modal -->
     <div class="modal fade" id="resetPasswordModal" tabindex="-1">
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title">Reset Password</h5>
+                    <h5 class="modal-title"><i class="fas fa-key me-2 text-warning"></i>Reset Password</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <form action="/admin/clients/<%= client.id %>/reset-password" method="POST">
                     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                     <div class="modal-body">
-                        <p class="text-muted">Set a new password for <strong><%= client.full_name %></strong>.</p>
+                        <div class="alert alert-warning">
+                            <i class="fas fa-exclamation-triangle me-2"></i>
+                            You are about to reset the password for <strong><%= client.full_name %></strong> (<%= client.email %>).
+                        </div>
                         <div class="mb-3">
-                            <label class="form-label">New Password</label>
-                            <input type="password" class="form-control" name="new_password" minlength="6" required>
+                            <label class="form-label required">New Password</label>
+                            <div class="input-group">
+                                <input type="password" class="form-control" name="new_password" id="newPassword" minlength="6" required>
+                                <button class="btn btn-outline-secondary" type="button" onclick="togglePassword('newPassword')">
+                                    <i class="fas fa-eye"></i>
+                                </button>
+                            </div>
                             <small class="text-muted">Minimum 6 characters</small>
                         </div>
                         <div class="mb-3">
-                            <label class="form-label">Confirm Password</label>
-                            <input type="password" class="form-control" name="confirm_password" minlength="6" required>
+                            <label class="form-label required">Confirm Password</label>
+                            <div class="input-group">
+                                <input type="password" class="form-control" name="confirm_password" id="confirmPassword" minlength="6" required>
+                                <button class="btn btn-outline-secondary" type="button" onclick="togglePassword('confirmPassword')">
+                                    <i class="fas fa-eye"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="sendEmail" name="send_email" value="1">
+                            <label class="form-check-label" for="sendEmail">
+                                Send password reset notification to client
+                            </label>
                         </div>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                        <button type="submit" class="btn btn-danger">Reset Password</button>
+                        <button type="submit" class="btn btn-warning">
+                            <i class="fas fa-key me-2"></i>Reset Password
+                        </button>
                     </div>
                 </form>
             </div>
@@ -257,5 +704,48 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Toggle password visibility
+        function togglePassword(fieldId) {
+            const field = document.getElementById(fieldId);
+            const icon = field.nextElementSibling.querySelector('i');
+            if (field.type === 'password') {
+                field.type = 'text';
+                icon.classList.remove('fa-eye');
+                icon.classList.add('fa-eye-slash');
+            } else {
+                field.type = 'password';
+                icon.classList.remove('fa-eye-slash');
+                icon.classList.add('fa-eye');
+            }
+        }
+
+        // Password confirmation validation
+        document.querySelector('#resetPasswordModal form').addEventListener('submit', function(e) {
+            const newPass = document.getElementById('newPassword').value;
+            const confirmPass = document.getElementById('confirmPassword').value;
+            if (newPass !== confirmPass) {
+                e.preventDefault();
+                alert('Passwords do not match!');
+            }
+        });
+
+        // Save active tab to localStorage
+        const clientTabs = document.querySelectorAll('#clientTabs button');
+        clientTabs.forEach(tab => {
+            tab.addEventListener('shown.bs.tab', function(e) {
+                localStorage.setItem('clientEditTab', e.target.getAttribute('data-bs-target'));
+            });
+        });
+
+        // Restore active tab on page load
+        const savedTab = localStorage.getItem('clientEditTab');
+        if (savedTab) {
+            const tab = document.querySelector(`#clientTabs button[data-bs-target="${savedTab}"]`);
+            if (tab) {
+                new bootstrap.Tab(tab).show();
+            }
+        }
+    </script>
 </body>
 </html>

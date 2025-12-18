@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Profile - Code0.space Admin</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/admin.css">
+    <style>
+        .profile-header {
+            background: linear-gradient(135deg, #1a1a2e 0%, #0f3460 100%);
+            color: white;
+            padding: 40px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+        }
+        .profile-avatar {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #e94560 0%, #0f3460 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 48px;
+            color: white;
+            border: 4px solid rgba(255,255,255,0.3);
+        }
+        .profile-card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 2px 15px rgba(0,0,0,0.08);
+            margin-bottom: 20px;
+        }
+        .profile-card h5 {
+            color: #1a1a2e;
+            border-bottom: 2px solid #eee;
+            padding-bottom: 15px;
+            margin-bottom: 20px;
+        }
+        .info-row {
+            display: flex;
+            padding: 12px 0;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        .info-row:last-child {
+            border-bottom: none;
+        }
+        .info-label {
+            width: 150px;
+            font-weight: 600;
+            color: #666;
+        }
+        .info-value {
+            flex: 1;
+            color: #333;
+        }
+        .role-badge {
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .role-badge.super_admin { background: rgba(233, 69, 96, 0.1); color: #e94560; }
+        .role-badge.admin { background: rgba(15, 52, 96, 0.1); color: #0f3460; }
+        .role-badge.support { background: rgba(25, 135, 84, 0.1); color: #198754; }
+        .btn-gradient {
+            background: linear-gradient(135deg, #0f3460 0%, #e94560 100%);
+            border: none;
+            color: white;
+        }
+        .btn-gradient:hover {
+            color: white;
+            opacity: 0.9;
+        }
+        .activity-item {
+            padding: 12px 0;
+            border-bottom: 1px solid #f0f0f0;
+            display: flex;
+            align-items: center;
+        }
+        .activity-item:last-child {
+            border-bottom: none;
+        }
+        .activity-icon {
+            width: 35px;
+            height: 35px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 12px;
+            font-size: 14px;
+        }
+        .activity-icon.login { background: rgba(25, 135, 84, 0.1); color: #198754; }
+        .activity-icon.update { background: rgba(13, 110, 253, 0.1); color: #0d6efd; }
+        .activity-icon.password { background: rgba(255, 193, 7, 0.15); color: #fd7e14; }
+    </style>
+</head>
+<body>
+    <div class="admin-wrapper">
+        <%- include('../partials/admin-sidebar') %>
+
+        <div class="admin-content">
+            <!-- Profile Header -->
+            <div class="profile-header">
+                <div class="row align-items-center">
+                    <div class="col-auto">
+                        <div class="profile-avatar">
+                            <%= admin.full_name ? admin.full_name.charAt(0).toUpperCase() : 'A' %>
+                        </div>
+                    </div>
+                    <div class="col">
+                        <h2 class="mb-1"><%= admin.full_name || 'Administrator' %></h2>
+                        <p class="mb-2 opacity-75"><%= admin.email %></p>
+                        <span class="role-badge <%= admin.role %>">
+                            <i class="fas fa-shield-alt me-1"></i>
+                            <%= admin.role === 'super_admin' ? 'Super Admin' : admin.role === 'admin' ? 'Administrator' : 'Support Staff' %>
+                        </span>
+                    </div>
+                    <div class="col-auto">
+                        <button class="btn btn-light" data-bs-toggle="modal" data-bs-target="#editProfileModal">
+                            <i class="fas fa-edit me-2"></i>Edit Profile
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <% if (typeof success !== 'undefined' && success) { %>
+                <div class="alert alert-success alert-dismissible fade show">
+                    <i class="fas fa-check-circle me-2"></i><%= success %>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            <% } %>
+
+            <% if (typeof error !== 'undefined' && error) { %>
+                <div class="alert alert-danger alert-dismissible fade show">
+                    <i class="fas fa-exclamation-circle me-2"></i><%= error %>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            <% } %>
+
+            <div class="row">
+                <div class="col-lg-8">
+                    <!-- Profile Information -->
+                    <div class="profile-card">
+                        <h5><i class="fas fa-user text-primary me-2"></i>Profile Information</h5>
+                        <div class="info-row">
+                            <div class="info-label">Full Name</div>
+                            <div class="info-value"><%= admin.full_name || '-' %></div>
+                        </div>
+                        <div class="info-row">
+                            <div class="info-label">Email</div>
+                            <div class="info-value"><%= admin.email %></div>
+                        </div>
+                        <div class="info-row">
+                            <div class="info-label">Phone</div>
+                            <div class="info-value"><%= admin.phone || '-' %></div>
+                        </div>
+                        <div class="info-row">
+                            <div class="info-label">Role</div>
+                            <div class="info-value">
+                                <span class="role-badge <%= admin.role %>">
+                                    <%= admin.role === 'super_admin' ? 'Super Admin' : admin.role === 'admin' ? 'Administrator' : 'Support Staff' %>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="info-row">
+                            <div class="info-label">Status</div>
+                            <div class="info-value">
+                                <span class="badge bg-<%= admin.status === 'active' ? 'success' : 'secondary' %>">
+                                    <%= admin.status === 'active' ? 'Active' : 'Inactive' %>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="info-row">
+                            <div class="info-label">Member Since</div>
+                            <div class="info-value"><%= new Date(admin.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) %></div>
+                        </div>
+                    </div>
+
+                    <!-- Change Password -->
+                    <div class="profile-card">
+                        <h5><i class="fas fa-lock text-primary me-2"></i>Change Password</h5>
+                        <form action="/admin/profile/password" method="POST">
+                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Current Password</label>
+                                    <input type="password" name="current_password" class="form-control" required>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">New Password</label>
+                                    <input type="password" name="new_password" class="form-control" required minlength="8">
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Confirm New Password</label>
+                                    <input type="password" name="confirm_password" class="form-control" required minlength="8">
+                                </div>
+                            </div>
+                            <button type="submit" class="btn btn-gradient">
+                                <i class="fas fa-key me-2"></i>Update Password
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="col-lg-4">
+                    <!-- Account Stats -->
+                    <div class="profile-card">
+                        <h5><i class="fas fa-chart-bar text-primary me-2"></i>Account Stats</h5>
+                        <div class="info-row">
+                            <div class="info-label">Last Login</div>
+                            <div class="info-value">
+                                <% if (admin.last_login) { %>
+                                    <%= new Date(admin.last_login).toLocaleString() %>
+                                <% } else { %>
+                                    Never
+                                <% } %>
+                            </div>
+                        </div>
+                        <div class="info-row">
+                            <div class="info-label">Login Count</div>
+                            <div class="info-value"><%= admin.login_count || 0 %></div>
+                        </div>
+                    </div>
+
+                    <!-- Recent Activity -->
+                    <div class="profile-card">
+                        <h5><i class="fas fa-history text-primary me-2"></i>Recent Activity</h5>
+                        <% if (activities && activities.length > 0) { %>
+                            <% activities.forEach(activity => { %>
+                                <div class="activity-item">
+                                    <div class="activity-icon <%= activity.action.includes('login') ? 'login' : activity.action.includes('password') ? 'password' : 'update' %>">
+                                        <i class="fas fa-<%= activity.action.includes('login') ? 'sign-in-alt' : activity.action.includes('password') ? 'key' : 'edit' %>"></i>
+                                    </div>
+                                    <div>
+                                        <div class="small fw-bold"><%= activity.description || activity.action %></div>
+                                        <div class="small text-muted"><%= new Date(activity.created_at).toLocaleString() %></div>
+                                    </div>
+                                </div>
+                            <% }); %>
+                        <% } else { %>
+                            <p class="text-muted mb-0">No recent activity</p>
+                        <% } %>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Profile Modal -->
+    <div class="modal fade" id="editProfileModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fas fa-user-edit me-2"></i>Edit Profile</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <form action="/admin/profile/update" method="POST">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label">Full Name</label>
+                            <input type="text" name="full_name" class="form-control" value="<%= admin.full_name || '' %>" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Email Address</label>
+                            <input type="email" name="email" class="form-control" value="<%= admin.email %>" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Phone Number</label>
+                            <input type="text" name="phone" class="form-control" value="<%= admin.phone || '' %>">
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-gradient">Save Changes</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

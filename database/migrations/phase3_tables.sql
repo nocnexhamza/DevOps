@@ -716,5 +716,21 @@ trivy image your-image:tag</code></pre>
 (SELECT id FROM blog_categories WHERE slug = 'news' LIMIT 1), 'published', '/images/blog/devsecops.jpg', 'DevSecOps Pipeline Security Guide', 'Essential security practices to protect your CI/CD pipeline and software delivery.', 198);
 
 -- =====================================================
+-- USER TABLE EXTENSIONS (for improved client edit form)
+-- =====================================================
+
+-- Add new columns to users table if they don't exist
+ALTER TABLE users ADD COLUMN IF NOT EXISTS tax_id VARCHAR(50) DEFAULT NULL;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS website VARCHAR(255) DEFAULT NULL;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS industry VARCHAR(50) DEFAULT NULL;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS state VARCHAR(100) DEFAULT NULL;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS postal_code VARCHAR(20) DEFAULT NULL;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS timezone VARCHAR(50) DEFAULT NULL;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS admin_notes TEXT DEFAULT NULL;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS login_count INT DEFAULT 0;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN DEFAULT FALSE;
+
+-- =====================================================
 -- END OF PHASE 3 MIGRATION
 -- =====================================================

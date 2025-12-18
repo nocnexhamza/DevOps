@@ -174,12 +174,15 @@ const csrfProtection = csrf({
 app.use((req, res, next) => {
     res.locals.success = req.flash('success');
     res.locals.error = req.flash('error');
+    res.locals.info = req.flash('info');
     res.locals.user = req.session.userId ? {
         id: req.session.userId,
         email: req.session.userEmail,
         name: req.session.userName,
         role: req.session.role
     } : null;
+    // Pass impersonation status to views
+    res.locals.impersonatedBy = req.session.impersonatedBy || null;
     next();
 });
 
@@ -1567,6 +1570,14 @@ const redirectIfAdminAuthenticated = (req, res, next) => {
     next();
 };
 
+// Admin Root Redirect
+app.get('/admin', (req, res) => {
+    if (req.session && req.session.userId && (req.session.role === 'admin' || req.session.role === 'super_admin' || req.session.role === 'support')) {
+        return res.redirect('/admin/dashboard');
+    }
+    res.redirect('/admin/login');
+});
+
 // Admin Login Page
 app.get('/admin/login', redirectIfAdminAuthenticated, (req, res) => {
     res.render('admin/login', { pageTitle: 'Admin Login' });
@@ -1738,6 +1749,133 @@ app.get('/admin/dashboard', isAdminAuthenticated, async (req, res) => {
     }
 });
 
+// ==================== ADMIN PROFILE ====================
+
+// Admin Profile Page
+app.get('/admin/profile', isAdminAuthenticated, async (req, res) => {
+    try {
+        const adminId = req.session.userId;
+        const [admins] = await db.query('SELECT * FROM users WHERE id = ?', [adminId]);
+
+        if (admins.length === 0) {
+            req.flash('error', 'User not found');
+            return res.redirect('/admin/dashboard');
+        }
+
+        // Get recent activities for this admin
+        let activities = [];
+        try {
+            const [activityRows] = await db.query(
+                'SELECT * FROM activity_logs WHERE user_id = ? ORDER BY created_at DESC LIMIT 10',
+                [adminId]
+            );
+            activities = activityRows;
+        } catch (e) {
+            // Activity logs table might not exist
+        }
+
+        const [openTickets] = await db.query("SELECT COUNT(*) as count FROM support_tickets WHERE status = 'open'");
+
+        res.render('admin/profile/index', {
+            pageTitle: 'My Profile',
+            activePage: 'profile',
+            admin: admins[0],
+            activities,
+            openTickets: openTickets[0].count,
+            success: req.flash('success')[0],
+            error: req.flash('error')[0]
+        });
+    } catch (error) {
+        console.error('Error loading admin profile:', error);
+        req.flash('error', 'Error loading profile');
+        res.redirect('/admin/dashboard');
+    }
+});
+
+// Update Admin Profile
+app.post('/admin/profile/update', isAdminAuthenticated, async (req, res) => {
+    try {
+        const adminId = req.session.userId;
+        const { full_name, email, phone } = req.body;
+
+        // Check if email is taken by another user
+        const [existing] = await db.query(
+            'SELECT id FROM users WHERE email = ? AND id != ?',
+            [email, adminId]
+        );
+
+        if (existing.length > 0) {
+            req.flash('error', 'Email is already in use');
+            return res.redirect('/admin/profile');
+        }
+
+        await db.query(
+            'UPDATE users SET full_name = ?, email = ?, phone = ?, updated_at = NOW() WHERE id = ?',
+            [full_name, email, phone || null, adminId]
+        );
+
+        // Update session email if changed
+        req.session.userEmail = email;
+
+        req.flash('success', 'Profile updated successfully');
+        res.redirect('/admin/profile');
+    } catch (error) {
+        console.error('Error updating admin profile:', error);
+        req.flash('error', 'Error updating profile');
+        res.redirect('/admin/profile');
+    }
+});
+
+// Change Admin Password
+app.post('/admin/profile/password', isAdminAuthenticated, async (req, res) => {
+    try {
+        const adminId = req.session.userId;
+        const { current_password, new_password, confirm_password } = req.body;
+
+        // Get current user
+        const [users] = await db.query('SELECT * FROM users WHERE id = ?', [adminId]);
+        if (users.length === 0) {
+            req.flash('error', 'User not found');
+            return res.redirect('/admin/profile');
+        }
+
+        // Verify current password
+        const isMatch = await bcrypt.compare(current_password, users[0].password);
+        if (!isMatch) {
+            req.flash('error', 'Current password is incorrect');
+            return res.redirect('/admin/profile');
+        }
+
+        // Check if passwords match
+        if (new_password !== confirm_password) {
+            req.flash('error', 'New passwords do not match');
+            return res.redirect('/admin/profile');
+        }
+
+        // Hash new password
+        const hashedPassword = await bcrypt.hash(new_password, 10);
+        await db.query(
+            'UPDATE users SET password = ?, updated_at = NOW() WHERE id = ?',
+            [hashedPassword, adminId]
+        );
+
+        // Log password change
+        try {
+            await db.query(
+                'INSERT INTO activity_logs (user_id, action, description, ip_address, user_agent) VALUES (?, ?, ?, ?, ?)',
+                [adminId, 'password_change', 'Admin changed password', req.ip, req.get('user-agent')]
+            );
+        } catch (e) {}
+
+        req.flash('success', 'Password changed successfully');
+        res.redirect('/admin/profile');
+    } catch (error) {
+        console.error('Error changing admin password:', error);
+        req.flash('error', 'Error changing password');
+        res.redirect('/admin/profile');
+    }
+});
+
 // Admin Logout
 app.get('/admin/logout', (req, res) => {
     req.session.destroy((err) => {
@@ -1785,7 +1923,7 @@ app.get('/admin/clients/new', isAdminAuthenticated, (req, res) => {
     });
 });
 
-// Edit client form (MUST be before :id route)
+/// Edit client form (MUST be before :id route)
 app.get('/admin/clients/:id/edit', isAdminAuthenticated, async (req, res) => {
     try {
         const clientId = req.params.id;
@@ -1796,10 +1934,31 @@ app.get('/admin/clients/:id/edit', isAdminAuthenticated, async (req, res) => {
             return res.redirect('/admin/clients');
         }
 
+        // Get client stats
+        const [projectCount] = await db.query('SELECT COUNT(*) as count FROM projects WHERE user_id = ?', [clientId]);
+        const [invoiceCount] = await db.query('SELECT COUNT(*) as count FROM invoices WHERE user_id = ?', [clientId]);
+        const [ticketCount] = await db.query('SELECT COUNT(*) as count FROM support_tickets WHERE user_id = ?', [clientId]);
+        const [serverCount] = await db.query('SELECT COUNT(*) as count FROM client_servers WHERE user_id = ?', [clientId]);
+
+        // Get recent activities
+        const [activities] = await db.query(`
+            SELECT * FROM activity_logs
+            WHERE user_id = ?
+            ORDER BY created_at DESC
+            LIMIT 5
+        `, [clientId]);
+
         res.render('admin/clients/edit', {
             pageTitle: 'Edit Client',
             activePage: 'clients',
             client: clients[0],
+            stats: {
+                projects: projectCount[0].count,
+                invoices: invoiceCount[0].count,
+                tickets: ticketCount[0].count,
+                servers: serverCount[0].count
+            },
+            activities,
             openTickets: 0
         });
     } catch (error) {
@@ -1812,7 +1971,12 @@ app.get('/admin/clients/:id/edit', isAdminAuthenticated, async (req, res) => {
 // Update client
 app.post('/admin/clients/:id/edit', isAdminAuthenticated, async (req, res) => {
     const clientId = req.params.id;
-    const { full_name, email, company_name, phone, address, city, country, status } = req.body;
+    const {
+        full_name, email, phone, status,
+        company_name, tax_id, website, industry,
+        address, city, state, postal_code, country, timezone,
+        admin_notes
+    } = req.body;
 
     try {
         // Check if email exists for another user
@@ -1824,10 +1988,17 @@ app.post('/admin/clients/:id/edit', isAdminAuthenticated, async (req, res) => {
 
         await db.query(`
             UPDATE users SET
-                full_name = ?, email = ?, company_name = ?, phone = ?,
-                address = ?, city = ?, country = ?, status = ?
+                full_name = ?, email = ?, phone = ?, status = ?,
+                company_name = ?, tax_id = ?, website = ?, industry = ?,
+                address = ?, city = ?, state = ?, postal_code = ?, country = ?, timezone = ?,
+                admin_notes = ?, updated_at = NOW()
             WHERE id = ?
-        `, [full_name, email, company_name || null, phone || null, address || null, city || null, country || null, status, clientId]);
+        `, [
+            full_name, email, phone || null, status,
+            company_name || null, tax_id || null, website || null, industry || null,
+            address || null, city || null, state || null, postal_code || null, country || null, timezone || null,
+            admin_notes || null, clientId
+        ]);
 
         req.flash('success', 'Client updated successfully');
         res.redirect('/admin/clients/' + clientId);
@@ -2651,6 +2822,247 @@ app.get('/admin/logs', isAdminAuthenticated, async (req, res) => {
         console.error(error);
         req.flash('error', 'Error loading logs');
         res.redirect('/admin/dashboard');
+    }
+});
+
+// ==================== ADMIN SERVER MANAGEMENT ====================
+
+// All Servers List (Admin view of all client servers)
+app.get('/admin/servers', isAdminAuthenticated, async (req, res) => {
+    try {
+        const { client_id, server_type, status, search } = req.query;
+        let query = `
+            SELECT cs.*, u.full_name as client_name, u.email as client_email,
+                   (SELECT COUNT(*) FROM server_connection_logs WHERE server_id = cs.id) as connection_count,
+                   (SELECT created_at FROM server_connection_logs WHERE server_id = cs.id ORDER BY created_at DESC LIMIT 1) as last_connection
+            FROM client_servers cs
+            LEFT JOIN users u ON cs.user_id = u.id
+            WHERE 1=1
+        `;
+        const params = [];
+
+        if (client_id) {
+            query += ' AND cs.user_id = ?';
+            params.push(client_id);
+        }
+        if (server_type) {
+            query += ' AND cs.server_type = ?';
+            params.push(server_type);
+        }
+        if (status) {
+            query += ' AND cs.status = ?';
+            params.push(status);
+        }
+        if (search) {
+            query += ' AND (cs.name LIKE ? OR cs.hostname LIKE ? OR u.full_name LIKE ?)';
+            params.push(`%${search}%`, `%${search}%`, `%${search}%`);
+        }
+
+        query += ' ORDER BY cs.created_at DESC';
+
+        const [servers] = await db.query(query, params);
+        const [clients] = await db.query("SELECT id, full_name, email FROM users WHERE role = 'client' ORDER BY full_name");
+        const [openTickets] = await db.query("SELECT COUNT(*) as count FROM support_tickets WHERE status = 'open'");
+
+        // Calculate stats
+        const stats = {
+            total: servers.length,
+            active: servers.filter(s => s.status === 'active').length,
+            inactive: servers.filter(s => s.status === 'inactive').length,
+            vps: servers.filter(s => s.server_type === 'vps').length,
+            dedicated: servers.filter(s => s.server_type === 'dedicated').length,
+            cloud: servers.filter(s => s.server_type === 'cloud').length
+        };
+
+        res.render('admin/servers/index', {
+            pageTitle: 'Server Management',
+            activePage: 'servers',
+            servers,
+            clients,
+            stats,
+            filters: { client_id, server_type, status, search },
+            openTickets: openTickets[0].count
+        });
+    } catch (error) {
+        console.error(error);
+        req.flash('error', 'Error loading servers');
+        res.redirect('/admin/dashboard');
+    }
+});
+
+// View Server Details (Admin)
+app.get('/admin/servers/:id', isAdminAuthenticated, async (req, res) => {
+    try {
+        const [servers] = await db.query(`
+            SELECT cs.*, u.full_name as client_name, u.email as client_email
+            FROM client_servers cs
+            LEFT JOIN users u ON cs.user_id = u.id
+            WHERE cs.id = ?
+        `, [req.params.id]);
+
+        if (servers.length === 0) {
+            req.flash('error', 'Server not found');
+            return res.redirect('/admin/servers');
+        }
+
+        const server = servers[0];
+
+        // Get connection logs
+        const [logs] = await db.query(`
+            SELECT * FROM server_connection_logs
+            WHERE server_id = ?
+            ORDER BY created_at DESC
+            LIMIT 50
+        `, [req.params.id]);
+
+        const [openTickets] = await db.query("SELECT COUNT(*) as count FROM support_tickets WHERE status = 'open'");
+
+        res.render('admin/servers/view', {
+            pageTitle: 'Server Details',
+            activePage: 'servers',
+            server,
+            logs,
+            openTickets: openTickets[0].count
+        });
+    } catch (error) {
+        console.error(error);
+        req.flash('error', 'Error loading server');
+        res.redirect('/admin/servers');
+    }
+});
+
+// Connect to Server (Admin) - Redirect to SSH terminal
+app.get('/admin/servers/:id/connect', isAdminAuthenticated, async (req, res) => {
+    try {
+        const [servers] = await db.query('SELECT * FROM client_servers WHERE id = ?', [req.params.id]);
+
+        if (servers.length === 0) {
+            req.flash('error', 'Server not found');
+            return res.redirect('/admin/servers');
+        }
+
+        // Log admin connection attempt
+        await db.query(`
+            INSERT INTO server_connection_logs (server_id, action, ip_address, user_agent)
+            VALUES (?, 'admin_connect', ?, ?)
+        `, [req.params.id, req.ip, req.get('User-Agent')]);
+
+        res.render('admin/servers/terminal', {
+            pageTitle: 'SSH Terminal',
+            activePage: 'servers',
+            server: servers[0]
+        });
+    } catch (error) {
+        console.error(error);
+        req.flash('error', 'Error connecting to server');
+        res.redirect('/admin/servers');
+    }
+});
+
+// Delete Server (Admin)
+app.post('/admin/servers/:id/delete', isAdminAuthenticated, async (req, res) => {
+    try {
+        await db.query('DELETE FROM server_connection_logs WHERE server_id = ?', [req.params.id]);
+        await db.query('DELETE FROM client_servers WHERE id = ?', [req.params.id]);
+
+        req.flash('success', 'Server deleted successfully');
+        res.redirect('/admin/servers');
+    } catch (error) {
+        console.error(error);
+        req.flash('error', 'Error deleting server');
+        res.redirect('/admin/servers');
+    }
+});
+
+// Toggle Server Status (Admin)
+app.post('/admin/servers/:id/status', isAdminAuthenticated, async (req, res) => {
+    try {
+        const { status } = req.body;
+        await db.query('UPDATE client_servers SET status = ? WHERE id = ?', [status, req.params.id]);
+
+        req.flash('success', 'Server status updated');
+        res.redirect('/admin/servers/' + req.params.id);
+    } catch (error) {
+        console.error(error);
+        req.flash('error', 'Error updating server status');
+        res.redirect('/admin/servers/' + req.params.id);
+    }
+});
+
+// ==================== LOGIN AS CLIENT FEATURE ====================
+
+// Login as Client
+app.get('/admin/clients/:id/login-as', isAdminAuthenticated, async (req, res) => {
+    try {
+        const clientId = req.params.id;
+        const [clients] = await db.query('SELECT * FROM users WHERE id = ? AND role = ?', [clientId, 'client']);
+
+        if (clients.length === 0) {
+            req.flash('error', 'Client not found');
+            return res.redirect('/admin/clients');
+        }
+
+        const client = clients[0];
+
+        // Store admin session info for returning
+        const adminSession = {
+            adminId: req.session.userId,
+            adminEmail: req.session.email,
+            adminRole: req.session.role,
+            adminFullName: req.session.fullName
+        };
+
+        // Log the impersonation
+        await db.query(`
+            INSERT INTO activity_logs (user_id, action, description, ip_address, user_agent)
+            VALUES (?, 'admin_login_as_client', ?, ?, ?)
+        `, [req.session.userId, `Admin logged in as client: ${client.full_name} (${client.email})`, req.ip, req.get('User-Agent')]);
+
+        // Switch to client session
+        req.session.userId = client.id;
+        req.session.email = client.email;
+        req.session.fullName = client.full_name;
+        req.session.role = 'client';
+        req.session.impersonatedBy = adminSession; // Store original admin info
+
+        req.flash('info', `You are now logged in as ${client.full_name}. Click "Return to Admin" to go back.`);
+        res.redirect('/client/dashboard');
+    } catch (error) {
+        console.error(error);
+        req.flash('error', 'Error logging in as client');
+        res.redirect('/admin/clients');
+    }
+});
+
+// Return to Admin (from client impersonation)
+app.get('/client/return-to-admin', isAuthenticated, async (req, res) => {
+    try {
+        if (!req.session.impersonatedBy) {
+            req.flash('error', 'No admin session to return to');
+            return res.redirect('/client/dashboard');
+        }
+
+        const adminSession = req.session.impersonatedBy;
+
+        // Log the return
+        await db.query(`
+            INSERT INTO activity_logs (user_id, action, description, ip_address, user_agent)
+            VALUES (?, 'admin_return_from_client', ?, ?, ?)
+        `, [adminSession.adminId, `Admin returned from client session`, req.ip, req.get('User-Agent')]);
+
+        // Restore admin session
+        req.session.userId = adminSession.adminId;
+        req.session.email = adminSession.adminEmail;
+        req.session.fullName = adminSession.adminFullName;
+        req.session.role = adminSession.adminRole;
+        delete req.session.impersonatedBy;
+
+        req.flash('success', 'Returned to admin panel');
+        res.redirect('/admin/dashboard');
+    } catch (error) {
+        console.error(error);
+        req.flash('error', 'Error returning to admin');
+        res.redirect('/client/dashboard');
     }
 });
 

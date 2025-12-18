@@ -63,6 +63,10 @@
                 <span class="menu-badge"><%= openTickets %></span>
             <% } %>
         </a>
+        <a href="/admin/servers" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'servers' ? 'active' : '' %>">
+            <i class="fas fa-server"></i>
+            <span>Client Servers</span>
+        </a>
         <a href="/admin/documents" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'documents' ? 'active' : '' %>">
             <i class="fas fa-folder"></i>
             <span>Documents</span>
