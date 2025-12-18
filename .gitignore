@@ -32,3 +32,4 @@ temp/
 
 # Uploads (if storing locally)
 uploads/
+.aider*

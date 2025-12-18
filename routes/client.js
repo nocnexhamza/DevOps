@@ -1,0 +1,61 @@
+const express = require('express');
+const router = express.Router();
+const clientController = require('../controllers/clientController');
+const { isAuthenticated, redirectIfAuthenticated } = require('../middleware/auth');
+const { authLimiter } = require('../middleware/rateLimiter');
+
+// Authentication routes
+router.get('/login', redirectIfAuthenticated, clientController.login);
+router.post('/login', authLimiter, clientController.loginPost);
+router.get('/register', redirectIfAuthenticated, clientController.register);
+router.post('/register', authLimiter, clientController.registerPost);
+router.get('/logout', clientController.logout);
+
+// Protected client routes
+router.get('/dashboard', isAuthenticated, clientController.dashboard);
+router.get('/profile', isAuthenticated, clientController.profile);
+router.post('/profile/update', isAuthenticated, clientController.updateProfile);
+router.post('/profile/password', isAuthenticated, clientController.changePassword);
+
+// Orders
+router.get('/orders', isAuthenticated, clientController.orders);
+router.get('/orders/:id', isAuthenticated, clientController.orderDetail);
+
+// Invoices
+router.get('/invoices', isAuthenticated, clientController.invoices);
+router.get('/invoices/:id', isAuthenticated, clientController.invoiceDetail);
+
+// Projects
+router.get('/projects', isAuthenticated, clientController.projects);
+router.get('/projects/:id', isAuthenticated, clientController.projectDetail);
+
+// Tickets
+router.get('/tickets', isAuthenticated, clientController.tickets);
+router.get('/tickets/new', isAuthenticated, clientController.ticketNew);
+router.post('/tickets/new', isAuthenticated, clientController.ticketCreate);
+router.get('/tickets/:id', isAuthenticated, clientController.ticketDetail);
+router.post('/tickets/:id/reply', isAuthenticated, clientController.ticketReply);
+
+// Documents
+router.get('/documents', isAuthenticated, clientController.documents);
+
+// Servers
+router.get('/servers', isAuthenticated, clientController.servers);
+router.get('/servers/new', isAuthenticated, clientController.serverNew);
+router.post('/servers', isAuthenticated, clientController.serverCreate);
+router.get('/servers/:id/edit', isAuthenticated, clientController.serverEdit);
+router.post('/servers/:id/update', isAuthenticated, clientController.serverUpdate);
+router.post('/servers/:id/delete', isAuthenticated, clientController.serverDelete);
+router.get('/servers/:id/connect', isAuthenticated, clientController.serverConnect);
+
+// Payments
+router.get('/payments', isAuthenticated, clientController.payments);
+
+// Services
+router.get('/services', isAuthenticated, clientController.services);
+
+// Return to admin (when impersonating)
+router.get('/return-to-admin', isAuthenticated, clientController.returnToAdmin);
+
+module.exports = router;
+
