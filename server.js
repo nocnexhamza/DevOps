@@ -153,7 +153,7 @@ const csrfProtection = csrf({
 
 // ==================== GLOBAL VARIABLES FOR VIEWS ====================
 
-app.use((req, res, next) => {
+app.use(async (req, res, next) => {
     res.locals.success = req.flash('success');
     res.locals.error = req.flash('error');
     res.locals.info = req.flash('info');
@@ -165,6 +165,18 @@ app.use((req, res, next) => {
     } : null;
     // Pass impersonation status to views
     res.locals.impersonatedBy = req.session.impersonatedBy || null;
+    
+    // Add openTickets count for admin views (if admin is logged in)
+    if (req.session && req.session.userId && ['admin', 'super_admin', 'support', 'billing', 'sales', 'technical'].includes(req.session.role)) {
+        try {
+            const db = require('./config/database');
+            const [openTickets] = await db.query("SELECT COUNT(*) as count FROM support_tickets WHERE status = 'open'");
+            res.locals.openTickets = openTickets[0]?.count || 0;
+        } catch (e) {
+            res.locals.openTickets = 0;
+        }
+    }
+    
     next();
 });
 

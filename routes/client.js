@@ -44,7 +44,7 @@ router.get('/servers', isAuthenticated, clientController.servers);
 router.get('/servers/new', isAuthenticated, clientController.serverNew);
 router.post('/servers', isAuthenticated, clientController.serverCreate);
 router.get('/servers/:id/edit', isAuthenticated, clientController.serverEdit);
-router.post('/servers/:id/update', isAuthenticated, clientController.serverUpdate);
+router.post('/servers/:id', isAuthenticated, clientController.serverUpdate);
 router.post('/servers/:id/delete', isAuthenticated, clientController.serverDelete);
 router.get('/servers/:id/connect', isAuthenticated, clientController.serverConnect);
 

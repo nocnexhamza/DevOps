@@ -6,8 +6,16 @@ const upload = require('../config/upload');
 const { authLimiter } = require('../middleware/rateLimiter');
 
 // Helper middleware to check admin authentication
-const isAdminAuthenticated = (req, res, next) => {
+const isAdminAuthenticated = async (req, res, next) => {
     if (req.session && req.session.userId && ['admin', 'super_admin', 'support', 'billing', 'sales', 'technical'].includes(req.session.role)) {
+        // Add common variables to all admin views
+        try {
+            const db = require('../config/database');
+            const [openTickets] = await db.query("SELECT COUNT(*) as count FROM support_tickets WHERE status = 'open'");
+            res.locals.openTickets = openTickets[0]?.count || 0;
+        } catch (e) {
+            res.locals.openTickets = 0;
+        }
         return next();
     }
     req.flash('error', 'Please login to access admin panel');
@@ -85,6 +93,13 @@ router.get('/payments', isAdminAuthenticated, adminController.payments);
 router.get('/payments/gateways', isAdminAuthenticated, adminController.paymentGateways);
 router.post('/payments/gateways/update', isAdminAuthenticated, adminController.paymentGatewaysUpdate);
 router.get('/payments/transactions', isAdminAuthenticated, adminController.paymentTransactions);
+
+// Payment Gateways (alternative route for sidebar)
+router.get('/payment-gateways', isAdminAuthenticated, adminController.paymentGateways);
+router.post('/payment-gateways/update', isAdminAuthenticated, adminController.paymentGatewaysUpdate);
+
+// Transactions (alternative route for sidebar)
+router.get('/transactions', isAdminAuthenticated, adminController.paymentTransactions);
 
 // Services
 router.get('/services', isAdminAuthenticated, adminController.services);
