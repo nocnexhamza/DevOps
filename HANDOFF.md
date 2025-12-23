@@ -1,5 +1,5 @@
 # Project Handoff Document - Code0.space
-## Last Updated: Phase 3C Complete
+## Last Updated: Services & Products Page Enhancement
 
 ---
 
@@ -7,13 +7,13 @@
 
 ```
 Read HANDOFF.md at /home/hamza/Desktop/project
-Phase 3C completed:
-- Admin panel fixes (/admin redirect, profile page, login security)
-- Professional client edit form with tabs and quick actions
-- Admin server management (view/connect to all client servers)
-- Login as client feature (impersonate clients from admin panel)
-- New user fields (tax_id, website, industry, etc.)
-PENDING: Actual payment API integration (JazzCash, EasyPaisa)
+Latest Updates:
+- Services Page: Enhanced with detailed modal popups for each service
+- Products Page: Enhanced with animated hero, process steps, better styling
+- Learn More: Opens modal with Overview, Features, Process, Technologies
+- Contact CTA: Both services and products have "Contact Us" buttons
+- 3D Effects: Animated hero backgrounds, hover effects, pulse animations
+PENDING: Payment API integration (JazzCash, EasyPaisa)
 ```
 
 ---
@@ -21,204 +21,445 @@ PENDING: Actual payment API integration (JazzCash, EasyPaisa)
 ## Project Overview
 Node.js/Express web application with client portal and admin panel for Code0.space.
 
-**Tech Stack:** Node.js, Express.js, MySQL (AWS RDS), EJS, Bootstrap 5.3.3, Font Awesome 6.4.0
+**Tech Stack:** Node.js, Express.js, MySQL (AWS RDS), EJS, Bootstrap 5.3.3, Font Awesome 6.4.0, Three.js
 
 ---
 
-## COMPLETED WORK
+## LATEST UPDATE - SERVICES PAGE ENHANCEMENT
 
-### Phase 1 - Client Portal & Admin Panel (100% Complete)
+### Overview
+Enhanced the `/services` page with detailed modal popups for each service. When users click "Learn More", a professional modal opens with comprehensive service information and a contact CTA.
+
+### Features Implemented
+- **Service Cards**: 6 main DevOps services with 3D hover effects
+- **Additional Services**: 4 mini cards (Web Dev, Mobile, UI/UX, Consulting)
+- **Modal Popups**: 10 detailed modals with:
+  - Service overview/description
+  - Key features (6 items in grid)
+  - Process steps (4 numbered steps)
+  - Technology badges
+  - Contact CTA button
+
+### Modal Structure
+Each modal contains:
+1. **Header**: Icon + Title + Subtitle (dark gradient background)
+2. **Overview Section**: Detailed service description
+3. **Key Features**: 2-column grid with checkmarks
+4. **Our Process**: 4-step numbered process
+5. **Technologies**: Badge pills for tools used
+6. **CTA Footer**: "Contact Us" button → `/contact?service={service-name}`
+
+### Services with Modals
+| Service | Modal ID | Contact Link |
+|---------|----------|--------------|
+| CI/CD Pipeline | #cicdModal | /contact?service=cicd |
+| Cloud Infrastructure | #cloudModal | /contact?service=cloud |
+| Containerization | #containerModal | /contact?service=containers |
+| Monitoring | #monitoringModal | /contact?service=monitoring |
+| Security | #securityModal | /contact?service=security |
+| System Admin | #sysadminModal | /contact?service=sysadmin |
+| Web Development | #webdevModal | /contact?service=webdev |
+| Mobile Apps | #mobileModal | /contact?service=mobile |
+| UI/UX Design | #uiuxModal | /contact?service=uiux |
+| Consulting | #consultingModal | /contact?service=consulting |
+
+### File Modified
+- `/views/services-overview.ejs` - Complete rewrite with modals
+
+### Visual Enhancements
+- Animated hero background pattern
+- Service card hover effects (lift + gradient border)
+- Icon rotation on hover
+- Modal slide-in animations
+- Responsive grid layouts
+- Technology badge styling
+
+---
+
+## PRODUCT DETAIL PAGE ENHANCEMENT
+
+### Overview
+Enhanced the `/products/:slug` page with a modern, professional design. The product detail now shows comprehensive information with visual enhancements and clear call-to-action buttons.
+
+### Features Implemented
+- **Hero Section**: Animated dark gradient background with product title and breadcrumb navigation
+- **Product Card**: Split layout with icon section (left) and info section (right)
+- **Dynamic Icons**: Category-based icons (web=globe, mobile=phone, cloud=cloud, etc.)
+- **Price Box**: Prominent pricing with gradient text and payment type indicator
+- **Action Buttons**: "Order Now" (red gradient) + "Questions?" (outline) buttons
+- **Guarantee Box**: Satisfaction guarantee with shield icon
+- **Features Grid**: 2-column grid showing "What's Included" with checkmark icons
+- **Process Section**: 4-step "How It Works" with connected timeline
+- **Related Products**: Card grid for products in same category
+- **CTA Section**: Dark gradient footer with contact buttons
+
+### File Modified
+- `/views/service-detail.ejs` - Complete rewrite with enhanced design
+
+### Visual Enhancements
+- Animated pulse background effect on product icon section
+- Hover effects on feature items (lift + shadow)
+- Gradient text for pricing
+- Connected process timeline with numbered steps
+- Related product cards with hover animation
+- Responsive design for all screen sizes
+
+### Contact Integration
+- "Questions?" button → `/contact?product={slug}`
+- "Get a Free Quote" for quote-based products → `/contact?product={slug}`
+- CTA "Contact Us" button → `/contact?product={slug}`
+
+---
+
+## PHASE 4 - DEVOPS MONITORING SYSTEM (SKIPPED)
+
+### System Overview
+A comprehensive Kubernetes monitoring platform combining features of Lens (desktop K8s IDE) and Rancher (enterprise container management), accessible via web interface with separate admin and client portals.
+
+### A. Admin Panel Features
+- **Real-time Cluster Dashboard** - Multi-cluster status overview
+- **Multi-cluster Management** - Connect and manage multiple K8s clusters
+- **YAML Editor** - Monaco editor with syntax validation
+- **Resource Topology Visualizer** - Three.js 3D cluster visualization
+- **Alert Configuration UI** - Define rules and notification channels
+- **User/Permission Management** - RBAC for monitoring access
+
+### B. Client Area Features
+- **Project Dashboard** - Simplified application status view
+- **Application Status Cards** - Health, replicas, resource usage
+- **One-click Deployment** - Template-based deployments
+- **Resource Metrics** - CPU, memory, network graphs
+- **Cost Breakdown** - Usage-based cost analytics
+- **Self-service Tools** - Restart, scale, view logs
+
+### C. Key Components Created
+
+#### Views (Admin)
+- `/views/admin/monitoring/dashboard.ejs` - Main monitoring dashboard
+- `/views/admin/monitoring/clusters.ejs` - Cluster management
+- `/views/admin/monitoring/cluster-detail.ejs` - Single cluster view
+- `/views/admin/monitoring/workloads.ejs` - Deployments, pods, services
+- `/views/admin/monitoring/alerts.ejs` - Alert configuration
+- `/views/admin/monitoring/topology.ejs` - 3D cluster visualization
+
+#### Views (Client)
+- `/views/client/monitoring/dashboard.ejs` - Client monitoring home
+- `/views/client/monitoring/applications.ejs` - Application status
+- `/views/client/monitoring/deployments.ejs` - Deployment history
+- `/views/client/monitoring/metrics.ejs` - Resource usage graphs
+- `/views/client/monitoring/costs.ejs` - Cost breakdown
+
+#### Routes
+- `/routes/admin/monitoring.js` - Admin monitoring routes
+- `/routes/client/monitoring.js` - Client monitoring routes
+
+#### JavaScript
+- `/public/js/monitoring/cluster-topology.js` - Three.js 3D visualization
+- `/public/js/monitoring/metrics-charts.js` - Chart.js metric graphs
+- `/public/js/monitoring/real-time.js` - Socket.io real-time updates
+- `/public/js/monitoring/yaml-editor.js` - Monaco editor integration
+
+#### CSS
+- `/public/css/monitoring.css` - Monitoring-specific styles
+
+### D. Database Tables (Phase 4)
+```sql
+-- Clusters table
+CREATE TABLE clusters (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    api_server VARCHAR(255) NOT NULL,
+    kubeconfig_encrypted TEXT,
+    status ENUM('connected', 'disconnected', 'error') DEFAULT 'disconnected',
+    last_health_check DATETIME,
+    created_by INT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Namespaces table
+CREATE TABLE namespaces (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    cluster_id INT,
+    name VARCHAR(100) NOT NULL,
+    client_id INT,
+    resource_quota JSON,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (cluster_id) REFERENCES clusters(id)
+);
+
+-- Alerts table
+CREATE TABLE monitoring_alerts (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    cluster_id INT,
+    namespace VARCHAR(100),
+    metric VARCHAR(100) NOT NULL,
+    condition ENUM('gt', 'lt', 'eq', 'ne') NOT NULL,
+    threshold DECIMAL(10,2) NOT NULL,
+    duration_minutes INT DEFAULT 5,
+    severity ENUM('critical', 'warning', 'info') DEFAULT 'warning',
+    notification_channels JSON,
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Alert History
+CREATE TABLE alert_history (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    alert_id INT,
+    triggered_at DATETIME NOT NULL,
+    resolved_at DATETIME,
+    status ENUM('firing', 'resolved') DEFAULT 'firing',
+    details JSON,
+    FOREIGN KEY (alert_id) REFERENCES monitoring_alerts(id)
+);
+
+-- Metrics (TimeSeries - using partitioned table)
+CREATE TABLE cluster_metrics (
+    id BIGINT AUTO_INCREMENT,
+    cluster_id INT NOT NULL,
+    namespace VARCHAR(100),
+    resource_type VARCHAR(50),
+    resource_name VARCHAR(255),
+    metric_name VARCHAR(100) NOT NULL,
+    metric_value DECIMAL(20,4) NOT NULL,
+    recorded_at DATETIME NOT NULL,
+    PRIMARY KEY (id, recorded_at)
+) PARTITION BY RANGE (TO_DAYS(recorded_at));
+```
+
+### E. API Endpoints
+```
+Admin Monitoring:
+GET  /admin/monitoring                    - Dashboard
+GET  /admin/monitoring/clusters           - List clusters
+POST /admin/monitoring/clusters           - Add cluster
+GET  /admin/monitoring/clusters/:id       - Cluster detail
+PUT  /admin/monitoring/clusters/:id       - Update cluster
+DELETE /admin/monitoring/clusters/:id     - Remove cluster
+GET  /admin/monitoring/clusters/:id/namespaces
+GET  /admin/monitoring/clusters/:id/workloads
+GET  /admin/monitoring/clusters/:id/pods
+GET  /admin/monitoring/clusters/:id/services
+GET  /admin/monitoring/clusters/:id/topology
+GET  /admin/monitoring/alerts             - Alert rules
+POST /admin/monitoring/alerts             - Create alert
+GET  /admin/monitoring/metrics            - Metrics dashboard
+
+Client Monitoring:
+GET  /client/monitoring                   - Dashboard
+GET  /client/monitoring/applications      - My applications
+GET  /client/monitoring/deployments       - Deployment history
+POST /client/monitoring/deploy            - Deploy application
+GET  /client/monitoring/metrics           - Resource usage
+GET  /client/monitoring/costs             - Cost breakdown
+GET  /client/monitoring/logs/:pod         - Pod logs
+POST /client/monitoring/scale             - Scale deployment
+```
+
+### F. Real-time Features (Socket.io)
+- Live cluster status updates
+- Real-time metric streaming
+- Pod status changes
+- Alert notifications
+- Log streaming
+- Deployment progress
+
+---
+
+## PREVIOUS UPDATES (Phase 3D)
+
+### Navigation Menu Update
+- [x] Moved "Knowledge Base" from Services dropdown
+- [x] Moved "Blog" from standalone menu item
+- [x] Created new "Documentation" dropdown containing both
+- [x] Menu structure: Home | Services | Documentation | About | Pricing | Contact | Client Area
+
+### Admin Panel CSS - WHMCS Compact Style
+- [x] Base font: 12px (was 14-16px)
+- [x] Sidebar width: 200px (was 260px)
+- [x] Compact tables: 6px padding, 10-11px fonts
+- [x] Compact buttons: 11px font, 5px 10px padding
+- [x] Compact cards: 8px header padding
+- [x] Compact forms: 11px labels, 12px inputs
+- [x] Badges: 9px font
+- [x] All elements scaled down for WHMCS-like density
+
+### Client Portal CSS
+- [x] Created `/public/css/client.css`
+- [x] Same WHMCS-style compact sizing
+- [x] Auth pages styling (login/register)
+- [x] Quick links, activity items, stat cards
+
+### Client View/Edit Pages Fix
+- [x] Deleted broken files with EJS include errors
+- [x] Created fresh `/views/admin/clients/view.ejs`
+  - Tabbed interface (Summary, Projects, Invoices, Tickets)
+  - Client info cards, stats, quick actions
+  - Inline sidebar (no includes)
+- [x] Created fresh `/views/admin/clients/edit.ejs`
+  - Form sections (Basic, Company, Address, Notes)
+  - Stats sidebar, recent activity
+  - Reset password, danger zone
+  - Inline sidebar (no includes)
+- [x] Added `/admin/clients/:id/status` route for suspend/activate
+
+---
+
+## 3D WEBSITE ELEMENTS (NEW)
+
+### A. Hero Section - 3D Network Visualization
+**Technology:** Three.js with custom particle system
+
+**Features:**
+- 50-100 floating sphere nodes (0.05 radius)
+- Dynamic line connections (distance < 3 units)
+- Mouse parallax effect
+- Camera auto-rotation with damping
+- Bloom post-processing for glow
+- Responsive canvas sizing
+
+**Implementation:** `/public/js/hero-3d.js`
+
+### B. Navigation Bar - Glassmorphism
+```css
+backdrop-filter: blur(12px);
+background: rgba(255, 255, 255, 0.05);
+border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+```
+- Smooth scroll-to-section
+- Sticky header with shadow on scroll
+- Logo scale animation on hover
+- Menu items with underline slide animation
+
+### C. Feature Cards - 3D Hover Effects
+- Transform on hover (tilt effect)
+- Gradient borders
+- Icon animations (rotate, scale)
+- Staggered entrance animations
+
+### D. Statistics Counter
+- Count-up animation on viewport entry
+- Intersection Observer trigger
+- Circular progress rings
+- Values: Clients (150+), Projects (320+), Support (24/7), Success (99%)
+
+### E. Scroll Animations
+- Fade in on viewport entry
+- Slide from left/right/bottom
+- Scale up effect
+- Staggered child animations
+- Parallax layers
+
+### F. Background Effects
+- Animated gradient background
+- Particle system (100-200 particles)
+- Mouse interaction (particles avoid cursor)
+- Animated perspective grid
+
+---
+
+## COMPLETED PHASES
+
+### Phase 1 - Client Portal & Admin Panel (100%)
 - Full client portal (login, register, dashboard, profile, invoices, projects, tickets)
 - Full admin panel (clients, projects, invoices, tickets, payments, services, documents, users, settings, logs)
 
-### Phase 2A - Immediate Fixes (100% Complete)
-- [x] Trust proxy for AWS (`app.set('trust proxy', 1)`)
-- [x] Session auto-logout (30 min client / 15 min admin)
-- [x] Keep-alive API endpoint (`/api/keep-alive`)
-- [x] robots.txt file created
+### Phase 2A-C - Products, Orders, SEO, Blog, KB (100%)
+- Products & orders management
+- Shopping cart & checkout
+- SEO settings per page
+- Blog with TinyMCE editor
+- Knowledgebase system
+- Email templates
 
-### Phase 2A - Products & Orders Admin (100% Complete)
-- [x] Database migration file created (`/database/migrations/phase2_tables.sql`)
-- [x] Admin sidebar updated with new menu structure
-- [x] Products list page (`/admin/products`)
-- [x] Products create page (`/admin/products/new`)
-- [x] Products edit page (`/admin/products/:id/edit`)
-- [x] Product categories management (`/admin/product-categories`)
-- [x] Orders list page (`/admin/orders`)
-- [x] Order view page (`/admin/orders/:id`)
-- [x] All routes added to server.js
+### Phase 3A - Services & Payments UI (100%)
+- Services page restructure
+- Payment gateways UI (JazzCash, EasyPaisa, Bank)
+- Activity logs redesign
+- Settings page overhaul
 
-### Phase 2A - Client Self-Service Ordering (100% Complete)
-- [x] Public services catalog page (`/services` - dynamic from DB with category filtering)
-- [x] Service detail page (`/services/:slug`)
-- [x] Shopping cart (`/cart` - guest & authenticated users)
-- [x] Checkout page (`/checkout` - requires login)
-- [x] Order confirmation & auto-invoice generation
-- [x] Client orders list (`/client/orders`)
-- [x] Client order view (`/client/orders/:id`)
-- [x] Client sidebar updated with Orders menu
+### Phase 3B - Server Connectivity (100%)
+- Client server management
+- Web-based SSH terminal (xterm.js + WebSocket)
+- Server credentials encryption (AES-256-CBC)
+- Connection logging
 
-### Phase 2B - Theme & Appearance (100% Complete)
-- [x] Appearance settings admin page (`/admin/appearance`)
-- [x] Color picker for theme colors (with live preview)
-- [x] Logo/favicon upload (using Multer)
-- [x] Company info editing (email, phone, address)
-- [x] Social media links management (Facebook, Twitter, LinkedIn, Instagram, GitHub)
-- [x] Business settings (currency, tax rate)
+### Phase 3C - Admin Improvements (100%)
+- Admin profile page
+- Professional client edit form
+- Admin server management
+- Login as client feature
 
-### Phase 2C - SEO & Content (100% Complete)
-- [x] Dynamic sitemap.xml route (`/sitemap.xml`)
-- [x] SEO settings admin page (`/admin/seo`)
-  - Per-page meta tags (title, description, keywords)
-  - Open Graph settings (og:title, og:description, og:image)
-  - Twitter card settings
-  - Canonical URL management
-  - noindex/nofollow options
-  - Google search preview
-- [x] Blog system (Admin + Public)
-  - Blog posts CRUD (`/admin/blog`)
-  - Blog categories management
-  - Featured images with upload
-  - Tags support
-  - SEO fields per post
-  - Public blog listing (`/blog`)
-  - Blog category pages (`/blog/category/:slug`)
-  - Single post view (`/blog/:slug`)
-  - View counter
-  - Social sharing
-- [x] Knowledgebase system (Admin + Public)
-  - KB articles CRUD (`/admin/knowledgebase`)
-  - KB categories with icons
-  - Display order management
-  - "Was this helpful?" feedback
-  - Public KB home (`/knowledgebase`)
-  - Category pages (`/knowledgebase/category/:slug`)
-  - Article view (`/knowledgebase/:slug`)
-  - Search functionality
-- [x] Email templates management (`/admin/email-templates`)
-  - Template listing with status
-  - Subject and body editing
-  - Variable insertion
-  - Live preview
-  - Active/inactive toggle
+### Phase 3D - UI/UX Overhaul (COMPLETED)
+- [x] WHMCS-style compact CSS
+- [x] Navigation restructure
+- [x] Client view/edit rebuild
+- [x] 3D Hero section implementation (Three.js network visualization)
+- [x] Scroll animations (Intersection Observer)
+- [x] Background effects (particles, glassmorphism)
+- [x] Feature cards with 3D tilt hover effects
+- [x] Statistics counter animation
+- [x] CTA section with gradient design
 
 ---
 
-## DATABASE MIGRATION
+## PHASE 3D - PENDING
 
-**IMPORTANT:** Run this SQL before testing Phase 2 features!
+### Payment API Integration
+- [ ] JazzCash API integration
+- [ ] EasyPaisa API integration
+- [ ] Payment webhook handlers
+
+---
+
+## KEY FILES
+
+### CSS Files
+- `/public/css/admin.css` - Admin panel WHMCS-style (compact)
+- `/public/css/client.css` - Client portal WHMCS-style (compact)
+- `/public/css/style.css` - Public website styles
+
+### JavaScript Files
+- `/public/js/hero-3d.js` - Three.js 3D network visualization for hero section
+- `/public/js/animations.js` - Scroll animations, tilt effects, typing effect, counter animations
+
+### View Templates
+- `/views/admin/clients/view.ejs` - Client profile (rebuilt)
+- `/views/admin/clients/edit.ejs` - Client edit form (rebuilt)
+- `/views/partials/navbar.ejs` - Updated with Documentation dropdown
+
+### Routes Added
+- `POST /admin/clients/:id/status` - Update client status
+- `POST /admin/clients/:id/edit` - Alias for update
+
+---
+
+## DATABASE MIGRATIONS
+
+**Phase 2:** `/database/migrations/phase2_tables.sql`
+**Phase 3:** `/database/migrations/phase3_tables.sql`
 
 ```bash
-# On your local machine
-mysql -u root -p code0space_db < /home/hamza/Desktop/project/database/migrations/phase2_tables.sql
-
-# On AWS RDS
-mysql -h code0space.cm5uqasu6gvm.us-east-1.rds.amazonaws.com -u root -p code0space_db < phase2_tables.sql
+# Run migrations
+mysql -u root -p code0space_db < database/migrations/phase2_tables.sql
+mysql -u root -p code0space_db < database/migrations/phase3_tables.sql
 ```
 
-**Migration file location:** `/home/hamza/Desktop/project/database/migrations/phase2_tables.sql`
-
-**Tables created:**
-- `product_categories` (6 default categories)
-- `products` (9 sample products)
-- `cart`
-- `orders`
-- `order_items`
-- `site_settings` (theme config with defaults)
-- `seo_settings` (SEO config with defaults)
-- `blog_posts`
-- `blog_categories` (6 default categories)
-- `kb_categories` (6 default categories)
-- `kb_articles`
-- `email_templates` (6 default templates)
-
 ---
 
-## KEY FILES MODIFIED/CREATED
+## AWS DEPLOYMENT
 
-### Server
-- `/home/hamza/Desktop/project/server.js` - Added:
-  - Trust proxy setting
-  - Multer file upload configuration
-  - Session timeout config
-  - Session activity tracking middleware
-  - Keep-alive API endpoint
-  - Public services routes with DB
-  - Shopping cart routes
-  - Checkout routes
-  - Client orders routes
-  - Admin Products routes
-  - Admin Product categories routes
-  - Admin Orders routes
-  - Admin Appearance routes
-  - Admin SEO routes
-  - Admin Blog routes
-  - Admin Knowledgebase routes
-  - Admin Email Templates routes
-  - Public Blog routes
-  - Public Knowledgebase routes
-  - Dynamic sitemap.xml route
-
-### Admin Views Created (Phase 2C)
-- `/views/admin/seo/index.ejs` - SEO settings per page
-- `/views/admin/blog/index.ejs` - Blog posts list
-- `/views/admin/blog/form.ejs` - Blog post create/edit
-- `/views/admin/knowledgebase/index.ejs` - KB articles list
-- `/views/admin/knowledgebase/form.ejs` - KB article create/edit
-- `/views/admin/email-templates/index.ejs` - Email templates list
-- `/views/admin/email-templates/edit.ejs` - Email template editor
-
-### Public Views Created (Phase 2C)
-- `/views/blog/index.ejs` - Blog listing page
-- `/views/blog/post.ejs` - Single blog post
-- `/views/knowledgebase/index.ejs` - KB home page
-- `/views/knowledgebase/category.ejs` - KB category page
-- `/views/knowledgebase/article.ejs` - KB article page
-
-### Previous Phase Files
-- `/views/admin/products/index.ejs` - Products list
-- `/views/admin/products/new.ejs` - Create product
-- `/views/admin/products/edit.ejs` - Edit product
-- `/views/admin/products/categories.ejs` - Categories modal CRUD
-- `/views/admin/orders/index.ejs` - Orders list
-- `/views/admin/orders/view.ejs` - Order details
-- `/views/admin/appearance/index.ejs` - Theme & appearance settings
-- `/views/services.ejs` - Updated with dynamic products from DB
-- `/views/service-detail.ejs` - Product detail page
-- `/views/cart.ejs` - Shopping cart page
-- `/views/checkout.ejs` - Checkout page
-- `/views/client/orders.ejs` - Client orders list
-- `/views/client/order-detail.ejs` - Client order detail/confirmation
-
-### Updated Files
-- `/views/admin/partials/admin-sidebar.ejs` - Full menu structure
-- `/views/client/partials/client-sidebar.ejs` - Added Orders menu item
-- `/public/robots.txt` - SEO robots file
-
-### Database
-- `/database/migrations/phase2_tables.sql` - All Phase 2 tables
-
----
-
-## AWS PRODUCTION NOTES
-
-**EC2 Instance:** `/var/www/html`
-**RDS MySQL:** `code0space.cm5uqasu6gvm.us-east-1.rds.amazonaws.com`
-**PM2 Process:** `code0.space`
-
-### Deploy New Changes
 ```bash
 cd /var/www/html
 git pull origin main
 npm install
-mysql -h code0space.cm5uqasu6gvm.us-east-1.rds.amazonaws.com -u root -p code0space_db < database/migrations/phase2_tables.sql
 pm2 restart all --update-env
-pm2 flush
 ```
 
 ---
 
-## ADMIN SIDEBAR MENU STRUCTURE
+## ADMIN SIDEBAR STRUCTURE
 
 ```
 Dashboard
@@ -232,10 +473,12 @@ CLIENTS
 ├── Clients
 ├── Projects
 ├── Invoices
-└── Payments
+├── Payments
+└── Transactions
 
 SUPPORT
 ├── Support Tickets
+├── Client Servers
 └── Documents
 
 CONTENT
@@ -245,6 +488,7 @@ CONTENT
 SYSTEM
 ├── Staff & Users
 ├── Appearance
+├── Payment Gateways
 ├── SEO Settings
 ├── Email Templates
 ├── Settings
@@ -252,265 +496,6 @@ SYSTEM
 ─────────────
 Logout
 ```
-
----
-
-## TESTING CHECKLIST
-
-After running migration, test these URLs:
-
-### Admin Panel - Phase 2C
-- [ ] `/admin/seo` - SEO settings page
-- [ ] `/admin/blog` - Blog posts list
-- [ ] `/admin/blog/new` - Create new blog post
-- [ ] `/admin/knowledgebase` - KB articles list
-- [ ] `/admin/knowledgebase/new` - Create new KB article
-- [ ] `/admin/email-templates` - Email templates list
-
-### Public Pages - Phase 2C
-- [ ] `/sitemap.xml` - Dynamic sitemap
-- [ ] `/blog` - Blog listing
-- [ ] `/blog/category/web-development` - Blog category
-- [ ] `/knowledgebase` - Help center home
-- [ ] `/knowledgebase/category/getting-started` - KB category
-
-### Admin Panel - Previous Phases
-- [ ] `/admin/products` - Should show 9 sample products
-- [ ] `/admin/products/new` - Create new product
-- [ ] `/admin/product-categories` - Should show 6 categories
-- [ ] `/admin/orders` - Orders list (may be empty initially)
-- [ ] `/admin/appearance` - Theme & appearance settings
-
-### Client Ordering (Public)
-- [ ] `/services` - Should show products from DB with category filters
-- [ ] `/services/basic-website` - Service detail page
-- [ ] `/cart` - Shopping cart (works for guests too)
-- [ ] `/cart/add/1` - Add product to cart
-
-### Client Ordering (Authenticated)
-- [ ] `/checkout` - Checkout page (requires login)
-- [ ] `/client/orders` - Client orders list
-- [ ] `/client/orders/:id` - Order detail page
-
-### Session Timeout
-- [ ] Stay idle for 30+ minutes as client → should auto-logout
-- [ ] Stay idle for 15+ minutes as admin → should auto-logout
-
-### API
-- [ ] `GET /api/keep-alive` → `{"success":true,"message":"Session extended"}`
-
----
-
-## PHASE 2 COMPLETE
-
-All Phase 2 features have been implemented:
-
-1. **Products & Orders** - Admin CRUD + client self-service ordering
-2. **Cart & Checkout** - Full shopping experience with invoice generation
-3. **Appearance Settings** - Theme colors, logo, company info, social links
-4. **SEO Settings** - Per-page meta tags, Open Graph, sitemap
-5. **Blog System** - Full CMS with categories, tags, images
-6. **Knowledgebase** - Help center with categories and helpful feedback
-7. **Email Templates** - Editable system email templates
-
----
-
-## PHASE 3A - COMPLETE
-
-### Services Page Restructure (100% Complete)
-- [x] Created new services overview page (`/services`) - DevOps-focused service cards
-- [x] Moved product ordering to `/products` route
-- [x] Added Services dropdown in navbar (Overview, Products, Knowledgebase)
-- [x] Updated client sidebar "Order Products" link
-- [x] Redirects: `/services/:slug` → `/products/:slug`
-
-### Knowledgebase Unification (100% Complete)
-- [x] Redirect `/knowledge-base` → `/knowledgebase` (dynamic from DB)
-- [x] Added DevOps-focused KB categories to migration
-- [x] Added sample KB articles (CI/CD, Docker, AWS, etc.)
-- [x] TinyMCE rich text editor for KB article editing (replaces raw HTML)
-
-### Payment Gateways UI (100% Complete)
-- [x] Database tables: `payment_gateways`, `payment_transactions`
-- [x] Admin UI: `/admin/payment-gateways`
-  - JazzCash configuration (API credentials, settings)
-  - EasyPaisa configuration (API credentials, settings)
-  - Bank Transfer configuration (account details, instructions)
-- [x] Admin UI: `/admin/transactions` - Transaction list with stats
-- [x] Admin sidebar updated with Transactions & Payment Gateways links
-
-### Activity Logs Redesign (100% Complete)
-- [x] Stats cards showing total logs, logins, updates, today's activity
-- [x] Improved table styling with scrollable body
-- [x] IP address and browser detection display
-- [x] Action type badges (Login, Logout, Update, Create, Delete)
-- [x] Action filter dropdown
-
-### Settings Page Overhaul (100% Complete)
-- [x] Created `site_settings` database table
-- [x] 4-tab layout: General, Payment Methods, Email/SMTP, System
-- [x] Inline editing with AJAX and CSRF protection
-- [x] General tab: Site name, description, contact info, address
-- [x] Payment Methods tab: JazzCash, EasyPaisa, Bank Transfer configuration
-- [x] Email/SMTP tab: SMTP settings (host, port, auth, encryption)
-- [x] System tab: Timezone, currency, date format, maintenance mode
-
-### Public Payment Methods Page (100% Complete)
-- [x] `/payment-methods` page pulls from database settings
-- [x] Conditional display based on enabled payment methods
-- [x] JazzCash, EasyPaisa, Bank Transfer sections
-- [x] Dynamic account details from admin configuration
-
-### Sidebar UX Fix (100% Complete)
-- [x] Admin sidebar scroll position persists across page navigation
-- [x] Client sidebar scroll position persists across page navigation
-- [x] Uses localStorage for seamless experience
-
----
-
-## PHASE 3B - COMPLETE
-
-### Blog Rich Text Editor (100% Complete)
-- [x] TinyMCE integration for blog post editor
-- [x] Code sample support with syntax highlighting
-- [x] Image and media insertion
-- [x] Full formatting toolbar
-
-### Server Connectivity Feature (100% Complete)
-- [x] Client servers management (`/client/servers`)
-  - Add/Edit/Delete server credentials
-  - Support for password and SSH key authentication
-  - Server types: VPS, Dedicated, Cloud, Shared
-  - OS type tracking
-- [x] Web-based SSH terminal (`/client/servers/:id/connect`)
-  - xterm.js terminal emulator
-  - WebSocket real-time communication
-  - Full color support (xterm-256color)
-  - Resize handling
-  - Connection status indicators
-- [x] Server credentials encryption (AES-256-CBC)
-- [x] Connection logging (`server_connection_logs` table)
-  - Track connections, disconnections, failures
-  - IP address and user agent logging
-  - Connection count tracking
-- [x] Client sidebar updated with "My Servers" menu item
-- [x] npm packages: `ssh2`, `ws`
-
----
-
-## PHASE 3C - ADMIN PANEL IMPROVEMENTS (100% Complete)
-
-### Admin Fixes (100% Complete)
-- [x] `/admin/` route redirect to login/dashboard
-- [x] Removed default email from admin login page (security fix)
-- [x] Admin profile page (`/admin/profile`)
-  - Profile information display
-  - Password change functionality
-  - Account stats and recent activity
-  - Edit profile modal
-- [x] Password reset route validation fixed
-
-### Client Edit Form Redesign (100% Complete)
-- [x] Professional tabbed interface (Basic Info, Company, Address, Notes)
-- [x] Client header with avatar and status badge
-- [x] Quick stats sidebar (Projects, Invoices, Tickets, Servers)
-- [x] Quick actions panel (Reset Password, Login as Client, Create Invoice, etc.)
-- [x] Account details and recent activity display
-- [x] Danger zone with delete confirmation
-- [x] New user fields: tax_id, website, industry, state, postal_code, timezone, admin_notes
-
-### Admin Server Management (100% Complete)
-- [x] All servers list (`/admin/servers`)
-  - Filter by client, server type, status, search
-  - Stats dashboard (total, active, inactive, by type)
-  - Connection count and last active tracking
-- [x] Server details view (`/admin/servers/:id`)
-  - Full server information
-  - Connection history logs
-  - Client information
-  - Quick actions (Connect SSH, Enable/Disable, Delete)
-- [x] Admin SSH terminal (`/admin/servers/:id/connect`)
-  - Same xterm.js interface as client
-  - Admin mode badge indicator
-  - Admin connection logging
-- [x] Admin sidebar updated with "Client Servers" menu item
-
-### Login as Client Feature (100% Complete)
-- [x] Admin can impersonate any client (`/admin/clients/:id/login-as`)
-- [x] Session switching with admin session preservation
-- [x] "Return to Admin" button in client sidebar when impersonating
-- [x] Activity logging for impersonation events
-- [x] Return route (`/client/return-to-admin`)
-
----
-
-## PHASE 3D - PENDING
-
-### Payment API Integration
-- [ ] Actual JazzCash API integration
-- [ ] Actual EasyPaisa API integration
-- [ ] Payment webhook handlers
-
----
-
-## PHASE 3 DATABASE MIGRATION
-
-**IMPORTANT:** Run Phase 3 migration after Phase 2!
-
-```bash
-mysql -u root -p code0space_db < /home/hamza/Desktop/project/database/migrations/phase3_tables.sql
-```
-
-**Migration file:** `/database/migrations/phase3_tables.sql`
-
-**Tables created:**
-- `payment_gateways` (JazzCash, EasyPaisa, Bank Transfer)
-- `payment_transactions`
-- `client_servers`
-- `server_connection_logs`
-- Added payment fields to `orders` table
-- Updated KB categories with DevOps content
-- Added sample KB articles
-
----
-
-## NEW FILES CREATED (Phase 3)
-
-### Admin Views
-- `/views/admin/payments/gateways.ejs` - Payment gateway settings
-- `/views/admin/payments/transactions.ejs` - Transactions list
-- `/views/admin/settings/index.ejs` - Comprehensive settings with 4 tabs
-- `/views/admin/logs/index.ejs` - Redesigned activity logs with stats
-- `/views/admin/profile/index.ejs` - Admin profile page
-- `/views/admin/servers/index.ejs` - All client servers list
-- `/views/admin/servers/view.ejs` - Server details view
-- `/views/admin/servers/terminal.ejs` - Admin SSH terminal
-
-### Client Views (Server Connectivity)
-- `/views/client/servers/index.ejs` - Servers list page
-- `/views/client/servers/form.ejs` - Add/Edit server form
-- `/views/client/servers/terminal.ejs` - Web-based SSH terminal (xterm.js)
-
-### Public Views
-- `/views/services-overview.ejs` - New services overview page
-
-### CSS
-- `/public/css/admin.css` - Admin panel styles
-
-### Database
-- `/database/migrations/phase3_tables.sql` - Phase 3 tables (including `site_settings`, `client_servers`, `server_connection_logs`, user table extensions)
-
-### Updated Files
-- `/views/partials/navbar.ejs` - Services dropdown menu
-- `/views/services.ejs` - Now used for `/products` route
-- `/views/client/partials/client-sidebar.ejs` - Order Products link + scroll persistence + My Servers menu + Return to Admin button
-- `/views/admin/partials/admin-sidebar.ejs` - Payment menu items + scroll persistence + Client Servers menu
-- `/views/admin/knowledgebase/form.ejs` - TinyMCE rich text editor
-- `/views/admin/blog/form.ejs` - TinyMCE rich text editor
-- `/views/admin/clients/edit.ejs` - Redesigned professional client edit form
-- `/views/admin/login.ejs` - Removed default email placeholder
-- `/views/payment-methods.ejs` - Dynamic content from database
-- `/server.js` - New routes for services, products, payment gateways, settings API, client servers, WebSocket SSH terminal, admin profile, admin servers, login as client
 
 ---
 

@@ -8,11 +8,27 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="/css/style.css">
     <style>
-        .hero-section {
-            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
-            padding: 100px 0 60px;
+        /* Hero Section */
+        .product-hero {
+            background: linear-gradient(135deg, #0a0a1a 0%, #1a1a3e 50%, #0a0a1a 100%);
+            padding: 120px 0 80px;
             color: white;
-            margin-top: 76px;
+            position: relative;
+            overflow: hidden;
+        }
+        .product-hero::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="1" fill="rgba(0,212,255,0.1)"/></svg>') repeat;
+            background-size: 50px 50px;
+        }
+        .product-hero .container {
+            position: relative;
+            z-index: 2;
         }
         .breadcrumb-nav {
             background: transparent;
@@ -22,205 +38,475 @@
         .breadcrumb-nav a {
             color: rgba(255,255,255,0.7);
             text-decoration: none;
+            transition: color 0.3s;
         }
         .breadcrumb-nav a:hover {
-            color: white;
+            color: #00d4ff;
         }
         .breadcrumb-nav span {
-            color: rgba(255,255,255,0.5);
+            color: rgba(255,255,255,0.4);
             margin: 0 10px;
         }
-        .product-badge {
-            display: inline-block;
-            background: #e94560;
-            color: white;
-            padding: 5px 15px;
-            border-radius: 20px;
-            font-size: 12px;
-            font-weight: 600;
-            margin-bottom: 15px;
-        }
+
+        /* Main Product Card */
         .product-detail-card {
             background: white;
-            border-radius: 20px;
-            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+            border-radius: 24px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.15);
             overflow: hidden;
-            margin-top: -80px;
+            margin-top: -100px;
             position: relative;
             z-index: 10;
         }
         .product-image-section {
             background: linear-gradient(135deg, #1a1a2e 0%, #0f3460 100%);
             color: white;
-            padding: 60px;
+            padding: 80px 40px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 400px;
+            position: relative;
+            overflow: hidden;
+        }
+        .product-image-section::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            right: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(0,212,255,0.1) 0%, transparent 50%);
+            animation: pulse 4s ease-in-out infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 0.5; }
+            50% { transform: scale(1.1); opacity: 0.8; }
+        }
+        .product-icon-wrapper {
+            width: 150px;
+            height: 150px;
+            background: rgba(0, 212, 255, 0.15);
+            border-radius: 30px;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 100px;
+            margin-bottom: 30px;
+            position: relative;
+            z-index: 2;
         }
-        .product-info-section {
-            padding: 40px;
+        .product-icon-wrapper i {
+            font-size: 70px;
+            background: linear-gradient(135deg, #00d4ff 0%, #0066ff 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
         }
-        .category-tag {
-            display: inline-block;
-            background: rgba(233,69,96,0.1);
-            color: #e94560;
-            padding: 5px 15px;
+        .product-badges {
+            display: flex;
+            gap: 10px;
+            position: relative;
+            z-index: 2;
+        }
+        .product-badges .badge-category {
+            background: rgba(0, 212, 255, 0.2);
+            color: #00d4ff;
+            padding: 8px 16px;
             border-radius: 20px;
             font-size: 12px;
             font-weight: 600;
             text-transform: uppercase;
-            margin-bottom: 15px;
+            letter-spacing: 0.5px;
+        }
+        .product-badges .badge-featured {
+            background: linear-gradient(135deg, #e94560 0%, #ff6b6b 100%);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        /* Product Info Section */
+        .product-info-section {
+            padding: 50px;
+        }
+        .category-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: linear-gradient(135deg, rgba(0,102,255,0.1) 0%, rgba(0,212,255,0.1) 100%);
+            color: #0066ff;
+            padding: 8px 18px;
+            border-radius: 25px;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            margin-bottom: 20px;
+        }
+        .featured-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: linear-gradient(135deg, #e94560 0%, #ff6b6b 100%);
+            color: white;
+            padding: 8px 18px;
+            border-radius: 25px;
+            font-size: 12px;
+            font-weight: 600;
+            margin-left: 10px;
         }
         .product-title {
-            font-size: 2rem;
-            font-weight: 700;
+            font-size: 2.2rem;
+            font-weight: 800;
             color: #1a1a2e;
             margin-bottom: 15px;
+            line-height: 1.2;
         }
         .product-description {
             color: #666;
             font-size: 1.1rem;
             line-height: 1.8;
-            margin-bottom: 25px;
+            margin-bottom: 30px;
         }
+
+        /* Price Box */
         .price-box {
             background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
-            border-radius: 15px;
-            padding: 25px;
-            margin-bottom: 25px;
+            border-radius: 16px;
+            padding: 30px;
+            margin-bottom: 30px;
+            border: 1px solid #eee;
+        }
+        .price-label {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
         }
         .price-amount {
-            font-size: 2.5rem;
-            font-weight: 700;
-            color: #1a1a2e;
+            font-size: 3rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #1a1a2e 0%, #0f3460 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
         }
         .price-period {
-            font-size: 1rem;
+            font-size: 1.1rem;
             color: #666;
+            margin-left: 5px;
         }
-        .features-section {
-            background: #f8f9fa;
-            padding: 40px;
-        }
-        .features-title {
-            font-size: 1.5rem;
-            font-weight: 700;
-            color: #1a1a2e;
-            margin-bottom: 25px;
-        }
-        .feature-item {
-            display: flex;
-            align-items: center;
-            padding: 15px 0;
-            border-bottom: 1px solid #eee;
-        }
-        .feature-item:last-child {
-            border-bottom: none;
-        }
-        .feature-icon {
-            width: 40px;
-            height: 40px;
-            background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: white;
-            margin-right: 15px;
-            flex-shrink: 0;
-        }
-        .feature-text {
-            font-size: 1rem;
-            color: #333;
-        }
+
+        /* Action Buttons */
         .btn-order-now {
             background: linear-gradient(135deg, #e94560 0%, #ff6b6b 100%);
             border: none;
             color: white;
-            padding: 15px 40px;
+            padding: 18px 40px;
             border-radius: 30px;
-            font-weight: 600;
+            font-weight: 700;
             font-size: 1.1rem;
             transition: all 0.3s;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
             width: 100%;
+            justify-content: center;
         }
         .btn-order-now:hover {
             transform: translateY(-3px);
-            box-shadow: 0 10px 30px rgba(233,69,96,0.4);
+            box-shadow: 0 15px 40px rgba(233,69,96,0.4);
             color: white;
         }
         .btn-contact {
             background: transparent;
             border: 2px solid #1a1a2e;
             color: #1a1a2e;
-            padding: 13px 40px;
+            padding: 16px 40px;
             border-radius: 30px;
-            font-weight: 600;
+            font-weight: 700;
             font-size: 1.1rem;
             transition: all 0.3s;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
             width: 100%;
+            justify-content: center;
         }
         .btn-contact:hover {
             background: #1a1a2e;
             color: white;
         }
-        .related-section {
+
+        /* Guarantee Box */
+        .guarantee-box {
+            background: linear-gradient(135deg, rgba(40,167,69,0.1) 0%, rgba(32,201,151,0.1) 100%);
+            border-radius: 16px;
+            padding: 25px;
+            margin-top: 25px;
+            border: 2px solid rgba(40,167,69,0.2);
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+        .guarantee-icon {
+            width: 60px;
+            height: 60px;
+            background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 24px;
+            flex-shrink: 0;
+        }
+        .guarantee-content h6 {
+            font-weight: 700;
+            color: #1a1a2e;
+            margin-bottom: 5px;
+        }
+        .guarantee-content p {
+            color: #666;
+            margin: 0;
+            font-size: 14px;
+        }
+
+        /* Features Section */
+        .features-section {
+            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+            padding: 50px;
+        }
+        .features-title {
+            font-size: 1.5rem;
+            font-weight: 800;
+            color: #1a1a2e;
+            margin-bottom: 35px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .features-title i {
+            color: #0066ff;
+        }
+        .feature-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+        }
+        .feature-item {
+            background: white;
+            padding: 20px 25px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.05);
+            transition: all 0.3s;
+        }
+        .feature-item:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+        .feature-icon {
+            width: 45px;
+            height: 45px;
+            background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 16px;
+            flex-shrink: 0;
+        }
+        .feature-text {
+            font-size: 1rem;
+            color: #333;
+            font-weight: 500;
+        }
+
+        /* Process Section */
+        .process-section {
             padding: 60px 0;
-            background: #f8f9fa;
+            background: white;
         }
         .section-title {
             font-size: 1.75rem;
+            font-weight: 800;
+            color: #1a1a2e;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+        .section-subtitle {
+            color: #666;
+            text-align: center;
+            margin-bottom: 50px;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        .process-steps {
+            display: flex;
+            justify-content: space-between;
+            position: relative;
+        }
+        .process-steps::before {
+            content: '';
+            position: absolute;
+            top: 40px;
+            left: 10%;
+            right: 10%;
+            height: 3px;
+            background: linear-gradient(90deg, #0066ff, #00d4ff);
+            z-index: 1;
+        }
+        .process-step {
+            text-align: center;
+            position: relative;
+            z-index: 2;
+            flex: 1;
+        }
+        .step-number {
+            width: 80px;
+            height: 80px;
+            background: linear-gradient(135deg, #0066ff 0%, #00d4ff 100%);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 28px;
+            font-weight: 800;
+            margin: 0 auto 20px;
+            box-shadow: 0 10px 30px rgba(0,102,255,0.3);
+        }
+        .step-title {
             font-weight: 700;
             color: #1a1a2e;
-            margin-bottom: 30px;
+            margin-bottom: 8px;
+        }
+        .step-desc {
+            color: #666;
+            font-size: 14px;
+            max-width: 200px;
+            margin: 0 auto;
+        }
+
+        /* Related Products */
+        .related-section {
+            padding: 80px 0;
+            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
         }
         .related-card {
             background: white;
-            border-radius: 15px;
+            border-radius: 20px;
             overflow: hidden;
-            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
-            transition: all 0.3s;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.08);
+            transition: all 0.4s;
             height: 100%;
         }
         .related-card:hover {
-            transform: translateY(-5px);
-            box-shadow: 0 15px 40px rgba(0,0,0,0.15);
+            transform: translateY(-10px);
+            box-shadow: 0 20px 60px rgba(0,0,0,0.15);
         }
         .related-icon {
-            height: 80px;
+            height: 120px;
             display: flex;
             align-items: center;
             justify-content: center;
             background: linear-gradient(135deg, #1a1a2e 0%, #0f3460 100%);
             color: white;
-            font-size: 32px;
+            font-size: 48px;
         }
         .related-body {
-            padding: 20px;
+            padding: 25px;
         }
         .related-title {
-            font-size: 1.1rem;
+            font-size: 1.2rem;
             font-weight: 700;
             color: #1a1a2e;
-            margin-bottom: 8px;
+            margin-bottom: 10px;
+        }
+        .related-desc {
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 15px;
+            line-height: 1.6;
         }
         .related-price {
-            font-size: 1.25rem;
-            font-weight: 700;
-            color: #e94560;
+            font-size: 1.4rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #e94560 0%, #ff6b6b 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
         }
-        .guarantee-box {
-            background: white;
-            border-radius: 15px;
-            padding: 25px;
-            margin-top: 25px;
-            border: 2px solid #28a745;
+
+        /* CTA Section */
+        .cta-section {
+            background: linear-gradient(135deg, #0a0a1a 0%, #1a1a3e 100%);
+            padding: 80px 0;
+            position: relative;
+            overflow: hidden;
         }
-        .guarantee-icon {
-            font-size: 40px;
-            color: #28a745;
-            margin-bottom: 15px;
+        .cta-section::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            right: -20%;
+            width: 500px;
+            height: 500px;
+            background: radial-gradient(circle, rgba(0,212,255,0.15) 0%, transparent 70%);
+            border-radius: 50%;
+        }
+
+        /* Responsive */
+        @media (max-width: 992px) {
+            .product-info-section {
+                padding: 35px;
+            }
+            .features-section {
+                padding: 35px;
+            }
+            .feature-grid {
+                grid-template-columns: 1fr;
+            }
+            .process-steps {
+                flex-direction: column;
+                gap: 30px;
+            }
+            .process-steps::before {
+                display: none;
+            }
+        }
+        @media (max-width: 768px) {
+            .product-hero {
+                padding: 100px 0 60px;
+            }
+            .product-detail-card {
+                margin-top: -60px;
+            }
+            .product-title {
+                font-size: 1.8rem;
+            }
+            .price-amount {
+                font-size: 2.5rem;
+            }
+            .product-image-section {
+                padding: 50px 30px;
+                min-height: 300px;
+            }
+            .product-icon-wrapper {
+                width: 120px;
+                height: 120px;
+            }
+            .product-icon-wrapper i {
+                font-size: 50px;
+            }
         }
     </style>
 </head>
@@ -228,49 +514,69 @@
     <%- include('partials/navbar') %>
 
     <!-- Hero Section -->
-    <section class="hero-section">
+    <section class="product-hero">
         <div class="container">
             <nav class="breadcrumb-nav">
                 <a href="/">Home</a>
                 <span>/</span>
-                <a href="/services">Services</a>
+                <a href="/products">Products</a>
                 <span>/</span>
-                <a href="/services?category=<%= product.category_slug %>"><%= product.category_name %></a>
+                <a href="/products?category=<%= product.category_slug %>"><%= product.category_name %></a>
             </nav>
             <h1 class="display-5 fw-bold"><%= product.name %></h1>
         </div>
     </section>
 
+    <!-- Product Detail Card -->
     <section class="container mb-5">
         <div class="product-detail-card">
             <div class="row g-0">
+                <!-- Product Image/Icon Section -->
                 <div class="col-lg-5">
                     <div class="product-image-section h-100">
-                        <% if (product.category_slug === 'web-development') { %>
-                            <i class="fas fa-globe"></i>
-                        <% } else if (product.category_slug === 'mobile-apps') { %>
-                            <i class="fas fa-mobile-alt"></i>
-                        <% } else if (product.category_slug === 'ui-ux-design') { %>
-                            <i class="fas fa-paint-brush"></i>
-                        <% } else if (product.category_slug === 'cloud-services') { %>
-                            <i class="fas fa-cloud"></i>
-                        <% } else if (product.category_slug === 'consulting') { %>
-                            <i class="fas fa-handshake"></i>
-                        <% } else if (product.category_slug === 'maintenance-support') { %>
-                            <i class="fas fa-tools"></i>
-                        <% } else { %>
-                            <i class="fas fa-cube"></i>
-                        <% } %>
+                        <div class="product-icon-wrapper">
+                            <% if (product.category_slug === 'web-development') { %>
+                                <i class="fas fa-globe"></i>
+                            <% } else if (product.category_slug === 'mobile-apps') { %>
+                                <i class="fas fa-mobile-alt"></i>
+                            <% } else if (product.category_slug === 'ui-ux-design') { %>
+                                <i class="fas fa-paint-brush"></i>
+                            <% } else if (product.category_slug === 'cloud-services') { %>
+                                <i class="fas fa-cloud"></i>
+                            <% } else if (product.category_slug === 'consulting') { %>
+                                <i class="fas fa-handshake"></i>
+                            <% } else if (product.category_slug === 'maintenance-support') { %>
+                                <i class="fas fa-tools"></i>
+                            <% } else if (product.category_slug === 'devops') { %>
+                                <i class="fas fa-cogs"></i>
+                            <% } else if (product.category_slug === 'ecommerce') { %>
+                                <i class="fas fa-shopping-cart"></i>
+                            <% } else { %>
+                                <i class="fas fa-cube"></i>
+                            <% } %>
+                        </div>
+                        <div class="product-badges">
+                            <span class="badge-category">
+                                <i class="fas fa-tag me-1"></i><%= product.category_name %>
+                            </span>
+                            <% if (product.is_featured) { %>
+                                <span class="badge-featured">
+                                    <i class="fas fa-star me-1"></i>Featured
+                                </span>
+                            <% } %>
+                        </div>
                     </div>
                 </div>
+
+                <!-- Product Info Section -->
                 <div class="col-lg-7">
                     <div class="product-info-section">
                         <span class="category-tag">
-                            <i class="fas fa-tag me-1"></i><%= product.category_name %>
+                            <i class="fas fa-folder"></i> <%= product.category_name %>
                         </span>
                         <% if (product.is_featured) { %>
-                            <span class="product-badge ms-2">
-                                <i class="fas fa-star me-1"></i>Featured
+                            <span class="featured-badge">
+                                <i class="fas fa-star"></i> Featured
                             </span>
                         <% } %>
 
@@ -283,7 +589,9 @@
                             </div>
                         <% } %>
 
+                        <!-- Price Box -->
                         <div class="price-box">
+                            <div class="price-label">Starting at</div>
                             <span class="price-amount">$<%= product.price.toLocaleString() %></span>
                             <span class="price-period">
                                 <% if (product.price_type === 'monthly') { %>
@@ -293,43 +601,43 @@
                                 <% } else if (product.price_type === 'hourly') { %>
                                     / hour
                                 <% } else if (product.price_type === 'one_time') { %>
-                                    one-time payment
+                                    one-time
                                 <% } else if (product.price_type === 'quote') { %>
-                                    - Contact for Quote
+                                    - Get Quote
                                 <% } %>
                             </span>
                         </div>
 
-                        <div class="row g-3">
+                        <!-- Action Buttons -->
+                        <div class="row g-3 mb-4">
                             <% if (product.price_type !== 'quote') { %>
                                 <div class="col-md-6">
-                                    <a href="/cart/add/<%= product.id %>" class="btn btn-order-now">
-                                        <i class="fas fa-shopping-cart me-2"></i>Order Now
+                                    <a href="/cart/add/<%= product.id %>" class="btn-order-now">
+                                        <i class="fas fa-shopping-cart"></i> Order Now
                                     </a>
                                 </div>
                                 <div class="col-md-6">
-                                    <a href="/contact?service=<%= product.slug %>" class="btn btn-contact">
-                                        <i class="fas fa-question-circle me-2"></i>Questions?
+                                    <a href="/contact?product=<%= product.slug %>" class="btn-contact">
+                                        <i class="fas fa-comments"></i> Questions?
                                     </a>
                                 </div>
                             <% } else { %>
                                 <div class="col-12">
-                                    <a href="/contact?service=<%= product.slug %>" class="btn btn-order-now">
-                                        <i class="fas fa-envelope me-2"></i>Get a Free Quote
+                                    <a href="/contact?product=<%= product.slug %>" class="btn-order-now">
+                                        <i class="fas fa-envelope"></i> Get a Free Quote
                                     </a>
                                 </div>
                             <% } %>
                         </div>
 
+                        <!-- Guarantee Box -->
                         <div class="guarantee-box">
-                            <div class="row align-items-center">
-                                <div class="col-auto">
-                                    <i class="fas fa-shield-alt guarantee-icon"></i>
-                                </div>
-                                <div class="col">
-                                    <h6 class="mb-1 fw-bold">Satisfaction Guaranteed</h6>
-                                    <small class="text-muted">100% money-back guarantee if you're not satisfied</small>
-                                </div>
+                            <div class="guarantee-icon">
+                                <i class="fas fa-shield-alt"></i>
+                            </div>
+                            <div class="guarantee-content">
+                                <h6>Satisfaction Guaranteed</h6>
+                                <p>100% money-back guarantee if you're not satisfied with our work</p>
                             </div>
                         </div>
                     </div>
@@ -339,8 +647,10 @@
             <!-- Features Section -->
             <% if (product.features) { %>
                 <div class="features-section">
-                    <h3 class="features-title"><i class="fas fa-list-check me-2"></i>What's Included</h3>
-                    <div class="row">
+                    <h3 class="features-title">
+                        <i class="fas fa-list-check"></i> What's Included
+                    </h3>
+                    <div class="feature-grid">
                         <%
                         let features = [];
                         try {
@@ -350,13 +660,11 @@
                         } catch(e) {}
                         %>
                         <% features.forEach(feature => { %>
-                            <div class="col-md-6">
-                                <div class="feature-item">
-                                    <div class="feature-icon">
-                                        <i class="fas fa-check"></i>
-                                    </div>
-                                    <span class="feature-text"><%= feature %></span>
+                            <div class="feature-item">
+                                <div class="feature-icon">
+                                    <i class="fas fa-check"></i>
                                 </div>
+                                <span class="feature-text"><%= feature %></span>
                             </div>
                         <% }); %>
                     </div>
@@ -365,22 +673,63 @@
         </div>
     </section>
 
-    <!-- Related Services -->
+    <!-- Process Section -->
+    <section class="process-section">
+        <div class="container">
+            <h2 class="section-title">How It Works</h2>
+            <p class="section-subtitle">Our streamlined process ensures you get the best results with minimal hassle</p>
+
+            <div class="process-steps">
+                <div class="process-step">
+                    <div class="step-number">1</div>
+                    <h5 class="step-title">Consultation</h5>
+                    <p class="step-desc">We discuss your requirements and goals</p>
+                </div>
+                <div class="process-step">
+                    <div class="step-number">2</div>
+                    <h5 class="step-title">Planning</h5>
+                    <p class="step-desc">We create a detailed project roadmap</p>
+                </div>
+                <div class="process-step">
+                    <div class="step-number">3</div>
+                    <h5 class="step-title">Development</h5>
+                    <p class="step-desc">We build your solution with regular updates</p>
+                </div>
+                <div class="process-step">
+                    <div class="step-number">4</div>
+                    <h5 class="step-title">Delivery</h5>
+                    <p class="step-desc">We launch and provide ongoing support</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Related Products -->
     <% if (relatedProducts && relatedProducts.length > 0) { %>
         <section class="related-section">
             <div class="container">
-                <h2 class="section-title text-center">Related Services</h2>
-                <div class="row">
+                <h2 class="section-title">Related Products</h2>
+                <p class="section-subtitle">You might also be interested in these solutions</p>
+
+                <div class="row g-4">
                     <% relatedProducts.forEach(related => { %>
-                        <div class="col-lg-4 col-md-6 mb-4">
-                            <a href="/services/<%= related.slug %>" class="text-decoration-none">
+                        <div class="col-lg-4 col-md-6">
+                            <a href="/products/<%= related.slug %>" class="text-decoration-none">
                                 <div class="related-card">
                                     <div class="related-icon">
-                                        <i class="fas fa-cube"></i>
+                                        <% if (product.category_slug === 'web-development') { %>
+                                            <i class="fas fa-globe"></i>
+                                        <% } else if (product.category_slug === 'mobile-apps') { %>
+                                            <i class="fas fa-mobile-alt"></i>
+                                        <% } else if (product.category_slug === 'ecommerce') { %>
+                                            <i class="fas fa-shopping-cart"></i>
+                                        <% } else { %>
+                                            <i class="fas fa-cube"></i>
+                                        <% } %>
                                     </div>
                                     <div class="related-body">
                                         <h5 class="related-title"><%= related.name %></h5>
-                                        <p class="text-muted small mb-2"><%= related.short_description %></p>
+                                        <p class="related-desc"><%= related.short_description %></p>
                                         <span class="related-price">
                                             $<%= related.price.toLocaleString() %>
                                             <% if (related.price_type === 'monthly') { %>/mo<% } %>
@@ -398,16 +747,18 @@
     <% } %>
 
     <!-- CTA Section -->
-    <section class="py-5" style="background: linear-gradient(135deg, #1a1a2e 0%, #0f3460 100%);">
-        <div class="container text-center text-white">
-            <h2 class="mb-3">Ready to Get Started?</h2>
-            <p class="lead mb-4">Let us help you build something amazing. Contact us today!</p>
-            <a href="/contact" class="btn btn-light btn-lg px-5 me-3">
-                <i class="fas fa-comments me-2"></i>Contact Us
-            </a>
-            <a href="/services" class="btn btn-outline-light btn-lg px-5">
-                <i class="fas fa-arrow-left me-2"></i>Browse More Services
-            </a>
+    <section class="cta-section">
+        <div class="container text-center text-white position-relative" style="z-index: 2;">
+            <h2 class="mb-3 fw-bold">Ready to Get Started?</h2>
+            <p class="lead mb-4 col-lg-8 mx-auto">Let us help you build something amazing. Contact us today for a free consultation!</p>
+            <div class="d-flex justify-content-center gap-3 flex-wrap">
+                <a href="/contact?product=<%= product.slug %>" class="btn btn-light btn-lg px-5">
+                    <i class="fas fa-comments me-2"></i>Contact Us
+                </a>
+                <a href="/products" class="btn btn-outline-light btn-lg px-5">
+                    <i class="fas fa-arrow-left me-2"></i>Browse Products
+                </a>
+            </div>
         </div>
     </section>
 

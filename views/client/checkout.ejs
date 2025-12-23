@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Code0.space Client Area</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/client.css">
+    <style>
+        :root {
+            --primary: #0066ff;
+            --secondary: #00d4ff;
+            --sidebar-bg: #1a1a2e;
+            --sidebar-hover: #2d2d44;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f8f9fa;
+        }
+        .sidebar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 100vh;
+            width: 260px;
+            background: var(--sidebar-bg);
+            color: white;
+            overflow-y: auto;
+            z-index: 1000;
+        }
+        .sidebar-header {
+            padding: 20px;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            text-align: center;
+        }
+        .sidebar-menu {
+            padding: 20px 0;
+        }
+        .menu-item {
+            padding: 12px 20px;
+            color: #aaa;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            transition: all 0.3s;
+        }
+        .menu-item:hover, .menu-item.active {
+            background: var(--sidebar-hover);
+            color: white;
+            border-left: 4px solid var(--primary);
+        }
+        .menu-item i {
+            width: 30px;
+            margin-right: 10px;
+        }
+        .main-content {
+            margin-left: 260px;
+            padding: 20px;
+            min-height: 100vh;
+        }
+        .top-bar {
+            background: white;
+            padding: 15px 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .checkout-card {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 2px 15px rgba(0,0,0,0.1);
+            padding: 25px;
+            margin-bottom: 20px;
+        }
+        .checkout-card h5 {
+            color: #1a1a2e;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+        .order-item {
+            display: flex;
+            align-items: center;
+            padding: 15px 0;
+            border-bottom: 1px solid #eee;
+        }
+        .order-item:last-child {
+            border-bottom: none;
+        }
+        .order-item-image {
+            width: 60px;
+            height: 60px;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 20px;
+            margin-right: 15px;
+        }
+        .order-item-image img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: 10px;
+        }
+        .order-item-details {
+            flex: 1;
+        }
+        .order-item-name {
+            font-weight: 600;
+            color: #1a1a2e;
+        }
+        .order-item-qty {
+            font-size: 13px;
+            color: #888;
+        }
+        .order-item-price {
+            font-weight: 700;
+            color: var(--primary);
+        }
+        .summary-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+        }
+        .summary-total {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--primary);
+            padding-top: 15px;
+            margin-top: 10px;
+            border-top: 2px solid #eee;
+        }
+        .btn-gradient {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            border: none;
+            color: white;
+            padding: 15px 30px;
+            border-radius: 25px;
+            font-weight: 600;
+            font-size: 1.1rem;
+            transition: all 0.3s;
+            width: 100%;
+        }
+        .btn-gradient:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,102,255,0.3);
+            color: white;
+        }
+        .billing-info {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+        }
+        .billing-info p {
+            margin-bottom: 8px;
+        }
+        .form-label {
+            font-weight: 600;
+            color: #1a1a2e;
+        }
+        .form-control, .form-select {
+            border-radius: 10px;
+            padding: 12px 15px;
+            border: 2px solid #e0e0e0;
+        }
+        .form-control:focus, .form-select:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(0,102,255,0.1);
+        }
+        .step-indicator {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 30px;
+        }
+        .step {
+            display: flex;
+            align-items: center;
+        }
+        .step-number {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: #e0e0e0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            color: #888;
+            margin-right: 10px;
+        }
+        .step.active .step-number {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            color: white;
+        }
+        .step.completed .step-number {
+            background: #28a745;
+            color: white;
+        }
+        .step-line {
+            width: 60px;
+            height: 3px;
+            background: #e0e0e0;
+            margin: 0 15px;
+        }
+        .step.completed + .step-line,
+        .step-line.completed {
+            background: #28a745;
+        }
+        @media (max-width: 768px) {
+            .sidebar {
+                width: 100%;
+                height: auto;
+                position: relative;
+            }
+            .main-content {
+                margin-left: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <%- include('partials/client-sidebar') %>
+
+    <div class="main-content">
+        <div class="top-bar">
+            <div>
+                <h4 class="mb-0"><i class="fas fa-credit-card text-primary me-2"></i>Checkout</h4>
+                <small class="text-muted">Complete your order</small>
+            </div>
+            <div class="d-flex align-items-center gap-3">
+                <a href="/client/cart" class="btn btn-outline-secondary">
+                    <i class="fas fa-arrow-left me-2"></i>Back to Cart
+                </a>
+                <img src="https://ui-avatars.com/api/?name=<%= user.name %>&background=0066ff&color=fff"
+                     class="rounded-circle" width="40" height="40" alt="Avatar">
+            </div>
+        </div>
+
+        <% if (error && error.length > 0) { %>
+            <div class="alert alert-danger alert-dismissible fade show">
+                <i class="fas fa-exclamation-circle me-2"></i><%= error %>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        <% } %>
+
+        <!-- Step Indicator -->
+        <div class="step-indicator">
+            <div class="step completed">
+                <div class="step-number"><i class="fas fa-check"></i></div>
+                <span>Cart</span>
+            </div>
+            <div class="step-line completed"></div>
+            <div class="step active">
+                <div class="step-number">2</div>
+                <span>Checkout</span>
+            </div>
+            <div class="step-line"></div>
+            <div class="step">
+                <div class="step-number">3</div>
+                <span>Complete</span>
+            </div>
+        </div>
+
+        <form action="/client/checkout/place-order" method="POST">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <div class="row">
+                <div class="col-lg-7">
+                    <!-- Billing Information -->
+                    <div class="checkout-card">
+                        <h5><i class="fas fa-user me-2"></i>Billing Information</h5>
+                        <div class="billing-info">
+                            <p><strong>Name:</strong> <%= clientInfo.full_name %></p>
+                            <p><strong>Email:</strong> <%= clientInfo.email %></p>
+                            <% if (clientInfo.company_name) { %>
+                                <p><strong>Company:</strong> <%= clientInfo.company_name %></p>
+                            <% } %>
+                            <% if (clientInfo.phone) { %>
+                                <p><strong>Phone:</strong> <%= clientInfo.phone %></p>
+                            <% } %>
+                            <% if (clientInfo.address) { %>
+                                <p><strong>Address:</strong> <%= clientInfo.address %><%= clientInfo.city ? ', ' + clientInfo.city : '' %><%= clientInfo.country ? ', ' + clientInfo.country : '' %></p>
+                            <% } %>
+                            <a href="/client/profile" class="btn btn-sm btn-outline-primary mt-2">
+                                <i class="fas fa-edit me-1"></i>Update Profile
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- Order Notes -->
+                    <div class="checkout-card">
+                        <h5><i class="fas fa-sticky-note me-2"></i>Order Notes (Optional)</h5>
+                        <div class="mb-3">
+                            <textarea name="notes" class="form-control" rows="3" placeholder="Add any special instructions or notes for your order..."></textarea>
+                        </div>
+                    </div>
+
+                    <!-- Payment Information Notice -->
+                    <div class="checkout-card">
+                        <h5><i class="fas fa-info-circle me-2"></i>Payment Information</h5>
+                        <div class="alert alert-info mb-0">
+                            <i class="fas fa-file-invoice me-2"></i>
+                            An invoice will be generated for this order. You can pay the invoice through your client portal using our available payment methods.
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-lg-5">
+                    <!-- Order Summary -->
+                    <div class="checkout-card">
+                        <h5><i class="fas fa-receipt me-2"></i>Order Summary</h5>
+
+                        <% cart.forEach(item => { %>
+                            <div class="order-item">
+                                <div class="order-item-image">
+                                    <% if (item.image) { %>
+                                        <img src="<%= item.image %>" alt="<%= item.name %>">
+                                    <% } else { %>
+                                        <i class="fas fa-box"></i>
+                                    <% } %>
+                                </div>
+                                <div class="order-item-details">
+                                    <div class="order-item-name"><%= item.name %></div>
+                                    <div class="order-item-qty">Qty: <%= item.quantity %></div>
+                                </div>
+                                <div class="order-item-price">
+                                    $<%= (parseFloat(item.price) * item.quantity).toLocaleString() %>
+                                </div>
+                            </div>
+                        <% }); %>
+
+                        <% let subtotal = 0; %>
+                        <% cart.forEach(item => { subtotal += parseFloat(item.price) * item.quantity; }); %>
+
+                        <div class="mt-4">
+                            <div class="summary-row">
+                                <span>Subtotal</span>
+                                <span>$<%= subtotal.toLocaleString() %></span>
+                            </div>
+                            <div class="summary-row">
+                                <span>Tax</span>
+                                <span>$0.00</span>
+                            </div>
+                            <div class="summary-row summary-total">
+                                <span>Total</span>
+                                <span>$<%= subtotal.toLocaleString() %></span>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-gradient mt-4">
+                            <i class="fas fa-check-circle me-2"></i>Place Order
+                        </button>
+
+                        <div class="text-center mt-3">
+                            <small class="text-muted">
+                                <i class="fas fa-lock me-1"></i>Your order is secure and encrypted
+                            </small>
+                        </div>
+                    </div>
+
+                    <!-- Terms -->
+                    <div class="checkout-card">
+                        <div class="form-check">
+                            <input type="checkbox" class="form-check-input" id="terms" name="terms" required>
+                            <label class="form-check-label" for="terms">
+                                I agree to the <a href="/terms" target="_blank">Terms of Service</a> and <a href="/privacy" target="_blank">Privacy Policy</a>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

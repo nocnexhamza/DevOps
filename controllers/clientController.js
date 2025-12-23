@@ -886,6 +886,246 @@ const clientController = {
         }
     },
 
+    // Products listing for client area
+    products: async (req, res) => {
+        try {
+            // Get all active categories
+            const [categories] = await db.query(
+                'SELECT * FROM product_categories WHERE status = ? ORDER BY display_order ASC',
+                ['active']
+            );
+
+            // Get all active products
+            const [products] = await db.query(
+                `SELECT p.*, c.name as category_name, c.slug as category_slug
+                 FROM products p
+                 LEFT JOIN product_categories c ON p.category_id = c.id
+                 WHERE p.status = ?
+                 ORDER BY p.is_featured DESC, p.display_order ASC`,
+                ['active']
+            );
+
+            // Get category filter from query
+            const categoryFilter = req.query.category || 'all';
+
+            // Get cart from session
+            const cart = req.session.cart || [];
+
+            res.render('client/products', {
+                pageTitle: 'Order Products',
+                categories,
+                products,
+                categoryFilter,
+                cart
+            });
+        } catch (error) {
+            console.error('Error loading products:', error);
+            req.flash('error', 'Error loading products');
+            res.redirect('/client/dashboard');
+        }
+    },
+
+    // Add to cart
+    cartAdd: async (req, res) => {
+        try {
+            const { product_id, quantity } = req.body;
+            const qty = parseInt(quantity) || 1;
+
+            // Get product details
+            const [products] = await db.query(
+                `SELECT p.*, c.name as category_name
+                 FROM products p
+                 LEFT JOIN product_categories c ON p.category_id = c.id
+                 WHERE p.id = ? AND p.status = ?`,
+                [product_id, 'active']
+            );
+
+            if (products.length === 0) {
+                req.flash('error', 'Product not found');
+                return res.redirect('/client/products');
+            }
+
+            const product = products[0];
+
+            // Initialize cart if not exists
+            if (!req.session.cart) {
+                req.session.cart = [];
+            }
+
+            // Check if product already in cart
+            const existingIndex = req.session.cart.findIndex(item => item.product_id === parseInt(product_id));
+
+            if (existingIndex > -1) {
+                req.session.cart[existingIndex].quantity += qty;
+            } else {
+                req.session.cart.push({
+                    product_id: product.id,
+                    name: product.name,
+                    price: product.price,
+                    image: product.image,
+                    category_name: product.category_name,
+                    billing_cycle: product.billing_cycle,
+                    quantity: qty
+                });
+            }
+
+            req.flash('success', `${product.name} added to cart`);
+            res.redirect('/client/products');
+        } catch (error) {
+            console.error('Error adding to cart:', error);
+            req.flash('error', 'Error adding product to cart');
+            res.redirect('/client/products');
+        }
+    },
+
+    // View cart
+    cart: (req, res) => {
+        const cart = req.session.cart || [];
+        res.render('client/cart', {
+            pageTitle: 'Shopping Cart',
+            cart
+        });
+    },
+
+    // Update cart item quantity
+    cartUpdate: (req, res) => {
+        const { index, action } = req.body;
+        const idx = parseInt(index);
+
+        if (req.session.cart && req.session.cart[idx]) {
+            if (action === 'increase') {
+                req.session.cart[idx].quantity += 1;
+            } else if (action === 'decrease') {
+                req.session.cart[idx].quantity -= 1;
+                if (req.session.cart[idx].quantity <= 0) {
+                    req.session.cart.splice(idx, 1);
+                }
+            }
+        }
+
+        res.redirect('/client/cart');
+    },
+
+    // Remove from cart
+    cartRemove: (req, res) => {
+        const { index } = req.body;
+        const idx = parseInt(index);
+
+        if (req.session.cart && req.session.cart[idx]) {
+            req.session.cart.splice(idx, 1);
+            req.flash('success', 'Item removed from cart');
+        }
+
+        res.redirect('/client/cart');
+    },
+
+    // Clear cart
+    cartClear: (req, res) => {
+        req.session.cart = [];
+        req.flash('success', 'Cart cleared');
+        res.redirect('/client/cart');
+    },
+
+    // Checkout page
+    checkout: async (req, res) => {
+        try {
+            const cart = req.session.cart || [];
+
+            if (cart.length === 0) {
+                req.flash('error', 'Your cart is empty');
+                return res.redirect('/client/products');
+            }
+
+            // Get client info
+            const userId = req.session.userId;
+            const [users] = await db.query('SELECT * FROM users WHERE id = ?', [userId]);
+
+            if (users.length === 0) {
+                req.flash('error', 'User not found');
+                return res.redirect('/client/dashboard');
+            }
+
+            res.render('client/checkout', {
+                pageTitle: 'Checkout',
+                cart,
+                clientInfo: users[0]
+            });
+        } catch (error) {
+            console.error('Error loading checkout:', error);
+            req.flash('error', 'Error loading checkout');
+            res.redirect('/client/cart');
+        }
+    },
+
+    // Place order
+    placeOrder: async (req, res) => {
+        try {
+            const cart = req.session.cart || [];
+            const userId = req.session.userId;
+            const { notes } = req.body;
+
+            if (cart.length === 0) {
+                req.flash('error', 'Your cart is empty');
+                return res.redirect('/client/products');
+            }
+
+            // Calculate total
+            let total = 0;
+            cart.forEach(item => {
+                total += parseFloat(item.price) * item.quantity;
+            });
+
+            // Generate order number
+            const orderNumber = 'ORD-' + Date.now();
+
+            // Create order
+            const [orderResult] = await db.query(
+                `INSERT INTO orders (user_id, order_number, total, status, notes, created_at)
+                 VALUES (?, ?, ?, 'pending', ?, NOW())`,
+                [userId, orderNumber, total, notes || null]
+            );
+
+            const orderId = orderResult.insertId;
+
+            // Create order items
+            for (const item of cart) {
+                await db.query(
+                    `INSERT INTO order_items (order_id, product_id, product_name, quantity, price, total)
+                     VALUES (?, ?, ?, ?, ?, ?)`,
+                    [orderId, item.product_id, item.name, item.quantity, item.price, parseFloat(item.price) * item.quantity]
+                );
+            }
+
+            // Generate invoice number
+            const invoiceNumber = 'INV-' + Date.now();
+
+            // Create invoice
+            const [invoiceResult] = await db.query(
+                `INSERT INTO invoices (user_id, invoice_number, amount, status, due_date, created_at)
+                 VALUES (?, ?, ?, 'unpaid', DATE_ADD(NOW(), INTERVAL 7 DAY), NOW())`,
+                [userId, invoiceNumber, total]
+            );
+
+            const invoiceId = invoiceResult.insertId;
+
+            // Link invoice to order
+            await db.query('UPDATE orders SET invoice_id = ? WHERE id = ?', [invoiceId, orderId]);
+
+            // Log activity
+            await logActivity(userId, 'order_placed', `Order ${orderNumber} placed - Total: $${total}`, req.ip, req.get('user-agent'));
+
+            // Clear cart
+            req.session.cart = [];
+
+            req.flash('success', 'Order placed successfully! Invoice has been generated.');
+            res.redirect('/client/orders/' + orderId + '?new=1');
+        } catch (error) {
+            console.error('Error placing order:', error);
+            req.flash('error', 'Error placing order. Please try again.');
+            res.redirect('/client/checkout');
+        }
+    },
+
     // Return to admin
     returnToAdmin: async (req, res) => {
         try {

@@ -54,6 +54,16 @@ router.get('/payments', isAuthenticated, clientController.payments);
 // Services
 router.get('/services', isAuthenticated, clientController.services);
 
+// Products & Ordering
+router.get('/products', isAuthenticated, clientController.products);
+router.post('/cart/add', isAuthenticated, clientController.cartAdd);
+router.get('/cart', isAuthenticated, clientController.cart);
+router.post('/cart/update', isAuthenticated, clientController.cartUpdate);
+router.post('/cart/remove', isAuthenticated, clientController.cartRemove);
+router.post('/cart/clear', isAuthenticated, clientController.cartClear);
+router.get('/checkout', isAuthenticated, clientController.checkout);
+router.post('/checkout/place-order', isAuthenticated, clientController.placeOrder);
+
 // Return to admin (when impersonating)
 router.get('/return-to-admin', isAuthenticated, clientController.returnToAdmin);
 

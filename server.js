@@ -78,6 +78,7 @@ app.use(express.static('public'));
 // View engine
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
+app.set('view cache', false); // Disable EJS caching
 
 // ==================== SESSION CONFIGURATION ====================
 

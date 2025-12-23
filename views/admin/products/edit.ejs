@@ -68,7 +68,7 @@
             </div>
         <% } %>
 
-        <form action="/admin/products/<%= product.id %>/edit" method="POST" id="productForm">
+        <form action="/admin/products/<%= product.id %>/update" method="POST" id="productForm">
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <input type="hidden" name="features" id="featuresInput" value='<%= JSON.stringify(product.features || []) %>'>
 

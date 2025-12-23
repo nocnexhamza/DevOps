@@ -9,79 +9,152 @@
     <link rel="stylesheet" href="/css/style.css">
     <style>
         .services-hero {
-            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
-            padding: 120px 0 80px;
+            background: linear-gradient(135deg, #0a0a1a 0%, #1a1a3e 50%, #0a0a1a 100%);
+            padding: 140px 0 100px;
             color: white;
+            position: relative;
+            overflow: hidden;
         }
+        .services-hero::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="1" fill="rgba(0,212,255,0.1)"/></svg>') repeat;
+            background-size: 50px 50px;
+            animation: movePattern 30s linear infinite;
+        }
+        @keyframes movePattern {
+            0% { transform: translate(0, 0); }
+            100% { transform: translate(50px, 50px); }
+        }
+        .services-hero .container {
+            position: relative;
+            z-index: 2;
+        }
+        .hero-badge {
+            display: inline-block;
+            background: rgba(0, 212, 255, 0.15);
+            border: 1px solid rgba(0, 212, 255, 0.3);
+            padding: 8px 20px;
+            border-radius: 50px;
+            font-size: 0.9rem;
+            margin-bottom: 20px;
+        }
+        .hero-badge i {
+            color: #00d4ff;
+            margin-right: 8px;
+        }
+
+        /* Service Cards */
         .service-card {
             background: white;
-            border-radius: 15px;
-            padding: 30px;
+            border-radius: 20px;
+            padding: 35px;
             height: 100%;
-            box-shadow: 0 5px 20px rgba(0,0,0,0.08);
-            transition: all 0.3s ease;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.08);
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
             border: 1px solid #eee;
+            position: relative;
+            overflow: hidden;
+        }
+        .service-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(135deg, #0066ff 0%, #00d4ff 100%);
+            transform: scaleX(0);
+            transition: transform 0.4s ease;
+        }
+        .service-card:hover::before {
+            transform: scaleX(1);
         }
         .service-card:hover {
             transform: translateY(-10px);
-            box-shadow: 0 15px 40px rgba(0,0,0,0.15);
+            box-shadow: 0 25px 60px rgba(0,102,255,0.15);
         }
         .service-icon {
-            width: 70px;
-            height: 70px;
+            width: 80px;
+            height: 80px;
             background: linear-gradient(135deg, #0066ff 0%, #00d4ff 100%);
-            border-radius: 15px;
+            border-radius: 20px;
             display: flex;
             align-items: center;
             justify-content: center;
-            margin-bottom: 20px;
+            margin-bottom: 25px;
+            transition: all 0.4s ease;
         }
         .service-icon i {
-            font-size: 30px;
+            font-size: 32px;
             color: white;
+        }
+        .service-card:hover .service-icon {
+            transform: rotateY(180deg);
+            border-radius: 50%;
         }
         .service-card h4 {
             color: #1a1a2e;
             margin-bottom: 15px;
-            font-weight: 600;
+            font-weight: 700;
+            font-size: 1.3rem;
         }
         .service-card p {
             color: #666;
             margin-bottom: 20px;
-            line-height: 1.6;
+            line-height: 1.7;
         }
         .service-features {
             list-style: none;
             padding: 0;
-            margin: 0;
+            margin: 0 0 25px 0;
         }
         .service-features li {
-            padding: 8px 0;
+            padding: 10px 0;
             color: #555;
             font-size: 14px;
+            display: flex;
+            align-items: center;
         }
         .service-features li i {
             color: #28a745;
-            margin-right: 10px;
+            margin-right: 12px;
+            font-size: 12px;
         }
         .btn-learn-more {
             background: transparent;
             border: 2px solid #0066ff;
             color: #0066ff;
-            padding: 10px 25px;
-            border-radius: 25px;
+            padding: 12px 30px;
+            border-radius: 30px;
             font-weight: 600;
             transition: all 0.3s;
-            margin-top: 20px;
-            display: inline-block;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
         }
         .btn-learn-more:hover {
-            background: #0066ff;
+            background: linear-gradient(135deg, #0066ff 0%, #00d4ff 100%);
+            border-color: transparent;
             color: white;
+            transform: translateX(5px);
         }
+        .btn-learn-more i {
+            transition: transform 0.3s;
+        }
+        .btn-learn-more:hover i {
+            transform: translateX(5px);
+        }
+
+        /* Section Styling */
         .section-title {
             position: relative;
-            margin-bottom: 50px;
+            margin-bottom: 60px;
+            font-weight: 800;
         }
         .section-title::after {
             content: '';
@@ -94,6 +167,234 @@
             background: linear-gradient(135deg, #0066ff 0%, #00d4ff 100%);
             border-radius: 2px;
         }
+        .section-subtitle {
+            color: #666;
+            max-width: 600px;
+            margin: 0 auto 50px;
+        }
+
+        /* Modal Styling */
+        .modal-content {
+            border: none;
+            border-radius: 20px;
+            overflow: hidden;
+        }
+        .modal-header {
+            background: linear-gradient(135deg, #0a0a1a 0%, #1a1a3e 100%);
+            color: white;
+            border: none;
+            padding: 30px 40px;
+        }
+        .modal-header .btn-close {
+            filter: invert(1);
+            opacity: 0.8;
+        }
+        .modal-header .service-modal-icon {
+            width: 60px;
+            height: 60px;
+            background: rgba(0, 212, 255, 0.2);
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 20px;
+        }
+        .modal-header .service-modal-icon i {
+            font-size: 26px;
+            color: #00d4ff;
+        }
+        .modal-body {
+            padding: 40px;
+        }
+        .modal-section {
+            margin-bottom: 35px;
+        }
+        .modal-section:last-child {
+            margin-bottom: 0;
+        }
+        .modal-section h5 {
+            color: #1a1a2e;
+            font-weight: 700;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .modal-section h5 i {
+            color: #0066ff;
+        }
+        .feature-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+        }
+        .feature-item {
+            background: #f8f9fa;
+            padding: 15px 20px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .feature-item i {
+            color: #28a745;
+            font-size: 14px;
+        }
+        .process-steps {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        .process-step {
+            display: flex;
+            align-items: flex-start;
+            gap: 15px;
+        }
+        .step-number {
+            width: 36px;
+            height: 36px;
+            background: linear-gradient(135deg, #0066ff 0%, #00d4ff 100%);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: 700;
+            font-size: 14px;
+            flex-shrink: 0;
+        }
+        .step-content h6 {
+            margin-bottom: 5px;
+            color: #1a1a2e;
+            font-weight: 600;
+        }
+        .step-content p {
+            margin: 0;
+            color: #666;
+            font-size: 14px;
+        }
+        .tech-badges {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .tech-badge {
+            background: linear-gradient(135deg, rgba(0,102,255,0.1) 0%, rgba(0,212,255,0.1) 100%);
+            color: #0066ff;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 500;
+        }
+        .modal-cta {
+            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+            padding: 30px 40px;
+            border-top: 1px solid #eee;
+        }
+        .modal-cta h5 {
+            margin-bottom: 15px;
+            color: #1a1a2e;
+        }
+        .btn-contact-now {
+            background: linear-gradient(135deg, #e94560 0%, #ff6b6b 100%);
+            border: none;
+            color: white;
+            padding: 15px 40px;
+            border-radius: 30px;
+            font-weight: 600;
+            font-size: 1rem;
+            transition: all 0.3s;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .btn-contact-now:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 30px rgba(233,69,96,0.4);
+            color: white;
+        }
+
+        /* Additional Services Section */
+        .additional-services {
+            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+        }
+        .mini-service-card {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            text-align: center;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.05);
+            transition: all 0.3s;
+            height: 100%;
+            cursor: pointer;
+        }
+        .mini-service-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 40px rgba(0,0,0,0.1);
+        }
+        .mini-service-card .service-icon {
+            width: 60px;
+            height: 60px;
+            margin: 0 auto 20px;
+        }
+        .mini-service-card .service-icon i {
+            font-size: 24px;
+        }
+        .mini-service-card h5 {
+            color: #1a1a2e;
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+        .mini-service-card p {
+            color: #666;
+            font-size: 14px;
+            margin: 0;
+        }
+
+        /* CTA Section */
+        .cta-section {
+            background: linear-gradient(135deg, #0a0a1a 0%, #1a1a3e 100%);
+            position: relative;
+            overflow: hidden;
+        }
+        .cta-section::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            right: -20%;
+            width: 500px;
+            height: 500px;
+            background: radial-gradient(circle, rgba(0,212,255,0.1) 0%, transparent 70%);
+            border-radius: 50%;
+        }
+        .cta-section::after {
+            content: '';
+            position: absolute;
+            bottom: -50%;
+            left: -20%;
+            width: 500px;
+            height: 500px;
+            background: radial-gradient(circle, rgba(0,102,255,0.1) 0%, transparent 70%);
+            border-radius: 50%;
+        }
+
+        @media (max-width: 768px) {
+            .services-hero {
+                padding: 120px 0 60px;
+            }
+            .feature-grid {
+                grid-template-columns: 1fr;
+            }
+            .modal-header {
+                padding: 20px;
+            }
+            .modal-body {
+                padding: 25px;
+            }
+            .modal-cta {
+                padding: 25px;
+            }
+        }
     </style>
 </head>
 <body>
@@ -102,14 +403,18 @@
     <!-- Hero Section -->
     <section class="services-hero">
         <div class="container text-center">
+            <span class="hero-badge">
+                <i class="fas fa-rocket"></i> Professional Solutions
+            </span>
             <h1 class="display-4 fw-bold mb-4">Our Services</h1>
             <p class="lead mb-0 col-lg-8 mx-auto">Professional DevOps and cloud solutions to streamline your operations, improve reliability, and accelerate your digital transformation.</p>
         </div>
     </section>
 
-    <!-- Services Grid -->
-    <section class="container my-5 py-4">
+    <!-- Main Services Grid -->
+    <section class="container my-5 py-5">
         <h2 class="text-center section-title">What We Offer</h2>
+        <p class="text-center section-subtitle">Comprehensive DevOps solutions tailored to your business needs</p>
 
         <div class="row g-4">
             <!-- CI/CD Pipeline Setup -->
@@ -121,11 +426,13 @@
                     <h4>CI/CD Pipeline Setup</h4>
                     <p>Automate deployments with tools like Git, Jenkins, and GitHub Actions for faster, error-free releases.</p>
                     <ul class="service-features">
-                        <li><i class="fas fa-check"></i> Automated testing</li>
-                        <li><i class="fas fa-check"></i> Continuous deployment</li>
-                        <li><i class="fas fa-check"></i> Version control</li>
+                        <li><i class="fas fa-check-circle"></i> Automated testing & deployment</li>
+                        <li><i class="fas fa-check-circle"></i> Version control integration</li>
+                        <li><i class="fas fa-check-circle"></i> Rollback capabilities</li>
                     </ul>
-                    <a href="/contact?service=cicd" class="btn-learn-more">Learn More</a>
+                    <button class="btn-learn-more" data-bs-toggle="modal" data-bs-target="#cicdModal">
+                        Learn More <i class="fas fa-arrow-right"></i>
+                    </button>
                 </div>
             </div>
 
@@ -135,14 +442,16 @@
                     <div class="service-icon">
                         <i class="fas fa-cloud"></i>
                     </div>
-                    <h4>Cloud Infrastructure Management</h4>
-                    <p>Build scalable AWS setups with Terraform or CloudFormation for high availability and cost efficiency.</p>
+                    <h4>Cloud Infrastructure</h4>
+                    <p>Build scalable AWS, Azure, or GCP setups with Infrastructure as Code for high availability.</p>
                     <ul class="service-features">
-                        <li><i class="fas fa-check"></i> AWS, Azure, GCP</li>
-                        <li><i class="fas fa-check"></i> Infrastructure as Code</li>
-                        <li><i class="fas fa-check"></i> Cost optimization</li>
+                        <li><i class="fas fa-check-circle"></i> Multi-cloud support</li>
+                        <li><i class="fas fa-check-circle"></i> Terraform & CloudFormation</li>
+                        <li><i class="fas fa-check-circle"></i> Cost optimization</li>
                     </ul>
-                    <a href="/contact?service=cloud" class="btn-learn-more">Learn More</a>
+                    <button class="btn-learn-more" data-bs-toggle="modal" data-bs-target="#cloudModal">
+                        Learn More <i class="fas fa-arrow-right"></i>
+                    </button>
                 </div>
             </div>
 
@@ -152,14 +461,16 @@
                     <div class="service-icon">
                         <i class="fab fa-docker"></i>
                     </div>
-                    <h4>Containerization & Orchestration</h4>
-                    <p>Deploy with Docker and Kubernetes for better resource utilization and management.</p>
+                    <h4>Containerization</h4>
+                    <p>Deploy with Docker and Kubernetes for better resource utilization and microservices architecture.</p>
                     <ul class="service-features">
-                        <li><i class="fas fa-check"></i> Docker containers</li>
-                        <li><i class="fas fa-check"></i> Kubernetes clusters</li>
-                        <li><i class="fas fa-check"></i> Microservices</li>
+                        <li><i class="fas fa-check-circle"></i> Docker containerization</li>
+                        <li><i class="fas fa-check-circle"></i> Kubernetes clusters</li>
+                        <li><i class="fas fa-check-circle"></i> Helm charts & operators</li>
                     </ul>
-                    <a href="/contact?service=containers" class="btn-learn-more">Learn More</a>
+                    <button class="btn-learn-more" data-bs-toggle="modal" data-bs-target="#containerModal">
+                        Learn More <i class="fas fa-arrow-right"></i>
+                    </button>
                 </div>
             </div>
 
@@ -169,14 +480,16 @@
                     <div class="service-icon">
                         <i class="fas fa-chart-line"></i>
                     </div>
-                    <h4>Monitoring & Performance Tuning</h4>
-                    <p>Use Prometheus, Grafana, and Zabbix to track metrics and optimize systems.</p>
+                    <h4>Monitoring & Observability</h4>
+                    <p>Use Prometheus, Grafana, and ELK Stack to track metrics and gain full visibility into your systems.</p>
                     <ul class="service-features">
-                        <li><i class="fas fa-check"></i> Real-time monitoring</li>
-                        <li><i class="fas fa-check"></i> Alert management</li>
-                        <li><i class="fas fa-check"></i> Performance optimization</li>
+                        <li><i class="fas fa-check-circle"></i> Real-time dashboards</li>
+                        <li><i class="fas fa-check-circle"></i> Alerting & on-call</li>
+                        <li><i class="fas fa-check-circle"></i> Log aggregation</li>
                     </ul>
-                    <a href="/contact?service=monitoring" class="btn-learn-more">Learn More</a>
+                    <button class="btn-learn-more" data-bs-toggle="modal" data-bs-target="#monitoringModal">
+                        Learn More <i class="fas fa-arrow-right"></i>
+                    </button>
                 </div>
             </div>
 
@@ -187,13 +500,15 @@
                         <i class="fas fa-shield-alt"></i>
                     </div>
                     <h4>Security & Compliance</h4>
-                    <p>Conduct assessments, implement disaster recovery, and ensure robust protection.</p>
+                    <p>Conduct security audits, implement best practices, and ensure compliance with industry standards.</p>
                     <ul class="service-features">
-                        <li><i class="fas fa-check"></i> Security audits</li>
-                        <li><i class="fas fa-check"></i> Vulnerability scanning</li>
-                        <li><i class="fas fa-check"></i> Compliance management</li>
+                        <li><i class="fas fa-check-circle"></i> Vulnerability scanning</li>
+                        <li><i class="fas fa-check-circle"></i> SOC2/HIPAA compliance</li>
+                        <li><i class="fas fa-check-circle"></i> Disaster recovery</li>
                     </ul>
-                    <a href="/contact?service=security" class="btn-learn-more">Learn More</a>
+                    <button class="btn-learn-more" data-bs-toggle="modal" data-bs-target="#securityModal">
+                        Learn More <i class="fas fa-arrow-right"></i>
+                    </button>
                 </div>
             </div>
 
@@ -203,66 +518,62 @@
                     <div class="service-icon">
                         <i class="fas fa-server"></i>
                     </div>
-                    <h4>System Administration & Support</h4>
-                    <p>Manage Linux/Windows servers, databases like MySQL and Cassandra, and more.</p>
+                    <h4>System Administration</h4>
+                    <p>Manage Linux/Windows servers, databases, and provide 24/7 support for your infrastructure.</p>
                     <ul class="service-features">
-                        <li><i class="fas fa-check"></i> Server management</li>
-                        <li><i class="fas fa-check"></i> Database administration</li>
-                        <li><i class="fas fa-check"></i> 24/7 support</li>
+                        <li><i class="fas fa-check-circle"></i> Server management</li>
+                        <li><i class="fas fa-check-circle"></i> Database administration</li>
+                        <li><i class="fas fa-check-circle"></i> 24/7 support</li>
                     </ul>
-                    <a href="/contact?service=sysadmin" class="btn-learn-more">Learn More</a>
+                    <button class="btn-learn-more" data-bs-toggle="modal" data-bs-target="#sysadminModal">
+                        Learn More <i class="fas fa-arrow-right"></i>
+                    </button>
                 </div>
             </div>
         </div>
     </section>
 
     <!-- Additional Services -->
-    <section class="py-5" style="background-color: #f8f9fa;">
+    <section class="additional-services py-5">
         <div class="container">
             <h2 class="text-center section-title">Additional Services</h2>
+            <p class="text-center section-subtitle">Complete your digital transformation with our extended offerings</p>
 
             <div class="row g-4">
-                <!-- Web Development -->
                 <div class="col-lg-3 col-md-6">
-                    <div class="service-card text-center">
-                        <div class="service-icon mx-auto">
+                    <div class="mini-service-card" data-bs-toggle="modal" data-bs-target="#webdevModal">
+                        <div class="service-icon">
                             <i class="fas fa-globe"></i>
                         </div>
                         <h5>Web Development</h5>
-                        <p class="small">Custom websites and web applications</p>
+                        <p>Custom websites and web applications built with modern technologies</p>
                     </div>
                 </div>
-
-                <!-- Mobile Apps -->
                 <div class="col-lg-3 col-md-6">
-                    <div class="service-card text-center">
-                        <div class="service-icon mx-auto">
+                    <div class="mini-service-card" data-bs-toggle="modal" data-bs-target="#mobileModal">
+                        <div class="service-icon">
                             <i class="fas fa-mobile-alt"></i>
                         </div>
                         <h5>Mobile Apps</h5>
-                        <p class="small">iOS and Android development</p>
+                        <p>Native and cross-platform mobile development for iOS and Android</p>
                     </div>
                 </div>
-
-                <!-- UI/UX Design -->
                 <div class="col-lg-3 col-md-6">
-                    <div class="service-card text-center">
-                        <div class="service-icon mx-auto">
+                    <div class="mini-service-card" data-bs-toggle="modal" data-bs-target="#uiuxModal">
+                        <div class="service-icon">
                             <i class="fas fa-paint-brush"></i>
                         </div>
                         <h5>UI/UX Design</h5>
-                        <p class="small">User-centered design solutions</p>
+                        <p>User-centered design solutions that enhance user experience</p>
                     </div>
                 </div>
-
-                <!-- Consulting -->
                 <div class="col-lg-3 col-md-6">
-                    <div class="service-card text-center">
-                        <div class="service-icon mx-auto">
+                    <div class="mini-service-card" data-bs-toggle="modal" data-bs-target="#consultingModal">
+                        <div class="service-icon">
                             <i class="fas fa-handshake"></i>
                         </div>
                         <h5>Consulting</h5>
-                        <p class="small">Expert technical guidance</p>
+                        <p>Expert technical guidance and architecture planning</p>
                     </div>
                 </div>
             </div>
@@ -270,10 +581,10 @@
     </section>
 
     <!-- CTA Section -->
-    <section class="py-5" style="background: linear-gradient(135deg, #1a1a2e 0%, #0f3460 100%);">
-        <div class="container text-center text-white">
-            <h2 class="mb-3">Ready to Get Started?</h2>
-            <p class="lead mb-4">Contact us for a free consultation and let's discuss your project requirements.</p>
+    <section class="cta-section py-5">
+        <div class="container text-center text-white position-relative" style="z-index: 2;">
+            <h2 class="mb-3 fw-bold">Ready to Get Started?</h2>
+            <p class="lead mb-4 col-lg-8 mx-auto">Contact us for a free consultation and let's discuss your project requirements.</p>
             <div class="d-flex justify-content-center gap-3 flex-wrap">
                 <a href="/contact" class="btn btn-light btn-lg px-5">
                     <i class="fas fa-comments me-2"></i>Contact Us
@@ -284,6 +595,819 @@
             </div>
         </div>
     </section>
+
+    <!-- Service Modals -->
+
+    <!-- CI/CD Modal -->
+    <div class="modal fade" id="cicdModal" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div class="d-flex align-items-center">
+                        <div class="service-modal-icon">
+                            <i class="fas fa-code-branch"></i>
+                        </div>
+                        <div>
+                            <h4 class="modal-title mb-1">CI/CD Pipeline Setup</h4>
+                            <small class="opacity-75">Continuous Integration & Deployment</small>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="modal-section">
+                        <h5><i class="fas fa-info-circle"></i> Overview</h5>
+                        <p>Our CI/CD pipeline services help you automate your software delivery process, from code commit to production deployment. We design and implement robust pipelines that reduce manual errors, accelerate release cycles, and ensure consistent quality across all environments.</p>
+                    </div>
+                    <div class="modal-section">
+                        <h5><i class="fas fa-star"></i> Key Features</h5>
+                        <div class="feature-grid">
+                            <div class="feature-item"><i class="fas fa-check"></i> Automated build processes</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> Unit & integration testing</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> Code quality gates</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> Automated deployments</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> Rollback capabilities</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> Multi-environment support</div>
+                        </div>
+                    </div>
+                    <div class="modal-section">
+                        <h5><i class="fas fa-tasks"></i> Our Process</h5>
+                        <div class="process-steps">
+                            <div class="process-step">
+                                <div class="step-number">1</div>
+                                <div class="step-content">
+                                    <h6>Assessment</h6>
+                                    <p>We analyze your current workflow, tools, and requirements to design the optimal pipeline.</p>
+                                </div>
+                            </div>
+                            <div class="process-step">
+                                <div class="step-number">2</div>
+                                <div class="step-content">
+                                    <h6>Design & Setup</h6>
+                                    <p>Configure CI/CD tools, create pipeline stages, and set up automated testing frameworks.</p>
+                                </div>
+                            </div>
+                            <div class="process-step">
+                                <div class="step-number">3</div>
+                                <div class="step-content">
+                                    <h6>Integration</h6>
+                                    <p>Connect with your version control, artifact repositories, and deployment targets.</p>
+                                </div>
+                            </div>
+                            <div class="process-step">
+                                <div class="step-number">4</div>
+                                <div class="step-content">
+                                    <h6>Training & Handoff</h6>
+                                    <p>Train your team and provide documentation for ongoing maintenance.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-section">
+                        <h5><i class="fas fa-cogs"></i> Technologies</h5>
+                        <div class="tech-badges">
+                            <span class="tech-badge">Jenkins</span>
+                            <span class="tech-badge">GitHub Actions</span>
+                            <span class="tech-badge">GitLab CI</span>
+                            <span class="tech-badge">CircleCI</span>
+                            <span class="tech-badge">ArgoCD</span>
+                            <span class="tech-badge">Tekton</span>
+                            <span class="tech-badge">SonarQube</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-cta">
+                    <div class="row align-items-center">
+                        <div class="col-lg-7">
+                            <h5>Ready to automate your deployments?</h5>
+                            <p class="text-muted mb-lg-0">Get in touch for a free consultation and custom quote.</p>
+                        </div>
+                        <div class="col-lg-5 text-lg-end">
+                            <a href="/contact?service=cicd" class="btn-contact-now">
+                                <i class="fas fa-envelope"></i> Contact Us
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cloud Infrastructure Modal -->
+    <div class="modal fade" id="cloudModal" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div class="d-flex align-items-center">
+                        <div class="service-modal-icon">
+                            <i class="fas fa-cloud"></i>
+                        </div>
+                        <div>
+                            <h4 class="modal-title mb-1">Cloud Infrastructure</h4>
+                            <small class="opacity-75">AWS, Azure & GCP Solutions</small>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="modal-section">
+                        <h5><i class="fas fa-info-circle"></i> Overview</h5>
+                        <p>We design, build, and manage cloud infrastructure that scales with your business. Using Infrastructure as Code, we ensure your cloud environment is reproducible, version-controlled, and optimized for performance and cost.</p>
+                    </div>
+                    <div class="modal-section">
+                        <h5><i class="fas fa-star"></i> Key Features</h5>
+                        <div class="feature-grid">
+                            <div class="feature-item"><i class="fas fa-check"></i> Multi-cloud architecture</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> Auto-scaling setup</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> High availability design</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> Cost optimization</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> Disaster recovery</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> Security hardening</div>
+                        </div>
+                    </div>
+                    <div class="modal-section">
+                        <h5><i class="fas fa-tasks"></i> Our Process</h5>
+                        <div class="process-steps">
+                            <div class="process-step">
+                                <div class="step-number">1</div>
+                                <div class="step-content">
+                                    <h6>Discovery</h6>
+                                    <p>Understand your workload requirements, compliance needs, and budget constraints.</p>
+                                </div>
+                            </div>
+                            <div class="process-step">
+                                <div class="step-number">2</div>
+                                <div class="step-content">
+                                    <h6>Architecture Design</h6>
+                                    <p>Create a detailed infrastructure design with diagrams and specifications.</p>
+                                </div>
+                            </div>
+                            <div class="process-step">
+                                <div class="step-number">3</div>
+                                <div class="step-content">
+                                    <h6>Implementation</h6>
+                                    <p>Deploy infrastructure using Terraform/CloudFormation with proper state management.</p>
+                                </div>
+                            </div>
+                            <div class="process-step">
+                                <div class="step-number">4</div>
+                                <div class="step-content">
+                                    <h6>Optimization</h6>
+                                    <p>Continuous monitoring and optimization for performance and cost efficiency.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-section">
+                        <h5><i class="fas fa-cogs"></i> Technologies</h5>
+                        <div class="tech-badges">
+                            <span class="tech-badge">AWS</span>
+                            <span class="tech-badge">Azure</span>
+                            <span class="tech-badge">GCP</span>
+                            <span class="tech-badge">Terraform</span>
+                            <span class="tech-badge">CloudFormation</span>
+                            <span class="tech-badge">Pulumi</span>
+                            <span class="tech-badge">Ansible</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-cta">
+                    <div class="row align-items-center">
+                        <div class="col-lg-7">
+                            <h5>Ready to move to the cloud?</h5>
+                            <p class="text-muted mb-lg-0">Get in touch for a free consultation and custom quote.</p>
+                        </div>
+                        <div class="col-lg-5 text-lg-end">
+                            <a href="/contact?service=cloud" class="btn-contact-now">
+                                <i class="fas fa-envelope"></i> Contact Us
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Containerization Modal -->
+    <div class="modal fade" id="containerModal" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div class="d-flex align-items-center">
+                        <div class="service-modal-icon">
+                            <i class="fab fa-docker"></i>
+                        </div>
+                        <div>
+                            <h4 class="modal-title mb-1">Containerization & Orchestration</h4>
+                            <small class="opacity-75">Docker & Kubernetes Solutions</small>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="modal-section">
+                        <h5><i class="fas fa-info-circle"></i> Overview</h5>
+                        <p>Transform your applications with containerization and orchestration. We help you package applications in Docker containers and manage them at scale with Kubernetes, enabling microservices architecture and efficient resource utilization.</p>
+                    </div>
+                    <div class="modal-section">
+                        <h5><i class="fas fa-star"></i> Key Features</h5>
+                        <div class="feature-grid">
+                            <div class="feature-item"><i class="fas fa-check"></i> Docker containerization</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> Kubernetes clusters</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> Helm chart development</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> Service mesh (Istio)</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> Container security</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> GitOps workflows</div>
+                        </div>
+                    </div>
+                    <div class="modal-section">
+                        <h5><i class="fas fa-tasks"></i> Our Process</h5>
+                        <div class="process-steps">
+                            <div class="process-step">
+                                <div class="step-number">1</div>
+                                <div class="step-content">
+                                    <h6>Containerization</h6>
+                                    <p>Package your applications into optimized Docker containers with best practices.</p>
+                                </div>
+                            </div>
+                            <div class="process-step">
+                                <div class="step-number">2</div>
+                                <div class="step-content">
+                                    <h6>Cluster Setup</h6>
+                                    <p>Deploy and configure Kubernetes clusters (EKS, AKS, GKE, or on-premise).</p>
+                                </div>
+                            </div>
+                            <div class="process-step">
+                                <div class="step-number">3</div>
+                                <div class="step-content">
+                                    <h6>Migration</h6>
+                                    <p>Migrate workloads to containers with zero-downtime deployment strategies.</p>
+                                </div>
+                            </div>
+                            <div class="process-step">
+                                <div class="step-number">4</div>
+                                <div class="step-content">
+                                    <h6>Operations</h6>
+                                    <p>Set up monitoring, logging, and automated scaling for production workloads.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-section">
+                        <h5><i class="fas fa-cogs"></i> Technologies</h5>
+                        <div class="tech-badges">
+                            <span class="tech-badge">Docker</span>
+                            <span class="tech-badge">Kubernetes</span>
+                            <span class="tech-badge">Helm</span>
+                            <span class="tech-badge">Istio</span>
+                            <span class="tech-badge">ArgoCD</span>
+                            <span class="tech-badge">Rancher</span>
+                            <span class="tech-badge">Podman</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-cta">
+                    <div class="row align-items-center">
+                        <div class="col-lg-7">
+                            <h5>Ready to containerize your apps?</h5>
+                            <p class="text-muted mb-lg-0">Get in touch for a free consultation and custom quote.</p>
+                        </div>
+                        <div class="col-lg-5 text-lg-end">
+                            <a href="/contact?service=containers" class="btn-contact-now">
+                                <i class="fas fa-envelope"></i> Contact Us
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Monitoring Modal -->
+    <div class="modal fade" id="monitoringModal" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div class="d-flex align-items-center">
+                        <div class="service-modal-icon">
+                            <i class="fas fa-chart-line"></i>
+                        </div>
+                        <div>
+                            <h4 class="modal-title mb-1">Monitoring & Observability</h4>
+                            <small class="opacity-75">Full-Stack Visibility</small>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="modal-section">
+                        <h5><i class="fas fa-info-circle"></i> Overview</h5>
+                        <p>Gain complete visibility into your infrastructure and applications with our monitoring solutions. We implement comprehensive observability stacks that provide real-time metrics, logs, and traces to help you identify and resolve issues before they impact users.</p>
+                    </div>
+                    <div class="modal-section">
+                        <h5><i class="fas fa-star"></i> Key Features</h5>
+                        <div class="feature-grid">
+                            <div class="feature-item"><i class="fas fa-check"></i> Real-time dashboards</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> Intelligent alerting</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> Log aggregation</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> Distributed tracing</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> APM integration</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> SLA monitoring</div>
+                        </div>
+                    </div>
+                    <div class="modal-section">
+                        <h5><i class="fas fa-tasks"></i> Our Process</h5>
+                        <div class="process-steps">
+                            <div class="process-step">
+                                <div class="step-number">1</div>
+                                <div class="step-content">
+                                    <h6>Requirements Analysis</h6>
+                                    <p>Identify key metrics, SLIs/SLOs, and alerting requirements for your systems.</p>
+                                </div>
+                            </div>
+                            <div class="process-step">
+                                <div class="step-number">2</div>
+                                <div class="step-content">
+                                    <h6>Stack Deployment</h6>
+                                    <p>Deploy and configure monitoring tools tailored to your infrastructure.</p>
+                                </div>
+                            </div>
+                            <div class="process-step">
+                                <div class="step-number">3</div>
+                                <div class="step-content">
+                                    <h6>Dashboard Creation</h6>
+                                    <p>Build custom dashboards for different teams and use cases.</p>
+                                </div>
+                            </div>
+                            <div class="process-step">
+                                <div class="step-number">4</div>
+                                <div class="step-content">
+                                    <h6>Alert Configuration</h6>
+                                    <p>Set up intelligent alerts with proper routing and escalation policies.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-section">
+                        <h5><i class="fas fa-cogs"></i> Technologies</h5>
+                        <div class="tech-badges">
+                            <span class="tech-badge">Prometheus</span>
+                            <span class="tech-badge">Grafana</span>
+                            <span class="tech-badge">ELK Stack</span>
+                            <span class="tech-badge">Loki</span>
+                            <span class="tech-badge">Jaeger</span>
+                            <span class="tech-badge">Datadog</span>
+                            <span class="tech-badge">PagerDuty</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-cta">
+                    <div class="row align-items-center">
+                        <div class="col-lg-7">
+                            <h5>Ready for full observability?</h5>
+                            <p class="text-muted mb-lg-0">Get in touch for a free consultation and custom quote.</p>
+                        </div>
+                        <div class="col-lg-5 text-lg-end">
+                            <a href="/contact?service=monitoring" class="btn-contact-now">
+                                <i class="fas fa-envelope"></i> Contact Us
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Security Modal -->
+    <div class="modal fade" id="securityModal" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div class="d-flex align-items-center">
+                        <div class="service-modal-icon">
+                            <i class="fas fa-shield-alt"></i>
+                        </div>
+                        <div>
+                            <h4 class="modal-title mb-1">Security & Compliance</h4>
+                            <small class="opacity-75">Enterprise-Grade Protection</small>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="modal-section">
+                        <h5><i class="fas fa-info-circle"></i> Overview</h5>
+                        <p>Protect your infrastructure with comprehensive security solutions. We implement defense-in-depth strategies, conduct security audits, and ensure compliance with industry standards like SOC2, HIPAA, PCI-DSS, and GDPR.</p>
+                    </div>
+                    <div class="modal-section">
+                        <h5><i class="fas fa-star"></i> Key Features</h5>
+                        <div class="feature-grid">
+                            <div class="feature-item"><i class="fas fa-check"></i> Vulnerability scanning</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> Penetration testing</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> Compliance audits</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> Secret management</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> SIEM integration</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> Incident response</div>
+                        </div>
+                    </div>
+                    <div class="modal-section">
+                        <h5><i class="fas fa-tasks"></i> Our Process</h5>
+                        <div class="process-steps">
+                            <div class="process-step">
+                                <div class="step-number">1</div>
+                                <div class="step-content">
+                                    <h6>Security Assessment</h6>
+                                    <p>Comprehensive audit of your current security posture and vulnerabilities.</p>
+                                </div>
+                            </div>
+                            <div class="process-step">
+                                <div class="step-number">2</div>
+                                <div class="step-content">
+                                    <h6>Remediation Plan</h6>
+                                    <p>Prioritized roadmap to address identified security gaps.</p>
+                                </div>
+                            </div>
+                            <div class="process-step">
+                                <div class="step-number">3</div>
+                                <div class="step-content">
+                                    <h6>Implementation</h6>
+                                    <p>Deploy security controls, tools, and best practices across your infrastructure.</p>
+                                </div>
+                            </div>
+                            <div class="process-step">
+                                <div class="step-number">4</div>
+                                <div class="step-content">
+                                    <h6>Continuous Monitoring</h6>
+                                    <p>Ongoing security monitoring and regular compliance assessments.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-section">
+                        <h5><i class="fas fa-cogs"></i> Technologies</h5>
+                        <div class="tech-badges">
+                            <span class="tech-badge">Vault</span>
+                            <span class="tech-badge">Trivy</span>
+                            <span class="tech-badge">Falco</span>
+                            <span class="tech-badge">OPA</span>
+                            <span class="tech-badge">SIEM</span>
+                            <span class="tech-badge">WAF</span>
+                            <span class="tech-badge">Zero Trust</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-cta">
+                    <div class="row align-items-center">
+                        <div class="col-lg-7">
+                            <h5>Ready to secure your infrastructure?</h5>
+                            <p class="text-muted mb-lg-0">Get in touch for a free security consultation.</p>
+                        </div>
+                        <div class="col-lg-5 text-lg-end">
+                            <a href="/contact?service=security" class="btn-contact-now">
+                                <i class="fas fa-envelope"></i> Contact Us
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sysadmin Modal -->
+    <div class="modal fade" id="sysadminModal" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div class="d-flex align-items-center">
+                        <div class="service-modal-icon">
+                            <i class="fas fa-server"></i>
+                        </div>
+                        <div>
+                            <h4 class="modal-title mb-1">System Administration</h4>
+                            <small class="opacity-75">24/7 Infrastructure Support</small>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="modal-section">
+                        <h5><i class="fas fa-info-circle"></i> Overview</h5>
+                        <p>Let our expert team manage your servers, databases, and infrastructure. We provide 24/7 support, proactive maintenance, and rapid incident response to keep your systems running smoothly.</p>
+                    </div>
+                    <div class="modal-section">
+                        <h5><i class="fas fa-star"></i> Key Features</h5>
+                        <div class="feature-grid">
+                            <div class="feature-item"><i class="fas fa-check"></i> Linux/Windows management</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> Database administration</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> Backup & recovery</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> Performance tuning</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> 24/7 monitoring</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> Patch management</div>
+                        </div>
+                    </div>
+                    <div class="modal-section">
+                        <h5><i class="fas fa-tasks"></i> Our Process</h5>
+                        <div class="process-steps">
+                            <div class="process-step">
+                                <div class="step-number">1</div>
+                                <div class="step-content">
+                                    <h6>Onboarding</h6>
+                                    <p>Inventory your systems, document configurations, and establish baselines.</p>
+                                </div>
+                            </div>
+                            <div class="process-step">
+                                <div class="step-number">2</div>
+                                <div class="step-content">
+                                    <h6>Monitoring Setup</h6>
+                                    <p>Deploy monitoring agents and configure alerts for proactive issue detection.</p>
+                                </div>
+                            </div>
+                            <div class="process-step">
+                                <div class="step-number">3</div>
+                                <div class="step-content">
+                                    <h6>Ongoing Management</h6>
+                                    <p>Regular maintenance, updates, security patches, and performance optimization.</p>
+                                </div>
+                            </div>
+                            <div class="process-step">
+                                <div class="step-number">4</div>
+                                <div class="step-content">
+                                    <h6>Incident Response</h6>
+                                    <p>24/7 on-call support with defined SLAs for rapid issue resolution.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-section">
+                        <h5><i class="fas fa-cogs"></i> Technologies</h5>
+                        <div class="tech-badges">
+                            <span class="tech-badge">Linux</span>
+                            <span class="tech-badge">Windows Server</span>
+                            <span class="tech-badge">MySQL/PostgreSQL</span>
+                            <span class="tech-badge">MongoDB</span>
+                            <span class="tech-badge">Redis</span>
+                            <span class="tech-badge">Nginx/Apache</span>
+                            <span class="tech-badge">Ansible</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-cta">
+                    <div class="row align-items-center">
+                        <div class="col-lg-7">
+                            <h5>Need reliable system support?</h5>
+                            <p class="text-muted mb-lg-0">Get in touch for a free consultation and custom quote.</p>
+                        </div>
+                        <div class="col-lg-5 text-lg-end">
+                            <a href="/contact?service=sysadmin" class="btn-contact-now">
+                                <i class="fas fa-envelope"></i> Contact Us
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Web Development Modal -->
+    <div class="modal fade" id="webdevModal" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div class="d-flex align-items-center">
+                        <div class="service-modal-icon">
+                            <i class="fas fa-globe"></i>
+                        </div>
+                        <div>
+                            <h4 class="modal-title mb-1">Web Development</h4>
+                            <small class="opacity-75">Modern Web Solutions</small>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="modal-section">
+                        <h5><i class="fas fa-info-circle"></i> Overview</h5>
+                        <p>We build modern, responsive, and scalable web applications using the latest technologies. From simple landing pages to complex enterprise applications, we deliver solutions that drive business results.</p>
+                    </div>
+                    <div class="modal-section">
+                        <h5><i class="fas fa-star"></i> Key Features</h5>
+                        <div class="feature-grid">
+                            <div class="feature-item"><i class="fas fa-check"></i> Responsive design</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> SEO optimization</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> Performance focused</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> CMS integration</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> E-commerce solutions</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> API development</div>
+                        </div>
+                    </div>
+                    <div class="modal-section">
+                        <h5><i class="fas fa-cogs"></i> Technologies</h5>
+                        <div class="tech-badges">
+                            <span class="tech-badge">React</span>
+                            <span class="tech-badge">Next.js</span>
+                            <span class="tech-badge">Node.js</span>
+                            <span class="tech-badge">Python</span>
+                            <span class="tech-badge">Laravel</span>
+                            <span class="tech-badge">WordPress</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-cta">
+                    <div class="row align-items-center">
+                        <div class="col-lg-7">
+                            <h5>Ready to build your web presence?</h5>
+                            <p class="text-muted mb-lg-0">Get in touch for a free consultation and custom quote.</p>
+                        </div>
+                        <div class="col-lg-5 text-lg-end">
+                            <a href="/contact?service=webdev" class="btn-contact-now">
+                                <i class="fas fa-envelope"></i> Contact Us
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mobile Apps Modal -->
+    <div class="modal fade" id="mobileModal" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div class="d-flex align-items-center">
+                        <div class="service-modal-icon">
+                            <i class="fas fa-mobile-alt"></i>
+                        </div>
+                        <div>
+                            <h4 class="modal-title mb-1">Mobile App Development</h4>
+                            <small class="opacity-75">iOS & Android Solutions</small>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="modal-section">
+                        <h5><i class="fas fa-info-circle"></i> Overview</h5>
+                        <p>We develop native and cross-platform mobile applications that deliver exceptional user experiences. From concept to deployment, we handle every aspect of mobile app development.</p>
+                    </div>
+                    <div class="modal-section">
+                        <h5><i class="fas fa-star"></i> Key Features</h5>
+                        <div class="feature-grid">
+                            <div class="feature-item"><i class="fas fa-check"></i> Native iOS/Android</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> Cross-platform apps</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> UI/UX design</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> App store deployment</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> Push notifications</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> Offline support</div>
+                        </div>
+                    </div>
+                    <div class="modal-section">
+                        <h5><i class="fas fa-cogs"></i> Technologies</h5>
+                        <div class="tech-badges">
+                            <span class="tech-badge">React Native</span>
+                            <span class="tech-badge">Flutter</span>
+                            <span class="tech-badge">Swift</span>
+                            <span class="tech-badge">Kotlin</span>
+                            <span class="tech-badge">Firebase</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-cta">
+                    <div class="row align-items-center">
+                        <div class="col-lg-7">
+                            <h5>Ready to build your mobile app?</h5>
+                            <p class="text-muted mb-lg-0">Get in touch for a free consultation and custom quote.</p>
+                        </div>
+                        <div class="col-lg-5 text-lg-end">
+                            <a href="/contact?service=mobile" class="btn-contact-now">
+                                <i class="fas fa-envelope"></i> Contact Us
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- UI/UX Modal -->
+    <div class="modal fade" id="uiuxModal" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div class="d-flex align-items-center">
+                        <div class="service-modal-icon">
+                            <i class="fas fa-paint-brush"></i>
+                        </div>
+                        <div>
+                            <h4 class="modal-title mb-1">UI/UX Design</h4>
+                            <small class="opacity-75">User-Centered Design</small>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="modal-section">
+                        <h5><i class="fas fa-info-circle"></i> Overview</h5>
+                        <p>We create intuitive, beautiful, and user-centered designs that enhance engagement and drive conversions. Our design process is research-driven and focused on delivering exceptional user experiences.</p>
+                    </div>
+                    <div class="modal-section">
+                        <h5><i class="fas fa-star"></i> Key Features</h5>
+                        <div class="feature-grid">
+                            <div class="feature-item"><i class="fas fa-check"></i> User research</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> Wireframing</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> Prototyping</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> Visual design</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> Design systems</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> Usability testing</div>
+                        </div>
+                    </div>
+                    <div class="modal-section">
+                        <h5><i class="fas fa-cogs"></i> Tools</h5>
+                        <div class="tech-badges">
+                            <span class="tech-badge">Figma</span>
+                            <span class="tech-badge">Sketch</span>
+                            <span class="tech-badge">Adobe XD</span>
+                            <span class="tech-badge">InVision</span>
+                            <span class="tech-badge">Principle</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-cta">
+                    <div class="row align-items-center">
+                        <div class="col-lg-7">
+                            <h5>Ready to elevate your user experience?</h5>
+                            <p class="text-muted mb-lg-0">Get in touch for a free consultation and custom quote.</p>
+                        </div>
+                        <div class="col-lg-5 text-lg-end">
+                            <a href="/contact?service=uiux" class="btn-contact-now">
+                                <i class="fas fa-envelope"></i> Contact Us
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Consulting Modal -->
+    <div class="modal fade" id="consultingModal" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div class="d-flex align-items-center">
+                        <div class="service-modal-icon">
+                            <i class="fas fa-handshake"></i>
+                        </div>
+                        <div>
+                            <h4 class="modal-title mb-1">Technical Consulting</h4>
+                            <small class="opacity-75">Expert Guidance</small>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="modal-section">
+                        <h5><i class="fas fa-info-circle"></i> Overview</h5>
+                        <p>Leverage our expertise to make informed technology decisions. We provide strategic guidance on architecture, technology selection, and best practices to help you achieve your business goals.</p>
+                    </div>
+                    <div class="modal-section">
+                        <h5><i class="fas fa-star"></i> Key Services</h5>
+                        <div class="feature-grid">
+                            <div class="feature-item"><i class="fas fa-check"></i> Architecture review</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> Technology selection</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> Team training</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> Process optimization</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> Migration planning</div>
+                            <div class="feature-item"><i class="fas fa-check"></i> Performance audits</div>
+                        </div>
+                    </div>
+                    <div class="modal-section">
+                        <h5><i class="fas fa-cogs"></i> Expertise Areas</h5>
+                        <div class="tech-badges">
+                            <span class="tech-badge">Cloud Strategy</span>
+                            <span class="tech-badge">DevOps</span>
+                            <span class="tech-badge">Microservices</span>
+                            <span class="tech-badge">Security</span>
+                            <span class="tech-badge">Scalability</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-cta">
+                    <div class="row align-items-center">
+                        <div class="col-lg-7">
+                            <h5>Need expert guidance?</h5>
+                            <p class="text-muted mb-lg-0">Get in touch for a free consultation.</p>
+                        </div>
+                        <div class="col-lg-5 text-lg-end">
+                            <a href="/contact?service=consulting" class="btn-contact-now">
+                                <i class="fas fa-envelope"></i> Contact Us
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <%- include('partials/footer') %>
 

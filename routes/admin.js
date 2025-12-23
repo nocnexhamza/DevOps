@@ -57,8 +57,10 @@ router.get('/clients/new', isAdminAuthenticated, adminController.clientNew);
 router.post('/clients/new', isAdminAuthenticated, adminController.clientCreate);
 router.get('/clients/:id', isAdminAuthenticated, adminController.clientView);
 router.get('/clients/:id/edit', isAdminAuthenticated, adminController.clientEdit);
+router.post('/clients/:id/edit', isAdminAuthenticated, adminController.clientUpdate); // Alias for /update
 router.post('/clients/:id/update', isAdminAuthenticated, adminController.clientUpdate);
 router.post('/clients/:id/delete', isAdminAuthenticated, adminController.clientDelete);
+router.post('/clients/:id/status', isAdminAuthenticated, adminController.clientStatus);
 router.post('/clients/:id/reset-password', isAdminAuthenticated, adminController.clientResetPassword);
 router.get('/clients/:id/login-as', isAdminAuthenticated, adminController.clientLoginAs);
 

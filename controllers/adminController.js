@@ -378,14 +378,20 @@ const adminController = {
         try {
             const clientId = req.params.id;
 
-            const [clients] = await db.query('SELECT * FROM users WHERE id = ? AND role = ?', [clientId, 'client']);
+            const [clients] = await db.query(`
+                SELECT id, email, full_name, company_name, phone, address, city, country, status, role,
+                       created_at, updated_at, last_login, tax_id, website, industry, state, postal_code,
+                       timezone, admin_notes, login_count, email_verified
+                FROM users WHERE id = ? AND role = ?
+            `, [clientId, 'client']);
 
             if (clients.length === 0) {
                 req.flash('error', 'Client not found');
                 return res.redirect('/admin/clients');
             }
 
-            const client = clients[0];
+            // Convert to plain object to avoid any prototype pollution
+            const client = { ...clients[0] };
 
             // Get client's projects
             const [projects] = await db.query('SELECT * FROM projects WHERE user_id = ? ORDER BY created_at DESC', [clientId]);
@@ -409,10 +415,10 @@ const adminController = {
                 pageTitle: 'Client Details',
                 activePage: 'clients',
                 client,
-                projects,
-                invoices,
-                tickets,
-                services,
+                projects: projects.map(p => ({ ...p })),
+                invoices: invoices.map(i => ({ ...i })),
+                tickets: tickets.map(t => ({ ...t })),
+                services: services.map(s => ({ ...s })),
                 openTickets: openTickets[0].count
             });
         } catch (error) {
@@ -426,7 +432,12 @@ const adminController = {
     clientEdit: async (req, res) => {
         try {
             const clientId = req.params.id;
-            const [clients] = await db.query('SELECT * FROM users WHERE id = ? AND role = ?', [clientId, 'client']);
+            const [clients] = await db.query(`
+                SELECT id, email, full_name, company_name, phone, address, city, country, status, role,
+                       created_at, updated_at, last_login, tax_id, website, industry, state, postal_code,
+                       timezone, admin_notes, login_count, email_verified
+                FROM users WHERE id = ? AND role = ?
+            `, [clientId, 'client']);
 
             if (clients.length === 0) {
                 req.flash('error', 'Client not found');
@@ -452,14 +463,14 @@ const adminController = {
             res.render('admin/clients/edit', {
                 pageTitle: 'Edit Client',
                 activePage: 'clients',
-                client: clients[0],
+                client: { ...clients[0] },
                 stats: {
                     projects: projectCount[0].count,
                     invoices: invoiceCount[0].count,
                     tickets: ticketCount[0].count,
                     servers: serverCount[0].count
                 },
-                activities,
+                activities: activities.map(a => ({ ...a })),
                 openTickets: openTickets[0].count
             });
         } catch (error) {
@@ -508,6 +519,30 @@ const adminController = {
         } catch (error) {
             console.error(error);
             req.flash('error', 'Error updating client');
+            res.redirect('/admin/clients/' + clientId + '/edit');
+        }
+    },
+
+    // Client status update (suspend/activate)
+    clientStatus: async (req, res) => {
+        const clientId = req.params.id;
+        const { status } = req.body;
+
+        try {
+            if (!['active', 'suspended', 'pending'].includes(status)) {
+                req.flash('error', 'Invalid status');
+                return res.redirect('/admin/clients/' + clientId + '/edit');
+            }
+
+            await db.query('UPDATE users SET status = ?, updated_at = NOW() WHERE id = ? AND role = ?', [status, clientId, 'client']);
+
+            await logActivity(req.session.userId, 'client_status', `Client status changed to ${status}`, req.ip, req.get('user-agent'));
+
+            req.flash('success', `Client ${status === 'active' ? 'activated' : status === 'suspended' ? 'suspended' : 'set to pending'} successfully`);
+            res.redirect('/admin/clients/' + clientId + '/edit');
+        } catch (error) {
+            console.error(error);
+            req.flash('error', 'Error updating client status');
             res.redirect('/admin/clients/' + clientId + '/edit');
         }
     },
