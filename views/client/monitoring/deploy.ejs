@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Code0.space Client Area</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #0066ff;
+            --secondary: #00d4ff;
+            --sidebar-bg: #1a1a2e;
+            --sidebar-hover: #2d2d44;
+        }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f8f9fa; }
+        .sidebar { position: fixed; top: 0; left: 0; height: 100vh; width: 200px; background: var(--sidebar-bg); color: white; overflow-y: auto; z-index: 1000; }
+        .sidebar-header { padding: 20px; background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%); text-align: center; }
+        .sidebar-menu { padding: 20px 0; }
+        .menu-item { padding: 12px 20px; color: #aaa; text-decoration: none; display: flex; align-items: center; transition: all 0.3s; }
+        .menu-item:hover, .menu-item.active { background: var(--sidebar-hover); color: white; border-left: 4px solid var(--primary); }
+        .menu-item i { width: 30px; margin-right: 10px; }
+        .main-content { margin-left: 200px; padding: 20px; min-height: 100vh; }
+        .top-bar { background: white; padding: 15px 20px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; }
+        .table-card { background: white; border-radius: 15px; padding: 25px; box-shadow: 0 2px 15px rgba(0,0,0,0.1); }
+        .template-card {
+            border: 2px solid #eee;
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            height: 100%;
+        }
+        .template-card:hover {
+            border-color: var(--primary);
+            transform: translateY(-3px);
+            box-shadow: 0 5px 20px rgba(0,102,255,0.15);
+        }
+        .template-card.selected {
+            border-color: var(--primary);
+            background: rgba(0,102,255,0.05);
+        }
+        .template-card i {
+            font-size: 3rem;
+            margin-bottom: 15px;
+        }
+        .template-card.featured {
+            border-color: #ffc107;
+        }
+        .template-card.featured::before {
+            content: 'Popular';
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: #ffc107;
+            color: #000;
+            font-size: 10px;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <%- include('../partials/client-sidebar') %>
+
+    <div class="main-content">
+        <div class="top-bar">
+            <div>
+                <h4 class="mb-0"><i class="fas fa-rocket me-2 text-primary"></i>Deploy Application</h4>
+                <small class="text-muted">Choose a template to deploy</small>
+            </div>
+            <div>
+                <a href="/client/monitoring" class="btn btn-outline-secondary">
+                    <i class="fas fa-arrow-left"></i> Back
+                </a>
+            </div>
+        </div>
+
+        <% if (typeof success !== 'undefined' && success && success.length > 0) { %>
+            <div class="alert alert-success alert-dismissible fade show">
+                <i class="fas fa-check-circle me-2"></i><%= success %>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        <% } %>
+        <% if (typeof error !== 'undefined' && error && error.length > 0) { %>
+            <div class="alert alert-danger alert-dismissible fade show">
+                <i class="fas fa-exclamation-circle me-2"></i><%= error %>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        <% } %>
+
+        <% if (!environment) { %>
+            <div class="table-card text-center py-5">
+                <i class="fas fa-exclamation-triangle fa-4x text-warning mb-4"></i>
+                <h4>No Active Environment</h4>
+                <p class="text-muted mb-4">
+                    You need an active environment to deploy applications.<br>
+                    Please contact support to set up your environment.
+                </p>
+                <a href="/client/tickets/new" class="btn btn-primary">
+                    <i class="fas fa-ticket-alt me-2"></i>Contact Support
+                </a>
+            </div>
+        <% } else { %>
+            <form action="/client/monitoring/deploy" method="POST" id="deployForm">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <input type="hidden" name="template_id" id="templateId" value="">
+
+                <div class="table-card mb-4">
+                    <h5 class="mb-4"><i class="fas fa-layer-group me-2 text-info"></i>Step 1: Choose Template</h5>
+
+                    <div class="row g-4">
+                        <% templates.forEach(template => { %>
+                            <div class="col-md-3">
+                                <div class="template-card position-relative <%= template.is_featured ? 'featured' : '' %>"
+                                     onclick="selectTemplate(<%= template.id %>, '<%= template.name %>')"
+                                     id="template-<%= template.id %>">
+                                    <i class="<%= template.icon %> text-primary"></i>
+                                    <h6><%= template.name %></h6>
+                                    <small class="text-muted"><%= template.category %></small>
+                                    <p class="small mt-2 mb-0"><%= template.description ? template.description.substring(0, 60) + '...' : '' %></p>
+                                </div>
+                            </div>
+                        <% }); %>
+                    </div>
+
+                    <% if (templates.length === 0) { %>
+                        <div class="text-center py-4 text-muted">
+                            <i class="fas fa-cube fa-3x mb-3"></i>
+                            <p>No deployment templates available</p>
+                        </div>
+                    <% } %>
+                </div>
+
+                <div class="table-card mb-4" id="configSection" style="display: none;">
+                    <h5 class="mb-4"><i class="fas fa-cog me-2 text-warning"></i>Step 2: Configure Deployment</h5>
+
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Deployment Name <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" name="deployment_name" id="deploymentName"
+                                       required placeholder="my-wordpress-site">
+                                <small class="text-muted">A unique name for this deployment</small>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Selected Template</label>
+                                <input type="text" class="form-control" id="selectedTemplateName" readonly>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Environment Variables (Optional)</label>
+                        <div id="envVars">
+                            <div class="row mb-2">
+                                <div class="col-5">
+                                    <input type="text" class="form-control" placeholder="Variable name" name="env_key[]">
+                                </div>
+                                <div class="col-5">
+                                    <input type="text" class="form-control" placeholder="Value" name="env_value[]">
+                                </div>
+                                <div class="col-2">
+                                    <button type="button" class="btn btn-outline-primary w-100" onclick="addEnvVar()">
+                                        <i class="fas fa-plus"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <small class="text-muted">Add custom environment variables for your deployment</small>
+                    </div>
+                </div>
+
+                <div class="table-card" id="submitSection" style="display: none;">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h5 class="mb-1">Ready to Deploy</h5>
+                            <small class="text-muted">Your application will be deployed to your environment</small>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-lg">
+                            <i class="fas fa-rocket me-2"></i>Deploy Now
+                        </button>
+                    </div>
+                </div>
+            </form>
+        <% } %>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/socket.io/socket.io.js"></script>
+
+    <!-- Deployment Progress Modal -->
+    <div class="modal fade" id="deploymentModal" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-body text-center py-5">
+                    <div id="deploymentSpinner">
+                        <div class="spinner-border text-primary mb-4" style="width: 4rem; height: 4rem;" role="status">
+                            <span class="visually-hidden">Deploying...</span>
+                        </div>
+                        <h5 id="deploymentStatus">Deploying Application...</h5>
+                        <p class="text-muted mb-3" id="deploymentMessage">Please wait while we set up your container</p>
+                        <div class="progress" style="height: 10px;">
+                            <div class="progress-bar progress-bar-striped progress-bar-animated" id="deploymentProgress" style="width: 0%"></div>
+                        </div>
+                    </div>
+                    <div id="deploymentSuccess" style="display: none;">
+                        <i class="fas fa-check-circle fa-5x text-success mb-4"></i>
+                        <h5>Deployment Successful!</h5>
+                        <p class="text-muted">Your application is now running</p>
+                        <a href="/client/monitoring/containers" class="btn btn-success">View Containers</a>
+                    </div>
+                    <div id="deploymentError" style="display: none;">
+                        <i class="fas fa-times-circle fa-5x text-danger mb-4"></i>
+                        <h5>Deployment Failed</h5>
+                        <p class="text-muted" id="deploymentErrorMessage">An error occurred during deployment</p>
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Socket.io for real-time deployment updates
+        const socket = io();
+        const deploymentModal = new bootstrap.Modal(document.getElementById('deploymentModal'));
+        let currentDeploymentId = null;
+
+        <% if (environment && environment.id) { %>
+        socket.emit('join:environment', <%= environment.id %>);
+
+        socket.on('deployment:status', (data) => {
+            if (currentDeploymentId && data.deploymentId) {
+                const progressBar = document.getElementById('deploymentProgress');
+                const statusText = document.getElementById('deploymentStatus');
+                const messageText = document.getElementById('deploymentMessage');
+
+                progressBar.style.width = data.progress + '%';
+                statusText.textContent = data.status === 'completed' ? 'Deployment Complete!' : 'Deploying...';
+                messageText.textContent = data.message || 'Processing...';
+
+                if (data.status === 'completed' || data.status === 'running') {
+                    document.getElementById('deploymentSpinner').style.display = 'none';
+                    document.getElementById('deploymentSuccess').style.display = 'block';
+                } else if (data.status === 'failed') {
+                    document.getElementById('deploymentSpinner').style.display = 'none';
+                    document.getElementById('deploymentError').style.display = 'block';
+                    document.getElementById('deploymentErrorMessage').textContent = data.message || 'Deployment failed';
+                }
+            }
+        });
+        <% } %>
+
+        function selectTemplate(id, name) {
+            // Remove previous selection
+            document.querySelectorAll('.template-card').forEach(card => {
+                card.classList.remove('selected');
+            });
+
+            // Add selection to clicked card
+            document.getElementById('template-' + id).classList.add('selected');
+
+            // Update hidden field and display
+            document.getElementById('templateId').value = id;
+            document.getElementById('selectedTemplateName').value = name;
+
+            // Show config section
+            document.getElementById('configSection').style.display = 'block';
+            document.getElementById('submitSection').style.display = 'block';
+
+            // Auto-generate deployment name
+            const slug = name.toLowerCase().replace(/[^a-z0-9]/g, '-');
+            document.getElementById('deploymentName').value = slug + '-' + Date.now().toString().slice(-6);
+        }
+
+        function addEnvVar() {
+            const container = document.getElementById('envVars');
+            const row = document.createElement('div');
+            row.className = 'row mb-2';
+            row.innerHTML = `
+                <div class="col-5">
+                    <input type="text" class="form-control" placeholder="Variable name" name="env_key[]">
+                </div>
+                <div class="col-5">
+                    <input type="text" class="form-control" placeholder="Value" name="env_value[]">
+                </div>
+                <div class="col-2">
+                    <button type="button" class="btn btn-outline-danger w-100" onclick="this.closest('.row').remove()">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </div>
+            `;
+            container.appendChild(row);
+        }
+
+        // Form submission with loading modal
+        document.getElementById('deployForm')?.addEventListener('submit', function(e) {
+            const templateId = document.getElementById('templateId').value;
+            const deploymentName = document.getElementById('deploymentName').value;
+
+            if (!templateId) {
+                e.preventDefault();
+                alert('Please select a template first');
+                return;
+            }
+
+            if (!deploymentName.trim()) {
+                e.preventDefault();
+                alert('Please enter a deployment name');
+                return;
+            }
+
+            // Show deployment modal
+            deploymentModal.show();
+
+            // Simulate progress (actual progress would come from socket)
+            let progress = 0;
+            const progressInterval = setInterval(() => {
+                progress += Math.random() * 15;
+                if (progress > 90) progress = 90;
+                document.getElementById('deploymentProgress').style.width = progress + '%';
+            }, 500);
+
+            // Clear interval after 10 seconds (form will submit and redirect)
+            setTimeout(() => clearInterval(progressInterval), 10000);
+        });
+    </script>
+</body>
+</html>

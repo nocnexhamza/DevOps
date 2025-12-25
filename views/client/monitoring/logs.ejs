@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Code0.space Client Area</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #0066ff;
+            --secondary: #00d4ff;
+            --sidebar-bg: #1a1a2e;
+            --sidebar-hover: #2d2d44;
+        }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f8f9fa; }
+        .sidebar { position: fixed; top: 0; left: 0; height: 100vh; width: 200px; background: var(--sidebar-bg); color: white; overflow-y: auto; z-index: 1000; }
+        .sidebar-header { padding: 20px; background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%); text-align: center; }
+        .sidebar-menu { padding: 20px 0; }
+        .menu-item { padding: 12px 20px; color: #aaa; text-decoration: none; display: flex; align-items: center; transition: all 0.3s; }
+        .menu-item:hover, .menu-item.active { background: var(--sidebar-hover); color: white; border-left: 4px solid var(--primary); }
+        .menu-item i { width: 30px; margin-right: 10px; }
+        .main-content { margin-left: 200px; padding: 20px; min-height: 100vh; }
+        .top-bar { background: white; padding: 15px 20px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; }
+        .table-card { background: white; border-radius: 15px; padding: 25px; box-shadow: 0 2px 15px rgba(0,0,0,0.1); }
+        .log-container {
+            background: #1a1a2e;
+            color: #00ff00;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            padding: 20px;
+            border-radius: 10px;
+            height: 500px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        .log-line { margin-bottom: 2px; }
+        .log-line.error { color: #ff6b6b; }
+        .log-line.warn { color: #ffd93d; }
+        .log-line.info { color: #6bceff; }
+    </style>
+</head>
+<body>
+    <%- include('../partials/client-sidebar') %>
+
+    <div class="main-content">
+        <div class="top-bar">
+            <div>
+                <h4 class="mb-0"><i class="fas fa-file-alt me-2 text-primary"></i>Container Logs</h4>
+                <small class="text-muted"><%= container.container_name %></small>
+            </div>
+            <div>
+                <span class="badge bg-secondary me-2" id="connectionStatus">
+                    <i class="fas fa-circle me-1" style="font-size:6px;"></i>Connecting...
+                </span>
+                <a href="/client/monitoring/containers" class="btn btn-outline-secondary me-2">
+                    <i class="fas fa-arrow-left"></i> Back
+                </a>
+                <button class="btn btn-success me-1" id="streamBtn" onclick="toggleStream()">
+                    <i class="fas fa-play"></i> Live Stream
+                </button>
+                <button class="btn btn-outline-info me-1" onclick="downloadLogs()" title="Download Logs">
+                    <i class="fas fa-download"></i>
+                </button>
+                <button class="btn btn-outline-danger me-1" onclick="clearLogs()" title="Clear Display">
+                    <i class="fas fa-eraser"></i>
+                </button>
+                <button class="btn btn-primary" onclick="refreshLogs()">
+                    <i class="fas fa-sync"></i> Refresh
+                </button>
+            </div>
+        </div>
+
+        <div class="table-card">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <span class="badge bg-primary me-2"><%= container.image %></span>
+                    <span class="badge bg-<%= container.status === 'running' ? 'success' : 'danger' %>">
+                        <%= container.status %>
+                    </span>
+                </div>
+                <div>
+                    <select class="form-select form-select-sm" style="width: auto; display: inline-block;" id="logTail">
+                        <option value="100">Last 100 lines</option>
+                        <option value="500">Last 500 lines</option>
+                        <option value="1000">Last 1000 lines</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="log-container" id="logOutput">
+<%= logs %>
+            </div>
+
+            <div class="mt-3 text-muted small">
+                <i class="fas fa-info-circle me-1"></i>
+                Logs are refreshed on demand. Click "Refresh" to fetch latest logs.
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/socket.io/socket.io.js"></script>
+
+    <script>
+        const socket = io();
+        const logContainer = document.getElementById('logOutput');
+        const containerId = '<%= container.portainer_container_id || container.id %>';
+        let isStreaming = false;
+        let refreshBtn = document.querySelector('.btn-primary');
+
+        // Connect to socket and join log stream
+        socket.on('connect', () => {
+            console.log('Connected to log stream');
+            updateStreamStatus(true);
+        });
+
+        socket.on('disconnect', () => {
+            console.log('Disconnected from log stream');
+            updateStreamStatus(false);
+        });
+
+        // Listen for real-time logs
+        socket.on('logs:data', (data) => {
+            if (data.containerId === containerId) {
+                appendLogs(data.logs);
+            }
+        });
+
+        function startLogStream() {
+            socket.emit('logs:start', { containerId: containerId, envId: <%= container.environment_id || 0 %> });
+            isStreaming = true;
+            updateStreamButton();
+        }
+
+        function stopLogStream() {
+            socket.emit('logs:stop', { containerId: containerId });
+            isStreaming = false;
+            updateStreamButton();
+        }
+
+        function toggleStream() {
+            if (isStreaming) {
+                stopLogStream();
+            } else {
+                startLogStream();
+            }
+        }
+
+        function updateStreamButton() {
+            const streamBtn = document.getElementById('streamBtn');
+            if (streamBtn) {
+                if (isStreaming) {
+                    streamBtn.innerHTML = '<i class="fas fa-pause"></i> Pause Stream';
+                    streamBtn.classList.remove('btn-success');
+                    streamBtn.classList.add('btn-warning');
+                } else {
+                    streamBtn.innerHTML = '<i class="fas fa-play"></i> Live Stream';
+                    streamBtn.classList.remove('btn-warning');
+                    streamBtn.classList.add('btn-success');
+                }
+            }
+        }
+
+        function updateStreamStatus(connected) {
+            const statusBadge = document.getElementById('connectionStatus');
+            if (statusBadge) {
+                if (connected) {
+                    statusBadge.className = 'badge bg-success';
+                    statusBadge.innerHTML = '<i class="fas fa-circle me-1" style="font-size:6px;"></i>Connected';
+                } else {
+                    statusBadge.className = 'badge bg-danger';
+                    statusBadge.innerHTML = '<i class="fas fa-circle me-1" style="font-size:6px;"></i>Disconnected';
+                }
+            }
+        }
+
+        function appendLogs(newLogs) {
+            const lines = newLogs.split('\n');
+            lines.forEach(line => {
+                if (line.trim()) {
+                    const logLine = document.createElement('div');
+                    logLine.className = 'log-line';
+                    if (line.toLowerCase().includes('error')) logLine.classList.add('error');
+                    else if (line.toLowerCase().includes('warn')) logLine.classList.add('warn');
+                    else if (line.toLowerCase().includes('info')) logLine.classList.add('info');
+                    logLine.textContent = line;
+                    logContainer.appendChild(logLine);
+                }
+            });
+            // Auto-scroll to bottom
+            logContainer.scrollTop = logContainer.scrollHeight;
+        }
+
+        function refreshLogs() {
+            refreshBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Loading...';
+            refreshBtn.disabled = true;
+            location.reload();
+        }
+
+        function clearLogs() {
+            logContainer.innerHTML = '';
+        }
+
+        function downloadLogs() {
+            const logs = logContainer.innerText;
+            const blob = new Blob([logs], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'container-logs-' + new Date().toISOString().slice(0,10) + '.txt';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        // Auto-scroll to bottom on load
+        logContainer.scrollTop = logContainer.scrollHeight;
+
+        // Update tail selection
+        document.getElementById('logTail').addEventListener('change', function() {
+            const tail = this.value;
+            const url = new URL(window.location.href);
+            url.searchParams.set('tail', tail);
+            window.location.href = url.toString();
+        });
+    </script>
+</body>
+</html>

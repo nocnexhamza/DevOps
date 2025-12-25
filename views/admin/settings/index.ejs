@@ -416,6 +416,95 @@
 
                 <!-- System Tab -->
                 <div class="tab-pane fade" id="system" role="tabpanel">
+                    <!-- Rate Limiting Settings -->
+                    <div class="settings-card">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <h5><i class="fas fa-tachometer-alt text-primary me-2"></i>Rate Limiting</h5>
+                            <div class="form-check form-switch mb-0">
+                                <input class="form-check-input" type="checkbox" id="rateLimitEnabled"
+                                    <%= settings.rate_limit_enabled !== 'false' ? 'checked' : '' %>>
+                                <label class="form-check-label" for="rateLimitEnabled">Enable Rate Limiting</label>
+                            </div>
+                        </div>
+                        <div class="card-body p-3" id="rateLimitSettings">
+                            <div class="alert alert-info mb-3">
+                                <i class="fas fa-info-circle me-2"></i>
+                                Rate limiting protects your site from abuse by limiting requests per IP address.
+                                <strong>Changes take effect after server restart.</strong>
+                            </div>
+                            <form id="rateLimitForm">
+                                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <div class="card border-0 bg-light p-3">
+                                            <h6 class="mb-3"><i class="fas fa-globe text-primary me-2"></i>General Requests</h6>
+                                            <div class="row g-2">
+                                                <div class="col-6">
+                                                    <label class="form-label">Max Requests</label>
+                                                    <input type="number" class="form-control" name="rate_limit_general_max"
+                                                        value="<%= settings.rate_limit_general_max || '100' %>" min="10" max="10000">
+                                                    <small class="text-muted">Per time window</small>
+                                                </div>
+                                                <div class="col-6">
+                                                    <label class="form-label">Time Window</label>
+                                                    <div class="input-group">
+                                                        <input type="number" class="form-control" name="rate_limit_general_window"
+                                                            value="<%= settings.rate_limit_general_window || '15' %>" min="1" max="1440">
+                                                        <span class="input-group-text">min</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="mt-2">
+                                                <small class="text-muted">
+                                                    Current: <strong><%= settings.rate_limit_general_max || '100' %></strong> requests per
+                                                    <strong><%= settings.rate_limit_general_window || '15' %></strong> minutes
+                                                </small>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="card border-0 bg-light p-3">
+                                            <h6 class="mb-3"><i class="fas fa-sign-in-alt text-warning me-2"></i>Login Attempts</h6>
+                                            <div class="row g-2">
+                                                <div class="col-6">
+                                                    <label class="form-label">Max Attempts</label>
+                                                    <input type="number" class="form-control" name="rate_limit_auth_max"
+                                                        value="<%= settings.rate_limit_auth_max || '10' %>" min="3" max="100">
+                                                    <small class="text-muted">Per time window</small>
+                                                </div>
+                                                <div class="col-6">
+                                                    <label class="form-label">Time Window</label>
+                                                    <div class="input-group">
+                                                        <input type="number" class="form-control" name="rate_limit_auth_window"
+                                                            value="<%= settings.rate_limit_auth_window || '15' %>" min="1" max="1440">
+                                                        <span class="input-group-text">min</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="mt-2">
+                                                <small class="text-muted">
+                                                    Current: <strong><%= settings.rate_limit_auth_max || '10' %></strong> attempts per
+                                                    <strong><%= settings.rate_limit_auth_window || '15' %></strong> minutes
+                                                </small>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-12">
+                                        <label class="form-label">Block Message</label>
+                                        <input type="text" class="form-control" name="rate_limit_message"
+                                            value="<%= settings.rate_limit_message || 'Too many requests from this IP, please try again later.' %>">
+                                        <small class="text-muted">Message shown when rate limit is exceeded</small>
+                                    </div>
+                                </div>
+                                <div class="d-flex justify-content-end mt-3">
+                                    <button type="submit" class="btn btn-primary">
+                                        <i class="fas fa-save me-2"></i>Save Rate Limit Settings
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+
                     <div class="row">
                         <div class="col-lg-6">
                             <div class="settings-card">
@@ -447,7 +536,7 @@
                         <div class="col-lg-6">
                             <div class="settings-card">
                                 <div class="card-header">
-                                    <h5><i class="fas fa-shield-alt text-primary me-2"></i>Security</h5>
+                                    <h5><i class="fas fa-shield-alt text-primary me-2"></i>Security Status</h5>
                                 </div>
                                 <div class="card-body">
                                     <div class="setting-item">
@@ -459,7 +548,9 @@
                                     <div class="setting-item">
                                         <div class="setting-info">
                                             <h6>Rate Limiting</h6>
-                                            <span class="badge bg-success">Enabled</span>
+                                            <span class="badge <%= settings.rate_limit_enabled !== 'false' ? 'bg-success' : 'bg-danger' %>" id="rateLimitBadge">
+                                                <%= settings.rate_limit_enabled !== 'false' ? 'Enabled' : 'Disabled' %>
+                                            </span>
                                         </div>
                                     </div>
                                     <div class="setting-item">
@@ -582,6 +673,60 @@
             document.body.appendChild(toast);
             setTimeout(() => toast.remove(), 3000);
         }
+
+        // Rate Limit Form
+        document.getElementById('rateLimitForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const formData = new FormData(this);
+            const data = {};
+            formData.forEach((value, key) => {
+                if (key !== '_csrf') data[key] = value;
+            });
+
+            // Add enabled state
+            data.rate_limit_enabled = document.getElementById('rateLimitEnabled').checked ? 'true' : 'false';
+
+            try {
+                for (const [key, value] of Object.entries(data)) {
+                    await fetch('/admin/settings/update', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRF-Token': csrfToken
+                        },
+                        body: JSON.stringify({ key, value })
+                    });
+                }
+                showToast('Rate limit settings saved! Restart server to apply changes.', 'success');
+            } catch (error) {
+                console.error('Error:', error);
+                showToast('Error saving rate limit settings', 'danger');
+            }
+        });
+
+        // Rate Limit Enable/Disable Toggle
+        document.getElementById('rateLimitEnabled').addEventListener('change', async function() {
+            const enabled = this.checked;
+            const badge = document.getElementById('rateLimitBadge');
+
+            try {
+                await fetch('/admin/settings/update', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': csrfToken
+                    },
+                    body: JSON.stringify({ key: 'rate_limit_enabled', value: enabled ? 'true' : 'false' })
+                });
+
+                badge.className = enabled ? 'badge bg-success' : 'badge bg-danger';
+                badge.textContent = enabled ? 'Enabled' : 'Disabled';
+                showToast(`Rate limiting ${enabled ? 'enabled' : 'disabled'}. Restart server to apply.`, 'success');
+            } catch (error) {
+                console.error('Error:', error);
+                showToast('Error updating rate limit status', 'danger');
+            }
+        });
     </script>
 </body>
 </html>

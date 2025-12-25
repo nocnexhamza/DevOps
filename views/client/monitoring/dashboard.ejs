@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Code0.space Client Area</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #0066ff;
+            --secondary: #00d4ff;
+            --sidebar-bg: #1a1a2e;
+            --sidebar-hover: #2d2d44;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f8f9fa;
+        }
+        .sidebar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 100vh;
+            width: 200px;
+            background: var(--sidebar-bg);
+            color: white;
+            overflow-y: auto;
+            z-index: 1000;
+        }
+        .sidebar-header {
+            padding: 20px;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            text-align: center;
+        }
+        .sidebar-menu {
+            padding: 20px 0;
+        }
+        .menu-item {
+            padding: 12px 20px;
+            color: #aaa;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            transition: all 0.3s;
+        }
+        .menu-item:hover, .menu-item.active {
+            background: var(--sidebar-hover);
+            color: white;
+            border-left: 4px solid var(--primary);
+        }
+        .menu-item i {
+            width: 30px;
+            margin-right: 10px;
+        }
+        .main-content {
+            margin-left: 200px;
+            padding: 20px;
+            min-height: 100vh;
+        }
+        .top-bar {
+            background: white;
+            padding: 15px 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .stat-card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 2px 15px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            transition: all 0.3s;
+        }
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 5px 25px rgba(0,102,255,0.2);
+        }
+        .stat-icon {
+            width: 60px;
+            height: 60px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            margin-bottom: 15px;
+        }
+        .table-card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 2px 15px rgba(0,0,0,0.1);
+        }
+        .metric-card {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: white;
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 20px;
+        }
+        .metric-value {
+            font-size: 2rem;
+            font-weight: 700;
+        }
+        .metric-label {
+            font-size: 0.9rem;
+            opacity: 0.8;
+        }
+        .container-card {
+            background: white;
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 15px;
+            border: 1px solid #eee;
+            transition: all 0.2s;
+        }
+        .container-card:hover {
+            border-color: var(--primary);
+            box-shadow: 0 2px 10px rgba(0,102,255,0.1);
+        }
+        .status-badge {
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .status-running { background: rgba(40,167,69,0.1); color: #28a745; }
+        .status-stopped { background: rgba(220,53,69,0.1); color: #dc3545; }
+        .status-paused { background: rgba(255,193,7,0.1); color: #ffc107; }
+        .quick-action-btn {
+            padding: 1rem;
+            border-radius: 12px;
+            text-align: center;
+            transition: all 0.2s;
+            text-decoration: none;
+            display: block;
+            background: #f8f9fa;
+        }
+        .quick-action-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+    </style>
+</head>
+<body>
+    <%- include('../partials/client-sidebar') %>
+
+    <div class="main-content">
+        <!-- Top Bar -->
+        <div class="top-bar">
+            <div>
+                <h4 class="mb-0"><i class="fas fa-chart-line me-2 text-primary"></i>My Environment</h4>
+                <small class="text-muted">Monitor your containers and deployments</small>
+            </div>
+            <div>
+                <img src="https://ui-avatars.com/api/?name=<%= user.name %>&background=0066ff&color=fff"
+                     class="rounded-circle" width="40" height="40" alt="Avatar">
+            </div>
+        </div>
+
+        <!-- Flash Messages -->
+        <% if (typeof success !== 'undefined' && success && success.length > 0) { %>
+            <div class="alert alert-success alert-dismissible fade show">
+                <i class="fas fa-check-circle me-2"></i><%= success %>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        <% } %>
+        <% if (typeof error !== 'undefined' && error && error.length > 0) { %>
+            <div class="alert alert-danger alert-dismissible fade show">
+                <i class="fas fa-exclamation-circle me-2"></i><%= error %>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        <% } %>
+
+        <% if (environment) { %>
+            <!-- Environment Info -->
+            <div class="row mb-4">
+                <div class="col-12">
+                    <div class="stat-card">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h5 class="mb-1"><%= environment.environment_name %></h5>
+                                <span class="badge bg-<%= environment.environment_type === 'production' ? 'danger' : environment.environment_type === 'staging' ? 'warning' : 'info' %>">
+                                    <%= environment.environment_type %>
+                                </span>
+                                <span class="badge bg-<%= environment.status === 'active' ? 'success' : 'secondary' %> ms-1">
+                                    <%= environment.status %>
+                                </span>
+                            </div>
+                            <div class="text-end">
+                                <small class="text-muted">Resource Limits</small>
+                                <div>
+                                    <span class="badge bg-light text-dark me-1"><i class="fas fa-microchip me-1"></i><%= environment.cpu_limit %> CPU</span>
+                                    <span class="badge bg-light text-dark me-1"><i class="fas fa-memory me-1"></i><%= environment.memory_limit %></span>
+                                    <span class="badge bg-light text-dark"><i class="fas fa-hdd me-1"></i><%= environment.storage_limit %></span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stats Cards -->
+            <div class="row">
+                <div class="col-md-3">
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background: rgba(0,102,255,0.1); color: #0066ff;">
+                            <i class="fab fa-docker"></i>
+                        </div>
+                        <h2 class="mb-0"><%= containers.length %></h2>
+                        <p class="text-muted mb-0">Total Containers</p>
+                        <small class="text-success">
+                            <i class="fas fa-check"></i> <%= containers.filter(c => c.State === 'running').length %> Running
+                        </small>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background: rgba(40,167,69,0.1); color: #28a745;">
+                            <i class="fas fa-rocket"></i>
+                        </div>
+                        <h2 class="mb-0"><%= deployments.length %></h2>
+                        <p class="text-muted mb-0">Deployments</p>
+                        <small class="text-success">
+                            <i class="fas fa-check"></i> <%= deployments.filter(d => d.status === 'running').length %> Active
+                        </small>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background: rgba(255,193,7,0.1); color: #ffc107;">
+                            <i class="fas fa-layer-group"></i>
+                        </div>
+                        <h2 class="mb-0"><%= environment.container_limit %></h2>
+                        <p class="text-muted mb-0">Container Limit</p>
+                        <small class="text-muted">
+                            <i class="fas fa-info-circle"></i> <%= environment.container_limit - containers.length %> Available
+                        </small>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background: rgba(0,212,255,0.1); color: #00d4ff;">
+                            <i class="fas fa-bell"></i>
+                        </div>
+                        <h2 class="mb-0"><%= alerts.length %></h2>
+                        <p class="text-muted mb-0">Active Alerts</p>
+                        <% if (alerts.length > 0) { %>
+                            <small class="text-danger">
+                                <i class="fas fa-exclamation-triangle"></i> Needs attention
+                            </small>
+                        <% } else { %>
+                            <small class="text-success">
+                                <i class="fas fa-check"></i> All clear
+                            </small>
+                        <% } %>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row mt-4">
+                <!-- Containers List -->
+                <div class="col-lg-8">
+                    <div class="table-card">
+                        <div class="d-flex justify-content-between align-items-center mb-4">
+                            <h5 class="mb-0">
+                                <i class="fab fa-docker text-primary me-2"></i>My Containers
+                            </h5>
+                            <a href="/client/monitoring/containers" class="btn btn-sm btn-outline-primary">
+                                View All <i class="fas fa-arrow-right ms-1"></i>
+                            </a>
+                        </div>
+
+                        <% if (containers.length > 0) { %>
+                            <% containers.slice(0, 5).forEach(container => { %>
+                                <div class="container-card">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <div>
+                                            <strong><%= container.Names ? container.Names[0].replace('/', '') : container.Id.substring(0, 12) %></strong>
+                                            <br>
+                                            <small class="text-muted"><%= container.Image %></small>
+                                        </div>
+                                        <div class="d-flex align-items-center">
+                                            <span class="status-badge status-<%= container.State %>">
+                                                <i class="fas fa-circle me-1" style="font-size: 8px;"></i>
+                                                <%= container.State %>
+                                            </span>
+                                            <div class="dropdown ms-2">
+                                                <button class="btn btn-sm btn-light" data-bs-toggle="dropdown">
+                                                    <i class="fas fa-ellipsis-v"></i>
+                                                </button>
+                                                <ul class="dropdown-menu dropdown-menu-end">
+                                                    <% if (container.State === 'running') { %>
+                                                        <li>
+                                                            <form action="/client/monitoring/containers/<%= container.Id %>/action" method="POST" style="display:inline;">
+                                                                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                                                <input type="hidden" name="action" value="stop">
+                                                                <button type="submit" class="dropdown-item text-danger">
+                                                                    <i class="fas fa-stop me-2"></i>Stop
+                                                                </button>
+                                                            </form>
+                                                        </li>
+                                                        <li>
+                                                            <form action="/client/monitoring/containers/<%= container.Id %>/action" method="POST" style="display:inline;">
+                                                                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                                                <input type="hidden" name="action" value="restart">
+                                                                <button type="submit" class="dropdown-item text-warning">
+                                                                    <i class="fas fa-sync me-2"></i>Restart
+                                                                </button>
+                                                            </form>
+                                                        </li>
+                                                    <% } else { %>
+                                                        <li>
+                                                            <form action="/client/monitoring/containers/<%= container.Id %>/action" method="POST" style="display:inline;">
+                                                                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                                                <input type="hidden" name="action" value="start">
+                                                                <button type="submit" class="dropdown-item text-success">
+                                                                    <i class="fas fa-play me-2"></i>Start
+                                                                </button>
+                                                            </form>
+                                                        </li>
+                                                    <% } %>
+                                                    <li><hr class="dropdown-divider"></li>
+                                                    <li>
+                                                        <a href="/client/monitoring/containers/<%= container.Id %>/logs" class="dropdown-item">
+                                                            <i class="fas fa-file-alt me-2"></i>View Logs
+                                                        </a>
+                                                    </li>
+                                                </ul>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            <% }); %>
+                        <% } else { %>
+                            <div class="text-center py-5">
+                                <i class="fab fa-docker fa-3x text-muted mb-3"></i>
+                                <p class="text-muted">No containers yet</p>
+                                <a href="/client/monitoring/deploy" class="btn btn-primary">
+                                    <i class="fas fa-plus me-2"></i>Deploy First Container
+                                </a>
+                            </div>
+                        <% } %>
+                    </div>
+                </div>
+
+                <!-- Quick Actions & Alerts -->
+                <div class="col-lg-4">
+                    <!-- Quick Actions -->
+                    <div class="table-card mb-4">
+                        <h5 class="mb-4">
+                            <i class="fas fa-bolt text-warning me-2"></i>Quick Actions
+                        </h5>
+                        <div class="row g-3">
+                            <div class="col-6">
+                                <a href="/client/monitoring/deploy" class="quick-action-btn">
+                                    <i class="fas fa-plus-circle text-primary fa-2x mb-2"></i>
+                                    <div class="small">New Deploy</div>
+                                </a>
+                            </div>
+                            <div class="col-6">
+                                <a href="/client/monitoring/containers" class="quick-action-btn">
+                                    <i class="fab fa-docker text-info fa-2x mb-2"></i>
+                                    <div class="small">Containers</div>
+                                </a>
+                            </div>
+                            <div class="col-6">
+                                <a href="/client/monitoring/deployments" class="quick-action-btn">
+                                    <i class="fas fa-rocket text-success fa-2x mb-2"></i>
+                                    <div class="small">Deployments</div>
+                                </a>
+                            </div>
+                            <div class="col-6">
+                                <a href="/client/monitoring/metrics" class="quick-action-btn">
+                                    <i class="fas fa-chart-area text-purple fa-2x mb-2"></i>
+                                    <div class="small">Metrics</div>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Active Alerts -->
+                    <div class="table-card">
+                        <h5 class="mb-4">
+                            <i class="fas fa-bell text-danger me-2"></i>Active Alerts
+                        </h5>
+                        <% if (alerts.length > 0) { %>
+                            <% alerts.slice(0, 3).forEach(alert => { %>
+                                <div class="d-flex align-items-start mb-3 pb-3 border-bottom">
+                                    <div class="me-3">
+                                        <i class="fas fa-exclamation-triangle text-<%= alert.severity === 'critical' ? 'danger' : 'warning' %>"></i>
+                                    </div>
+                                    <div class="flex-grow-1">
+                                        <strong><%= alert.rule_name %></strong>
+                                        <br>
+                                        <small class="text-muted">
+                                            <%= new Date(alert.triggered_at).toLocaleString() %>
+                                        </small>
+                                    </div>
+                                    <span class="badge bg-<%= alert.severity === 'critical' ? 'danger' : 'warning' %>">
+                                        <%= alert.severity %>
+                                    </span>
+                                </div>
+                            <% }); %>
+                        <% } else { %>
+                            <div class="text-center py-4">
+                                <i class="fas fa-check-circle fa-3x text-success mb-3"></i>
+                                <p class="text-muted mb-0">No active alerts</p>
+                            </div>
+                        <% } %>
+                    </div>
+                </div>
+            </div>
+
+        <% } else { %>
+            <!-- No Environment Assigned -->
+            <div class="row">
+                <div class="col-12">
+                    <div class="table-card text-center py-5">
+                        <i class="fas fa-cloud fa-4x text-muted mb-4"></i>
+                        <h4>No Environment Assigned</h4>
+                        <p class="text-muted mb-4">
+                            You don't have a monitoring environment set up yet.<br>
+                            Please contact support to get started with container deployments.
+                        </p>
+                        <a href="/client/tickets/new" class="btn btn-primary">
+                            <i class="fas fa-ticket-alt me-2"></i>Contact Support
+                        </a>
+                    </div>
+                </div>
+            </div>
+        <% } %>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/socket.io/socket.io.js"></script>
+
+    <!-- Confirmation Modal -->
+    <div class="modal fade" id="confirmModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header border-0">
+                    <h5 class="modal-title" id="confirmModalTitle">Confirm Action</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body text-center py-4">
+                    <div id="confirmModalIcon" class="mb-3">
+                        <i class="fas fa-exclamation-triangle fa-3x text-warning"></i>
+                    </div>
+                    <p id="confirmModalMessage" class="mb-0">Are you sure?</p>
+                </div>
+                <div class="modal-footer border-0 justify-content-center">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-primary" id="confirmModalBtn">Confirm</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 9999; justify-content: center; align-items: center;">
+        <div class="text-center text-white">
+            <div class="spinner-border text-light mb-3" style="width: 3rem; height: 3rem;" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+            <div id="loadingMessage">Processing...</div>
+        </div>
+    </div>
+
+    <!-- Real-time Status Indicator -->
+    <div id="connectionStatus" class="position-fixed" style="bottom: 20px; right: 20px; z-index: 1000;">
+        <span class="badge bg-secondary" id="socketStatus">
+            <i class="fas fa-circle me-1" style="font-size: 8px;"></i>Connecting...
+        </span>
+    </div>
+
+    <script>
+        // Socket.io connection for real-time updates
+        const socket = io();
+        const statusBadge = document.getElementById('socketStatus');
+
+        socket.on('connect', () => {
+            statusBadge.className = 'badge bg-success';
+            statusBadge.innerHTML = '<i class="fas fa-circle me-1" style="font-size: 8px;"></i>Live';
+            <% if (environment && environment.id) { %>
+            socket.emit('join:environment', <%= environment.id %>);
+            <% } %>
+        });
+
+        socket.on('disconnect', () => {
+            statusBadge.className = 'badge bg-danger';
+            statusBadge.innerHTML = '<i class="fas fa-circle me-1" style="font-size: 8px;"></i>Disconnected';
+        });
+
+        // Listen for container status updates
+        socket.on('container:status', (data) => {
+            console.log('Container status update:', data);
+            showToast('info', 'Container status updated');
+            setTimeout(() => location.reload(), 1500);
+        });
+
+        // Listen for deployment updates
+        socket.on('deployment:status', (data) => {
+            console.log('Deployment status:', data);
+            if (data.status === 'completed') {
+                showToast('success', 'Deployment completed successfully!');
+                setTimeout(() => location.reload(), 1500);
+            } else if (data.status === 'failed') {
+                showToast('error', 'Deployment failed: ' + data.message);
+            }
+        });
+
+        // Listen for alerts
+        socket.on('alert:new', (data) => {
+            showToast('warning', 'New alert: ' + data.alert.rule_name);
+        });
+
+        // Confirmation Modal
+        const confirmModal = new bootstrap.Modal(document.getElementById('confirmModal'));
+        let pendingForm = null;
+
+        function showConfirmation(form, action, name) {
+            pendingForm = form;
+            const modalTitle = document.getElementById('confirmModalTitle');
+            const modalMessage = document.getElementById('confirmModalMessage');
+            const modalIcon = document.getElementById('confirmModalIcon');
+            const modalBtn = document.getElementById('confirmModalBtn');
+
+            switch(action) {
+                case 'stop':
+                    modalTitle.textContent = 'Stop Container';
+                    modalMessage.textContent = `Stop "${name}"? This will interrupt running processes.`;
+                    modalIcon.innerHTML = '<i class="fas fa-stop-circle fa-3x text-danger"></i>';
+                    modalBtn.className = 'btn btn-danger';
+                    break;
+                case 'restart':
+                    modalTitle.textContent = 'Restart Container';
+                    modalMessage.textContent = `Restart "${name}"?`;
+                    modalIcon.innerHTML = '<i class="fas fa-sync fa-3x text-warning"></i>';
+                    modalBtn.className = 'btn btn-warning';
+                    break;
+                case 'start':
+                    modalTitle.textContent = 'Start Container';
+                    modalMessage.textContent = `Start "${name}"?`;
+                    modalIcon.innerHTML = '<i class="fas fa-play-circle fa-3x text-success"></i>';
+                    modalBtn.className = 'btn btn-success';
+                    break;
+            }
+            confirmModal.show();
+        }
+
+        document.getElementById('confirmModalBtn').addEventListener('click', () => {
+            if (pendingForm) {
+                confirmModal.hide();
+                showLoading('Processing...');
+                pendingForm.submit();
+            }
+        });
+
+        function showLoading(msg) {
+            document.getElementById('loadingMessage').textContent = msg;
+            document.getElementById('loadingOverlay').style.display = 'flex';
+        }
+
+        function hideLoading() {
+            document.getElementById('loadingOverlay').style.display = 'none';
+        }
+
+        function showToast(type, message) {
+            const colors = { success: 'alert-success', error: 'alert-danger', warning: 'alert-warning', info: 'alert-info' };
+            const icons = { success: 'fa-check-circle', error: 'fa-exclamation-circle', warning: 'fa-exclamation-triangle', info: 'fa-info-circle' };
+            const toast = document.createElement('div');
+            toast.className = `alert ${colors[type]} alert-dismissible fade show position-fixed`;
+            toast.style.cssText = 'top: 20px; right: 20px; z-index: 10000; min-width: 300px;';
+            toast.innerHTML = `<i class="fas ${icons[type]} me-2"></i>${message}<button type="button" class="btn-close" data-bs-dismiss="alert"></button>`;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 5000);
+        }
+
+        // Intercept dropdown form submissions
+        document.querySelectorAll('.dropdown-menu form').forEach(form => {
+            form.addEventListener('submit', function(e) {
+                e.preventDefault();
+                const action = this.querySelector('input[name="action"]').value;
+                const containerCard = this.closest('.container-card');
+                const name = containerCard.querySelector('strong').textContent;
+                showConfirmation(this, action, name);
+            });
+        });
+    </script>
+</body>
+</html>

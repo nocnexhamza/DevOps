@@ -2537,6 +2537,194 @@ const adminController = {
             req.flash('error', 'Error connecting to server');
             res.redirect('/admin/servers');
         }
+    },
+
+    // Server New - Show form to add new server
+    serverNew: async (req, res) => {
+        try {
+            const [clients] = await db.query("SELECT id, full_name, email FROM users WHERE role = 'client' ORDER BY full_name");
+
+            res.render('admin/servers/form', {
+                pageTitle: 'Add Server',
+                activePage: 'servers',
+                server: null,
+                clients,
+                isEdit: false
+            });
+        } catch (error) {
+            console.error(error);
+            req.flash('error', 'Error loading form');
+            res.redirect('/admin/servers');
+        }
+    },
+
+    // Server Create - Add new server
+    serverCreate: async (req, res) => {
+        try {
+            const {
+                user_id, name, hostname, port, username, password,
+                private_key, auth_type, server_type, os_type, status, notes
+            } = req.body;
+
+            await db.query(`
+                INSERT INTO client_servers
+                (user_id, name, hostname, port, username, password_encrypted, ssh_key, auth_method, server_type, os_type, status, notes, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
+            `, [
+                user_id, name, hostname, port || 22, username,
+                password || null, private_key || null, auth_type || 'password',
+                server_type || 'vps', os_type || null, status || 'active', notes || null
+            ]);
+
+            await logActivity(req.session.userId, 'server_create', `Server "${name}" created for client #${user_id}`, req.ip, req.get('user-agent'));
+
+            req.flash('success', 'Server added successfully');
+            res.redirect('/admin/servers');
+        } catch (error) {
+            console.error(error);
+            req.flash('error', 'Error creating server');
+            res.redirect('/admin/servers/new');
+        }
+    },
+
+    // Server Edit - Show edit form
+    serverEdit: async (req, res) => {
+        try {
+            const [servers] = await db.query('SELECT * FROM client_servers WHERE id = ?', [req.params.id]);
+
+            if (servers.length === 0) {
+                req.flash('error', 'Server not found');
+                return res.redirect('/admin/servers');
+            }
+
+            const [clients] = await db.query("SELECT id, full_name, email FROM users WHERE role = 'client' ORDER BY full_name");
+
+            res.render('admin/servers/form', {
+                pageTitle: 'Edit Server',
+                activePage: 'servers',
+                server: servers[0],
+                clients,
+                isEdit: true
+            });
+        } catch (error) {
+            console.error(error);
+            req.flash('error', 'Error loading server');
+            res.redirect('/admin/servers');
+        }
+    },
+
+    // Server Update - Update server details
+    serverUpdate: async (req, res) => {
+        try {
+            const serverId = req.params.id;
+            const {
+                user_id, name, hostname, port, username, password,
+                private_key, auth_type, server_type, os_type, status, notes
+            } = req.body;
+
+            // Check if server exists
+            const [existing] = await db.query('SELECT * FROM client_servers WHERE id = ?', [serverId]);
+            if (existing.length === 0) {
+                req.flash('error', 'Server not found');
+                return res.redirect('/admin/servers');
+            }
+
+            // Build update query - only update password/key if provided
+            let updateQuery = `
+                UPDATE client_servers SET
+                    user_id = ?, name = ?, hostname = ?, port = ?, username = ?,
+                    auth_method = ?, server_type = ?, os_type = ?, status = ?, notes = ?, updated_at = NOW()
+            `;
+            let params = [user_id, name, hostname, port || 22, username, auth_type, server_type, os_type, status, notes];
+
+            // Only update password if provided
+            if (password && password.trim()) {
+                updateQuery = `
+                    UPDATE client_servers SET
+                        user_id = ?, name = ?, hostname = ?, port = ?, username = ?, password_encrypted = ?,
+                        auth_method = ?, server_type = ?, os_type = ?, status = ?, notes = ?, updated_at = NOW()
+                `;
+                params = [user_id, name, hostname, port || 22, username, password, auth_type, server_type, os_type, status, notes];
+            }
+
+            // Only update private key if provided
+            if (private_key && private_key.trim()) {
+                updateQuery = `
+                    UPDATE client_servers SET
+                        user_id = ?, name = ?, hostname = ?, port = ?, username = ?, ssh_key = ?,
+                        auth_method = ?, server_type = ?, os_type = ?, status = ?, notes = ?, updated_at = NOW()
+                `;
+                params = [user_id, name, hostname, port || 22, username, private_key, auth_type, server_type, os_type, status, notes];
+            }
+
+            updateQuery += ' WHERE id = ?';
+            params.push(serverId);
+
+            await db.query(updateQuery, params);
+
+            await logActivity(req.session.userId, 'server_update', `Server "${name}" updated`, req.ip, req.get('user-agent'));
+
+            req.flash('success', 'Server updated successfully');
+            res.redirect(`/admin/servers/${serverId}`);
+        } catch (error) {
+            console.error(error);
+            req.flash('error', 'Error updating server');
+            res.redirect(`/admin/servers/${req.params.id}/edit`);
+        }
+    },
+
+    // Server Status - Update server status (enable/disable)
+    serverStatus: async (req, res) => {
+        try {
+            const serverId = req.params.id;
+            const { status } = req.body;
+
+            if (!['active', 'inactive'].includes(status)) {
+                req.flash('error', 'Invalid status');
+                return res.redirect(`/admin/servers/${serverId}`);
+            }
+
+            await db.query('UPDATE client_servers SET status = ?, updated_at = NOW() WHERE id = ?', [status, serverId]);
+
+            await logActivity(req.session.userId, 'server_status', `Server #${serverId} status changed to ${status}`, req.ip, req.get('user-agent'));
+
+            req.flash('success', `Server ${status === 'active' ? 'enabled' : 'disabled'} successfully`);
+            res.redirect(`/admin/servers/${serverId}`);
+        } catch (error) {
+            console.error(error);
+            req.flash('error', 'Error updating server status');
+            res.redirect(`/admin/servers/${req.params.id}`);
+        }
+    },
+
+    // Server Delete - Delete a server
+    serverDelete: async (req, res) => {
+        try {
+            const serverId = req.params.id;
+
+            // Get server name for logging
+            const [servers] = await db.query('SELECT name FROM client_servers WHERE id = ?', [serverId]);
+            const serverName = servers.length > 0 ? servers[0].name : 'Unknown';
+
+            // Delete connection logs first
+            try {
+                await db.query('DELETE FROM server_connection_logs WHERE server_id = ?', [serverId]);
+            } catch (e) {
+                // Table might not exist
+            }
+
+            // Delete server
+            await db.query('DELETE FROM client_servers WHERE id = ?', [serverId]);
+
+            await logActivity(req.session.userId, 'server_delete', `Server "${serverName}" deleted`, req.ip, req.get('user-agent'));
+
+            req.flash('success', 'Server deleted successfully');
+            res.redirect('/admin/servers');
+        } catch (error) {
+            console.error(error);
+            req.flash('error', 'Error deleting server');
+            res.redirect('/admin/servers');
+        }
     }
 };
 

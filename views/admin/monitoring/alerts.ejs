@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %> - Code0.space Admin</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+    <%- include('../partials/admin-sidebar', { activePage: 'alerts' }) %>
+
+    <div class="main-content">
+        <nav class="navbar navbar-expand-lg navbar-light bg-white shadow-sm mb-4">
+            <div class="container-fluid">
+                <span class="navbar-brand"><i class="fas fa-bell me-2"></i><%= title %></span>
+                <div class="d-flex align-items-center">
+                    <a href="/admin/logout" class="btn btn-outline-danger btn-sm">
+                        <i class="fas fa-sign-out-alt"></i>
+                    </a>
+                </div>
+            </div>
+        </nav>
+
+        <div class="container-fluid">
+            <% if (typeof messages !== 'undefined') { %>
+                <% if (messages.success && messages.success.length > 0) { %>
+                    <div class="alert alert-success alert-dismissible fade show">
+                        <%= messages.success %>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                <% } %>
+                <% if (messages.error && messages.error.length > 0) { %>
+                    <div class="alert alert-danger alert-dismissible fade show">
+                        <%= messages.error %>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                <% } %>
+            <% } %>
+
+            <!-- Active Incidents -->
+            <div class="card shadow-sm border-0 mb-4">
+                <div class="card-header bg-white border-0">
+                    <h5 class="mb-0"><i class="fas fa-exclamation-triangle text-danger me-2"></i>Active Incidents</h5>
+                </div>
+                <div class="card-body">
+                    <% if (incidents && incidents.length > 0) { %>
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Alert</th>
+                                        <th>Severity</th>
+                                        <th>Environment</th>
+                                        <th>Triggered</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <% incidents.forEach(incident => { %>
+                                        <tr class="<%= incident.severity === 'critical' ? 'table-danger' : incident.severity === 'warning' ? 'table-warning' : '' %>">
+                                            <td>
+                                                <strong><%= incident.rule_name %></strong>
+                                                <div class="small">
+                                                    Value: <%= incident.triggered_value %> (threshold: <%= incident.threshold_value %>)
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <span class="badge bg-<%= incident.severity === 'critical' ? 'danger' : incident.severity === 'warning' ? 'warning' : 'info' %>">
+                                                    <%= incident.severity %>
+                                                </span>
+                                            </td>
+                                            <td><%= incident.environment_name || 'Global' %></td>
+                                            <td>
+                                                <%= new Date(incident.triggered_at).toLocaleString() %>
+                                            </td>
+                                            <td>
+                                                <span class="badge bg-<%= incident.status === 'firing' ? 'danger' : incident.status === 'acknowledged' ? 'warning' : 'success' %>">
+                                                    <%= incident.status %>
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <div class="btn-group btn-group-sm">
+                                                    <% if (incident.status === 'firing') { %>
+                                                        <button type="button" class="btn btn-outline-warning" onclick="showAckModal(<%= incident.id %>)">
+                                                            <i class="fas fa-check"></i> Acknowledge
+                                                        </button>
+                                                    <% } %>
+                                                    <button type="button" class="btn btn-outline-success" onclick="showResolveModal(<%= incident.id %>)">
+                                                        <i class="fas fa-check-double"></i> Resolve
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    <% }); %>
+                                </tbody>
+                            </table>
+                        </div>
+                    <% } else { %>
+                        <div class="text-center py-5">
+                            <i class="fas fa-check-circle fa-3x text-success mb-3"></i>
+                            <p class="text-muted">No active incidents</p>
+                        </div>
+                    <% } %>
+                </div>
+            </div>
+
+            <!-- Alert Rules -->
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-white border-0">
+                    <h5 class="mb-0"><i class="fas fa-cog me-2"></i>Alert Rules</h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Rule Name</th>
+                                    <th>Metric</th>
+                                    <th>Condition</th>
+                                    <th>Severity</th>
+                                    <th>Environment</th>
+                                    <th>Active Incidents</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <% if (rules && rules.length > 0) { %>
+                                    <% rules.forEach(rule => { %>
+                                        <tr>
+                                            <td>
+                                                <strong><%= rule.name %></strong>
+                                                <div class="small text-muted"><%= rule.description %></div>
+                                            </td>
+                                            <td><span class="badge bg-secondary"><%= rule.metric_type %></span></td>
+                                            <td>
+                                                <code><%= rule.operator %> <%= rule.threshold %><%= rule.threshold_unit %></code>
+                                                <div class="small text-muted">for <%= rule.duration_seconds %>s</div>
+                                            </td>
+                                            <td>
+                                                <span class="badge bg-<%= rule.severity === 'critical' ? 'danger' : rule.severity === 'warning' ? 'warning' : 'info' %>">
+                                                    <%= rule.severity %>
+                                                </span>
+                                            </td>
+                                            <td><%= rule.environment_name || 'Global' %></td>
+                                            <td>
+                                                <% if (rule.active_incidents > 0) { %>
+                                                    <span class="badge bg-danger"><%= rule.active_incidents %></span>
+                                                <% } else { %>
+                                                    <span class="badge bg-success">0</span>
+                                                <% } %>
+                                            </td>
+                                            <td>
+                                                <% if (rule.is_active) { %>
+                                                    <span class="badge bg-success">Active</span>
+                                                <% } else { %>
+                                                    <span class="badge bg-secondary">Disabled</span>
+                                                <% } %>
+                                            </td>
+                                        </tr>
+                                    <% }); %>
+                                <% } else { %>
+                                    <tr>
+                                        <td colspan="7" class="text-center py-4">
+                                            <p class="text-muted mb-0">No alert rules configured</p>
+                                        </td>
+                                    </tr>
+                                <% } %>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Acknowledge Modal -->
+    <div class="modal fade" id="ackModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form id="ackForm" method="POST">
+                    <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
+                    <div class="modal-header">
+                        <h5 class="modal-title"><i class="fas fa-check me-2"></i>Acknowledge Alert</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label">Notes</label>
+                            <textarea name="notes" class="form-control" rows="3" placeholder="Optional notes about this acknowledgment..."></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-warning">Acknowledge</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Resolve Modal -->
+    <div class="modal fade" id="resolveModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form id="resolveForm" method="POST">
+                    <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
+                    <div class="modal-header">
+                        <h5 class="modal-title"><i class="fas fa-check-double me-2"></i>Resolve Alert</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label">Resolution Notes</label>
+                            <textarea name="notes" class="form-control" rows="3" placeholder="What was done to resolve this issue..."></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-success">Resolve</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function showAckModal(id) {
+            document.getElementById('ackForm').action = '/admin/monitoring/alerts/' + id + '/acknowledge';
+            new bootstrap.Modal(document.getElementById('ackModal')).show();
+        }
+
+        function showResolveModal(id) {
+            document.getElementById('resolveForm').action = '/admin/monitoring/alerts/' + id + '/resolve';
+            new bootstrap.Modal(document.getElementById('resolveModal')).show();
+        }
+    </script>
+</body>
+</html>

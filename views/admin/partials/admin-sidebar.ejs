@@ -72,6 +72,37 @@
             <span>Documents</span>
         </a>
 
+        <div class="menu-section">DevOps</div>
+
+        <a href="/admin/monitoring" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'monitoring' ? 'active' : '' %>">
+            <i class="fas fa-chart-line"></i>
+            <span>Monitoring</span>
+        </a>
+        <a href="/admin/monitoring/environments" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'environments' ? 'active' : '' %>">
+            <i class="fas fa-cloud"></i>
+            <span>Environments</span>
+        </a>
+        <a href="/admin/monitoring/containers" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'containers' ? 'active' : '' %>">
+            <i class="fab fa-docker"></i>
+            <span>Containers</span>
+        </a>
+        <a href="/admin/monitoring/deployments" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'deployments' ? 'active' : '' %>">
+            <i class="fas fa-rocket"></i>
+            <span>Deployments</span>
+        </a>
+        <a href="/admin/monitoring/templates" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'templates' ? 'active' : '' %>">
+            <i class="fas fa-layer-group"></i>
+            <span>Templates</span>
+        </a>
+        <a href="/admin/monitoring/alerts" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'alerts' ? 'active' : '' %>">
+            <i class="fas fa-bell"></i>
+            <span>Alerts</span>
+        </a>
+        <a href="/admin/monitoring/config" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'config' ? 'active' : '' %>">
+            <i class="fas fa-tools"></i>
+            <span>Config</span>
+        </a>
+
         <div class="menu-section">Content</div>
 
         <a href="/admin/blog" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'blog' ? 'active' : '' %>">

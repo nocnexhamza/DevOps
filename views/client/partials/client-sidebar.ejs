@@ -38,6 +38,9 @@
         <a href="/client/servers" class="menu-item <%= pageTitle === 'My Servers' || pageTitle === 'Add Server' || pageTitle === 'Edit Server' || pageTitle.includes('Terminal') ? 'active' : '' %>">
             <i class="fas fa-server"></i> My Servers
         </a>
+        <a href="/client/monitoring" class="menu-item <%= pageTitle.includes('Monitoring') || pageTitle.includes('Environment') || pageTitle.includes('Containers') ? 'active' : '' %>">
+            <i class="fas fa-chart-line"></i> My Environment
+        </a>
         <a href="/client/products" class="menu-item <%= pageTitle === 'Order Products' || pageTitle === 'Shopping Cart' || pageTitle === 'Checkout' ? 'active' : '' %>">
             <i class="fas fa-box"></i> Order Products
         </a>

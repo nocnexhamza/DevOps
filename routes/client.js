@@ -4,6 +4,14 @@ const clientController = require('../controllers/clientController');
 const { isAuthenticated, redirectIfAuthenticated } = require('../middleware/auth');
 const { authLimiter } = require('../middleware/rateLimiter');
 
+// Root client route - redirect to dashboard or login
+router.get('/', (req, res) => {
+    if (req.session && req.session.userId) {
+        return res.redirect('/client/dashboard');
+    }
+    return res.redirect('/client/login');
+});
+
 // Authentication routes
 router.get('/login', redirectIfAuthenticated, clientController.login);
 router.post('/login', authLimiter, clientController.loginPost);
@@ -24,6 +32,7 @@ router.get('/orders/:id', isAuthenticated, clientController.orderDetail);
 // Invoices
 router.get('/invoices', isAuthenticated, clientController.invoices);
 router.get('/invoices/:id', isAuthenticated, clientController.invoiceDetail);
+router.post('/invoices/:id/delete', isAuthenticated, clientController.invoiceDelete);
 
 // Projects
 router.get('/projects', isAuthenticated, clientController.projects);
@@ -66,6 +75,16 @@ router.post('/checkout/place-order', isAuthenticated, clientController.placeOrde
 
 // Return to admin (when impersonating)
 router.get('/return-to-admin', isAuthenticated, clientController.returnToAdmin);
+
+// Monitoring routes
+router.get('/monitoring', isAuthenticated, clientController.monitoringDashboard);
+router.get('/monitoring/containers', isAuthenticated, clientController.monitoringContainers);
+router.post('/monitoring/containers/:id/action', isAuthenticated, clientController.monitoringContainerAction);
+router.get('/monitoring/containers/:id/logs', isAuthenticated, clientController.monitoringContainerLogs);
+router.get('/monitoring/deploy', isAuthenticated, clientController.monitoringDeploy);
+router.post('/monitoring/deploy', isAuthenticated, clientController.monitoringDeployCreate);
+router.get('/monitoring/deployments', isAuthenticated, clientController.monitoringDeployments);
+router.get('/monitoring/metrics', isAuthenticated, clientController.monitoringMetrics);
 
 module.exports = router;
 

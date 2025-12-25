@@ -187,9 +187,9 @@
                     <div class="info-row">
                         <div class="info-label">Auth Method</div>
                         <div class="info-value">
-                            <span class="badge bg-<%= server.auth_type === 'key' ? 'success' : 'primary' %>">
-                                <i class="fas fa-<%= server.auth_type === 'key' ? 'key' : 'lock' %> me-1"></i>
-                                <%= server.auth_type === 'key' ? 'SSH Key' : 'Password' %>
+                            <span class="badge bg-<%= server.auth_method === 'ssh_key' ? 'success' : 'primary' %>">
+                                <i class="fas fa-<%= server.auth_method === 'ssh_key' ? 'key' : 'lock' %> me-1"></i>
+                                <%= server.auth_method === 'ssh_key' ? 'SSH Key' : 'Password' %>
                             </span>
                         </div>
                     </div>

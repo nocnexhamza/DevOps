@@ -401,13 +401,60 @@ const clientController = {
                 return res.redirect('/client/invoices');
             }
 
+            const invoice = invoices[0];
+
+            // Check if invoice is linked to an order and get order items
+            let orderItems = [];
+            const [orders] = await db.query(
+                'SELECT id FROM orders WHERE invoice_id = ? AND user_id = ?',
+                [invoiceId, userId]
+            );
+
+            if (orders.length > 0) {
+                const [items] = await db.query(
+                    'SELECT * FROM order_items WHERE order_id = ?',
+                    [orders[0].id]
+                );
+                orderItems = items;
+            }
+
             res.render('client/invoice-detail', {
                 pageTitle: 'Invoice Details',
-                invoice: invoices[0]
+                invoice,
+                orderItems
             });
         } catch (error) {
             console.error(error);
             req.flash('error', 'Error loading invoice');
+            res.redirect('/client/invoices');
+        }
+    },
+
+    // Delete Invoice
+    invoiceDelete: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const invoiceId = req.params.id;
+
+            // Verify the invoice belongs to the user
+            const [invoices] = await db.query(
+                'SELECT * FROM invoices WHERE id = ? AND user_id = ?',
+                [invoiceId, userId]
+            );
+
+            if (invoices.length === 0) {
+                req.flash('error', 'Invoice not found');
+                return res.redirect('/client/invoices');
+            }
+
+            // Delete the invoice
+            await db.query('DELETE FROM invoices WHERE id = ? AND user_id = ?', [invoiceId, userId]);
+
+            req.flash('success', 'Invoice deleted successfully');
+            res.redirect('/client/invoices');
+        } catch (error) {
+            console.error(error);
+            req.flash('error', 'Error deleting invoice');
             res.redirect('/client/invoices');
         }
     },
@@ -1069,20 +1116,23 @@ const clientController = {
                 return res.redirect('/client/products');
             }
 
-            // Calculate total
-            let total = 0;
+            // Calculate totals
+            let subtotal = 0;
             cart.forEach(item => {
-                total += parseFloat(item.price) * item.quantity;
+                subtotal += parseFloat(item.price) * item.quantity;
             });
+            const tax = 0; // Can be calculated based on tax rules
+            const discount = 0; // Can be applied from coupon codes
+            const total = subtotal + tax - discount;
 
             // Generate order number
             const orderNumber = 'ORD-' + Date.now();
 
             // Create order
             const [orderResult] = await db.query(
-                `INSERT INTO orders (user_id, order_number, total, status, notes, created_at)
-                 VALUES (?, ?, ?, 'pending', ?, NOW())`,
-                [userId, orderNumber, total, notes || null]
+                `INSERT INTO orders (user_id, order_number, subtotal, tax, discount, total, status, notes, created_at)
+                 VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, NOW())`,
+                [userId, orderNumber, subtotal, tax, discount, total, notes || null]
             );
 
             const orderId = orderResult.insertId;
@@ -1090,7 +1140,7 @@ const clientController = {
             // Create order items
             for (const item of cart) {
                 await db.query(
-                    `INSERT INTO order_items (order_id, product_id, product_name, quantity, price, total)
+                    `INSERT INTO order_items (order_id, product_id, product_name, quantity, unit_price, total_price)
                      VALUES (?, ?, ?, ?, ?, ?)`,
                     [orderId, item.product_id, item.name, item.quantity, item.price, parseFloat(item.price) * item.quantity]
                 );
@@ -1099,10 +1149,10 @@ const clientController = {
             // Generate invoice number
             const invoiceNumber = 'INV-' + Date.now();
 
-            // Create invoice
+            // Create invoice (total is auto-calculated as amount + tax)
             const [invoiceResult] = await db.query(
-                `INSERT INTO invoices (user_id, invoice_number, amount, status, due_date, created_at)
-                 VALUES (?, ?, ?, 'unpaid', DATE_ADD(NOW(), INTERVAL 7 DAY), NOW())`,
+                `INSERT INTO invoices (user_id, invoice_number, amount, tax, status, due_date, created_at)
+                 VALUES (?, ?, ?, 0, 'unpaid', DATE_ADD(NOW(), INTERVAL 7 DAY), NOW())`,
                 [userId, invoiceNumber, total]
             );
 
@@ -1152,6 +1202,334 @@ const clientController = {
             console.error('Error returning to admin:', error);
             req.flash('error', 'Error returning to admin');
             res.redirect('/client/dashboard');
+        }
+    },
+
+    // ==================== MONITORING ====================
+
+    // Monitoring Dashboard
+    monitoringDashboard: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+
+            // Get client's environment
+            const [environments] = await db.query(
+                'SELECT * FROM client_environments WHERE client_id = ? AND status = "active" LIMIT 1',
+                [userId]
+            );
+
+            const environment = environments[0] || null;
+            let containers = [];
+            let deployments = [];
+            let alerts = [];
+
+            if (environment) {
+                // Get containers
+                const [containerRows] = await db.query(
+                    'SELECT * FROM client_containers WHERE environment_id = ? ORDER BY container_name',
+                    [environment.id]
+                );
+                containers = containerRows;
+
+                // Get deployments
+                const [deploymentRows] = await db.query(
+                    'SELECT * FROM client_deployments WHERE environment_id = ? ORDER BY created_at DESC',
+                    [environment.id]
+                );
+                deployments = deploymentRows;
+
+                // Get active alerts
+                const [alertRows] = await db.query(`
+                    SELECT mai.*, mar.name as rule_name, mar.severity
+                    FROM monitoring_alert_incidents mai
+                    JOIN monitoring_alert_rules mar ON mai.rule_id = mar.id
+                    WHERE mai.environment_id = ? AND mai.status = 'firing'
+                    ORDER BY mai.triggered_at DESC
+                `, [environment.id]);
+                alerts = alertRows;
+            }
+
+            res.render('client/monitoring/dashboard', {
+                pageTitle: 'Monitoring Dashboard',
+                environment,
+                containers,
+                deployments,
+                alerts
+            });
+        } catch (error) {
+            console.error('Client monitoring dashboard error:', error);
+            req.flash('error', 'Error loading monitoring dashboard');
+            res.redirect('/client/dashboard');
+        }
+    },
+
+    // Monitoring Containers
+    monitoringContainers: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+
+            // Get client's environment
+            const [environments] = await db.query(
+                'SELECT * FROM client_environments WHERE client_id = ? AND status = "active" LIMIT 1',
+                [userId]
+            );
+
+            const environment = environments[0] || null;
+            let containers = [];
+
+            if (environment) {
+                const [containerRows] = await db.query(
+                    'SELECT * FROM client_containers WHERE environment_id = ? ORDER BY container_name',
+                    [environment.id]
+                );
+                containers = containerRows;
+            }
+
+            res.render('client/monitoring/containers', {
+                pageTitle: 'My Containers',
+                environment,
+                containers
+            });
+        } catch (error) {
+            console.error('Client containers error:', error);
+            req.flash('error', 'Error loading containers');
+            res.redirect('/client/monitoring');
+        }
+    },
+
+    // Container Action (start/stop/restart)
+    monitoringContainerAction: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const containerId = req.params.id;
+            const { action } = req.body;
+
+            // Verify container belongs to client
+            const [containers] = await db.query(`
+                SELECT cc.*, ce.client_id
+                FROM client_containers cc
+                JOIN client_environments ce ON cc.environment_id = ce.id
+                WHERE cc.container_id = ? AND ce.client_id = ?
+            `, [containerId, userId]);
+
+            if (containers.length === 0) {
+                req.flash('error', 'Container not found or access denied');
+                return res.redirect('/client/monitoring/containers');
+            }
+
+            // Log the action
+            await logActivity(userId, `container_${action}`, `Container ${action} requested`, req.ip, req.get('user-agent'));
+
+            // Update container status in database (actual Docker action would be done via Portainer)
+            let newStatus = 'running';
+            if (action === 'stop') newStatus = 'stopped';
+            else if (action === 'restart') newStatus = 'restarting';
+
+            await db.query(
+                'UPDATE client_containers SET status = ?, last_status_check = NOW() WHERE container_id = ?',
+                [newStatus, containerId]
+            );
+
+            req.flash('success', `Container ${action} command sent successfully`);
+            res.redirect('/client/monitoring/containers');
+        } catch (error) {
+            console.error('Container action error:', error);
+            req.flash('error', 'Error performing container action');
+            res.redirect('/client/monitoring/containers');
+        }
+    },
+
+    // Container Logs
+    monitoringContainerLogs: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const containerId = req.params.id;
+
+            // Verify container belongs to client
+            const [containers] = await db.query(`
+                SELECT cc.*, ce.client_id
+                FROM client_containers cc
+                JOIN client_environments ce ON cc.environment_id = ce.id
+                WHERE cc.container_id = ? AND ce.client_id = ?
+            `, [containerId, userId]);
+
+            if (containers.length === 0) {
+                req.flash('error', 'Container not found or access denied');
+                return res.redirect('/client/monitoring/containers');
+            }
+
+            const container = containers[0];
+
+            // In production, this would fetch logs from Portainer API
+            const logs = 'Container logs would be streamed here via Portainer API...';
+
+            res.render('client/monitoring/logs', {
+                pageTitle: 'Container Logs',
+                container,
+                logs
+            });
+        } catch (error) {
+            console.error('Container logs error:', error);
+            req.flash('error', 'Error loading container logs');
+            res.redirect('/client/monitoring/containers');
+        }
+    },
+
+    // Deploy page
+    monitoringDeploy: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+
+            // Get client's environment
+            const [environments] = await db.query(
+                'SELECT * FROM client_environments WHERE client_id = ? AND status = "active" LIMIT 1',
+                [userId]
+            );
+
+            const environment = environments[0] || null;
+
+            // Get available templates
+            const [templates] = await db.query(
+                'SELECT * FROM deployment_templates WHERE is_active = TRUE ORDER BY is_featured DESC, name'
+            );
+
+            res.render('client/monitoring/deploy', {
+                pageTitle: 'Deploy Application',
+                environment,
+                templates
+            });
+        } catch (error) {
+            console.error('Deploy page error:', error);
+            req.flash('error', 'Error loading deploy page');
+            res.redirect('/client/monitoring');
+        }
+    },
+
+    // Create deployment
+    monitoringDeployCreate: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const { template_id, deployment_name, environment_variables } = req.body;
+
+            // Get client's environment
+            const [environments] = await db.query(
+                'SELECT * FROM client_environments WHERE client_id = ? AND status = "active" LIMIT 1',
+                [userId]
+            );
+
+            if (environments.length === 0) {
+                req.flash('error', 'No active environment found');
+                return res.redirect('/client/monitoring/deploy');
+            }
+
+            const environment = environments[0];
+
+            // Get template
+            const [templates] = await db.query(
+                'SELECT * FROM deployment_templates WHERE id = ? AND is_active = TRUE',
+                [template_id]
+            );
+
+            if (templates.length === 0) {
+                req.flash('error', 'Template not found');
+                return res.redirect('/client/monitoring/deploy');
+            }
+
+            const template = templates[0];
+
+            // Create deployment record
+            await db.query(`
+                INSERT INTO client_deployments
+                (environment_id, template_id, deployment_name, docker_compose, environment_variables, status, deployed_by, started_at)
+                VALUES (?, ?, ?, ?, ?, 'pending', ?, NOW())
+            `, [environment.id, template.id, deployment_name, template.docker_compose, JSON.stringify(environment_variables || {}), userId]);
+
+            // Update template usage count
+            await db.query('UPDATE deployment_templates SET usage_count = usage_count + 1 WHERE id = ?', [template.id]);
+
+            // Log activity
+            await logActivity(userId, 'deploy', `Deployment ${deployment_name} created`, req.ip, req.get('user-agent'));
+
+            req.flash('success', 'Deployment created successfully');
+            res.redirect('/client/monitoring');
+        } catch (error) {
+            console.error('Create deployment error:', error);
+            req.flash('error', 'Error creating deployment');
+            res.redirect('/client/monitoring/deploy');
+        }
+    },
+
+    // Deployments list
+    monitoringDeployments: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+
+            // Get client's environment
+            const [environments] = await db.query(
+                'SELECT * FROM client_environments WHERE client_id = ? AND status = "active" LIMIT 1',
+                [userId]
+            );
+
+            const environment = environments[0] || null;
+            let deployments = [];
+
+            if (environment) {
+                const [rows] = await db.query(`
+                    SELECT cd.*, dt.name as template_name, dt.icon as template_icon
+                    FROM client_deployments cd
+                    LEFT JOIN deployment_templates dt ON cd.template_id = dt.id
+                    WHERE cd.environment_id = ?
+                    ORDER BY cd.created_at DESC
+                `, [environment.id]);
+                deployments = rows;
+            }
+
+            res.render('client/monitoring/deployments', {
+                pageTitle: 'My Deployments',
+                environment,
+                deployments
+            });
+        } catch (error) {
+            console.error('Deployments error:', error);
+            req.flash('error', 'Error loading deployments');
+            res.redirect('/client/monitoring');
+        }
+    },
+
+    // Metrics page
+    monitoringMetrics: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+
+            // Get client's environment
+            const [environments] = await db.query(
+                'SELECT * FROM client_environments WHERE client_id = ? AND status = "active" LIMIT 1',
+                [userId]
+            );
+
+            const environment = environments[0] || null;
+            let metrics = [];
+
+            if (environment) {
+                // Get recent resource usage logs
+                const [rows] = await db.query(`
+                    SELECT * FROM resource_usage_logs
+                    WHERE environment_id = ?
+                    ORDER BY recorded_at DESC
+                    LIMIT 100
+                `, [environment.id]);
+                metrics = rows;
+            }
+
+            res.render('client/monitoring/metrics', {
+                pageTitle: 'Resource Metrics',
+                environment,
+                metrics
+            });
+        } catch (error) {
+            console.error('Metrics error:', error);
+            req.flash('error', 'Error loading metrics');
+            res.redirect('/client/monitoring');
         }
     }
 };

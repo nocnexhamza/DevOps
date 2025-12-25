@@ -8,9 +8,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="/css/admin.css">
     <style>
-        :root { --primary: #1a1a2e; --secondary: #16213e; --accent: #0f3460; --highlight: #e94560; }
-        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f6f9; }
-        .main-content { margin-left: 260px; padding: 20px; min-height: 100vh; }
+        .main-content { margin-left: 200px; }
         .top-bar { background: white; padding: 15px 25px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); margin-bottom: 25px; display: flex; justify-content: space-between; align-items: center; }
 
         .stat-card {
@@ -106,6 +104,9 @@
                 <h4 class="mb-0"><i class="fas fa-server text-primary me-2"></i>Server Management</h4>
                 <small class="text-muted">View and manage all client servers</small>
             </div>
+            <a href="/admin/servers/new" class="btn btn-primary">
+                <i class="fas fa-plus me-2"></i>Add Server
+            </a>
         </div>
 
         <% if (typeof error !== 'undefined' && error) { %>
@@ -267,10 +268,20 @@
                                         <a href="/admin/servers/<%= server.id %>" class="btn btn-outline-primary action-btn" title="View Details">
                                             <i class="fas fa-eye"></i>
                                         </a>
+                                        <a href="/admin/servers/<%= server.id %>/edit" class="btn btn-outline-secondary action-btn" title="Edit Server">
+                                            <i class="fas fa-edit"></i>
+                                        </a>
                                         <a href="/admin/servers/<%= server.id %>/connect" class="btn btn-outline-success action-btn" title="Connect SSH">
                                             <i class="fas fa-terminal"></i>
                                         </a>
-                                        <form action="/admin/servers/<%= server.id %>/delete" method="POST" class="d-inline" onsubmit="return confirm('Delete this server?');">
+                                        <form action="/admin/servers/<%= server.id %>/status" method="POST" class="d-inline">
+                                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                            <input type="hidden" name="status" value="<%= server.status === 'active' ? 'inactive' : 'active' %>">
+                                            <button type="submit" class="btn btn-outline-<%= server.status === 'active' ? 'warning' : 'success' %> action-btn" title="<%= server.status === 'active' ? 'Deactivate' : 'Activate' %>">
+                                                <i class="fas fa-<%= server.status === 'active' ? 'pause' : 'play' %>"></i>
+                                            </button>
+                                        </form>
+                                        <form action="/admin/servers/<%= server.id %>/delete" method="POST" class="d-inline" onsubmit="return confirm('Are you sure you want to delete this server? This action cannot be undone.');">
                                             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                                             <button type="submit" class="btn btn-outline-danger action-btn" title="Delete">
                                                 <i class="fas fa-trash"></i>

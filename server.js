@@ -20,15 +20,23 @@ const knowledgebaseRoutes = require('./routes/knowledgebase');
 const clientRoutes = require('./routes/client');
 const adminRoutes = require('./routes/admin');
 const apiRoutes = require('./routes/api');
+const monitoringRoutes = require('./routes/monitoring');
 
 // Import services
 const { initWebSocketServer } = require('./services/websocketService');
+const monitoringSocketService = require('./services/monitoringSocketService');
+const rateLimitService = require('./services/rateLimitService');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
 // Trust proxy for AWS/nginx (required for rate limiting & secure cookies behind load balancer)
 app.set('trust proxy', 1);
+
+// ==================== RATE LIMIT SETTINGS ====================
+
+// Load rate limit settings synchronously from cached/default values
+const rateLimitConfig = rateLimitService.getSettingsSync();
 
 // ==================== SECURITY MIDDLEWARE ====================
 
@@ -41,7 +49,7 @@ app.use(helmet({
             styleSrc: ["'self'", "'unsafe-inline'", "cdn.jsdelivr.net", "cdnjs.cloudflare.com", "fonts.googleapis.com"],
             fontSrc: ["'self'", "cdnjs.cloudflare.com", "fonts.gstatic.com"],
             imgSrc: ["'self'", "data:", "https:"],
-            connectSrc: ["'self'"]
+            connectSrc: ["'self'", "ws:", "wss:"]
         }
     },
     crossOriginEmbedderPolicy: false
@@ -49,24 +57,42 @@ app.use(helmet({
 
 // Rate limiting - General requests
 const generalLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000, // 15 minutes
-    max: 100, // Limit each IP to 100 requests per windowMs
-    message: 'Too many requests from this IP, please try again later.',
+    windowMs: rateLimitConfig.general.windowMs,
+    max: rateLimitConfig.general.max,
+    message: rateLimitConfig.message,
     standardHeaders: true,
-    legacyHeaders: false
+    legacyHeaders: false,
+    skip: () => !rateLimitConfig.enabled
 });
 
 // Rate limiting - Auth routes (stricter)
 const authLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000, // 15 minutes
-    max: 10, // Limit each IP to 10 login attempts per 15 minutes
-    message: 'Too many login attempts, please try again after 15 minutes.',
+    windowMs: rateLimitConfig.auth.windowMs,
+    max: rateLimitConfig.auth.max,
+    message: 'Too many login attempts, please try again later.',
     standardHeaders: true,
-    legacyHeaders: false
+    legacyHeaders: false,
+    skip: () => !rateLimitConfig.enabled
 });
 
 // Apply general rate limiter to all requests
 app.use(generalLimiter);
+
+// Log rate limit settings after DB is ready
+setTimeout(async () => {
+    try {
+        const settings = await rateLimitService.getRateLimitSettings();
+        console.log('Rate limit settings loaded from database:', {
+            enabled: settings.enabled,
+            generalMax: settings.general.max,
+            generalWindow: settings.general.windowMs / 60000 + ' min',
+            authMax: settings.auth.max,
+            authWindow: settings.auth.windowMs / 60000 + ' min'
+        });
+    } catch (error) {
+        console.log('Using default rate limit settings');
+    }
+}, 2000);
 
 // ==================== BODY PARSERS & STATIC FILES ====================
 
@@ -226,6 +252,9 @@ app.use('/client', clientRoutes);
 // Admin routes
 app.use('/admin', adminRoutes);
 
+// Monitoring routes (under admin)
+app.use('/admin/monitoring', monitoringRoutes);
+
 // API routes
 app.use('/api', apiRoutes);
 
@@ -254,9 +283,13 @@ const server = http.createServer(app);
 // Initialize WebSocket server for SSH terminal
 initWebSocketServer(server);
 
+// Initialize Socket.io for monitoring real-time updates
+const monitoringIO = monitoringSocketService.init(server);
+
 server.listen(PORT, () => {
     console.log(`Server running on http://localhost:${PORT}`);
     console.log(`WebSocket server for SSH terminal enabled`);
+    console.log(`Socket.io monitoring server enabled`);
     console.log(`Environment: ${process.env.NODE_ENV || 'development'}`);
 });
 

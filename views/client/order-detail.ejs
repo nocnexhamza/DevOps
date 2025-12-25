@@ -6,249 +6,209 @@
     <title><%= pageTitle %> - Code0.space Client Area</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/client.css">
     <style>
         :root {
-            --primary: #0066ff;
-            --secondary: #00d4ff;
-            --sidebar-bg: #1a1a2e;
-            --sidebar-hover: #2d2d44;
-        }
-        body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background-color: #f8f9fa;
-        }
-        .sidebar {
-            position: fixed;
-            top: 0;
-            left: 0;
-            height: 100vh;
-            width: 260px;
-            background: var(--sidebar-bg);
-            color: white;
-            overflow-y: auto;
-            z-index: 1000;
-        }
-        .sidebar-header {
-            padding: 20px;
-            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
-            text-align: center;
-        }
-        .sidebar-menu {
-            padding: 20px 0;
-        }
-        .menu-item {
-            padding: 12px 20px;
-            color: #aaa;
-            text-decoration: none;
-            display: flex;
-            align-items: center;
-            transition: all 0.3s;
-        }
-        .menu-item:hover, .menu-item.active {
-            background: var(--sidebar-hover);
-            color: white;
-            border-left: 4px solid var(--primary);
-        }
-        .menu-item i {
-            width: 30px;
-            margin-right: 10px;
-        }
-        .main-content {
-            margin-left: 260px;
-            padding: 20px;
-            min-height: 100vh;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
         }
         .top-bar {
-            background: white;
-            padding: 15px 20px;
+            padding: 12px 15px;
+        }
+
+        .success-banner {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            color: white;
+            padding: 20px;
+            text-align: center;
+            margin-bottom: 15px;
             border-radius: 10px;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
-            margin-bottom: 20px;
+        }
+        .success-icon {
+            font-size: 40px;
+            margin-bottom: 10px;
+        }
+        .success-banner h3 { font-size: 1.1rem; margin-bottom: 8px; }
+
+        .order-card {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            overflow: hidden;
+            margin-bottom: 15px;
+        }
+        .order-header {
+            background: linear-gradient(135deg, #1a1a2e 0%, #0f3460 100%);
+            color: white;
+            padding: 12px 15px;
             display: flex;
             justify-content: space-between;
             align-items: center;
         }
-        .order-card {
-            background: white;
-            border-radius: 15px;
-            box-shadow: 0 2px 15px rgba(0,0,0,0.1);
-            overflow: hidden;
-            margin-bottom: 20px;
-        }
-        .order-header {
-            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
-            color: white;
-            padding: 20px;
-        }
-        .order-body {
-            padding: 25px;
-        }
-        .success-banner {
-            background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
-            color: white;
-            padding: 30px;
-            text-align: center;
-            margin-bottom: 20px;
-            border-radius: 15px;
-        }
-        .success-icon {
-            font-size: 60px;
-            margin-bottom: 15px;
-        }
+        .order-header h5 { margin: 0; font-size: 0.9rem; }
+        .order-body { padding: 15px; }
+
         .status-badge {
-            padding: 8px 20px;
-            border-radius: 25px;
-            font-size: 14px;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 10px;
             font-weight: 600;
-            display: inline-block;
         }
-        .status-pending {
-            background: rgba(255,193,7,0.15);
-            color: #d39e00;
+        .status-pending { background: rgba(245,158,11,0.15); color: #d97706; }
+        .status-confirmed { background: rgba(59,130,246,0.15); color: #2563eb; }
+        .status-in_progress { background: rgba(139,92,246,0.15); color: #7c3aed; }
+        .status-completed { background: rgba(16,185,129,0.15); color: #059669; }
+        .status-cancelled { background: rgba(239,68,68,0.15); color: #dc2626; }
+
+        .payment-badge {
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 10px;
+            font-weight: 600;
         }
-        .status-confirmed {
-            background: rgba(0,123,255,0.15);
-            color: #0056b3;
-        }
-        .status-in_progress {
-            background: rgba(23,162,184,0.15);
-            color: #117a8b;
-        }
-        .status-completed {
-            background: rgba(40,167,69,0.15);
-            color: #1e7e34;
-        }
-        .status-cancelled {
-            background: rgba(220,53,69,0.15);
-            color: #bd2130;
-        }
+        .payment-unpaid { background: rgba(239,68,68,0.15); color: #dc2626; }
+        .payment-paid { background: rgba(16,185,129,0.15); color: #059669; }
+        .payment-partial { background: rgba(245,158,11,0.15); color: #d97706; }
+
         .order-item {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            padding: 15px 0;
-            border-bottom: 1px solid #eee;
-        }
-        .order-item:last-child {
-            border-bottom: none;
+            padding: 12px;
+            background: #f8fafc;
+            border-radius: 6px;
+            margin-bottom: 8px;
         }
         .item-icon {
-            width: 45px;
-            height: 45px;
-            background: linear-gradient(135deg, #1a1a2e 0%, #0f3460 100%);
-            border-radius: 10px;
+            width: 35px;
+            height: 35px;
+            background: linear-gradient(135deg, #0066ff 0%, #00d4ff 100%);
+            border-radius: 6px;
             display: flex;
             align-items: center;
             justify-content: center;
             color: white;
-            font-size: 18px;
-            margin-right: 15px;
+            font-size: 14px;
+            margin-right: 10px;
         }
+        .item-details { flex: 1; }
         .item-name {
             font-weight: 600;
-            color: #1a1a2e;
+            font-size: 0.9rem;
+            margin-bottom: 2px;
         }
-        .item-desc {
-            font-size: 13px;
-            color: #888;
+        .item-meta {
+            display: flex;
+            gap: 10px;
+            font-size: 10px;
+            color: #64748b;
         }
-        .item-price {
-            font-weight: 700;
-            color: #1a1a2e;
-            font-size: 1.1rem;
+        .item-total-price {
+            font-weight: 600;
+            font-size: 0.95rem;
         }
+
         .summary-box {
-            background: #f8f9fa;
-            border-radius: 10px;
-            padding: 20px;
+            background: #f8fafc;
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 12px;
         }
         .summary-row {
             display: flex;
             justify-content: space-between;
-            padding: 8px 0;
+            padding: 6px 0;
+            font-size: 12px;
         }
         .summary-row.total {
-            font-size: 1.25rem;
-            font-weight: 700;
-            color: #1a1a2e;
-            border-top: 2px solid #ddd;
-            padding-top: 15px;
-            margin-top: 10px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            border-top: 1px dashed #cbd5e1;
+            padding-top: 10px;
+            margin-top: 8px;
         }
+
         .info-grid {
             display: grid;
             grid-template-columns: repeat(2, 1fr);
-            gap: 20px;
+            gap: 10px;
         }
         .info-item {
-            padding: 15px;
-            background: #f8f9fa;
-            border-radius: 10px;
+            padding: 10px;
+            background: #f8fafc;
+            border-radius: 6px;
         }
         .info-label {
-            font-size: 12px;
-            color: #888;
+            font-size: 9px;
+            color: #94a3b8;
             text-transform: uppercase;
-            margin-bottom: 5px;
+            margin-bottom: 4px;
         }
         .info-value {
             font-weight: 600;
-            color: #1a1a2e;
+            font-size: 0.85rem;
         }
+
         .timeline {
             position: relative;
-            padding-left: 30px;
+            padding-left: 25px;
         }
         .timeline::before {
             content: '';
             position: absolute;
-            left: 10px;
-            top: 0;
-            bottom: 0;
+            left: 8px;
+            top: 5px;
+            bottom: 5px;
             width: 2px;
-            background: #e9ecef;
+            background: #e2e8f0;
         }
         .timeline-item {
             position: relative;
-            padding-bottom: 20px;
+            padding-bottom: 15px;
         }
+        .timeline-item:last-child { padding-bottom: 0; }
         .timeline-item::before {
             content: '';
             position: absolute;
-            left: -24px;
-            top: 5px;
+            left: -20px;
+            top: 3px;
             width: 12px;
             height: 12px;
             border-radius: 50%;
-            background: #e9ecef;
+            background: #e2e8f0;
             border: 2px solid white;
         }
         .timeline-item.active::before {
-            background: var(--primary);
+            background: #0066ff;
         }
         .timeline-item.completed::before {
-            background: #28a745;
+            background: #10b981;
         }
-        .btn-gradient {
-            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
-            border: none;
-            color: white;
-            padding: 10px 25px;
-            border-radius: 25px;
-            font-weight: 600;
+        .timeline-item strong {
+            font-size: 11px;
         }
-        @media (max-width: 768px) {
-            .sidebar {
-                width: 100%;
-                height: auto;
-                position: relative;
-            }
-            .main-content {
-                margin-left: 0;
-            }
-            .info-grid {
-                grid-template-columns: 1fr;
-            }
+        .timeline-item .text-muted {
+            font-size: 10px;
+        }
+
+        .quick-actions {
+            display: grid;
+            gap: 8px;
+        }
+        .action-btn {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 12px;
+            background: #f8fafc;
+            border-radius: 6px;
+            color: #475569;
+            text-decoration: none;
+            font-size: 11px;
+        }
+        .action-btn i {
+            width: 16px;
         }
     </style>
 </head>
@@ -258,23 +218,29 @@
     <div class="main-content">
         <div class="top-bar">
             <div>
-                <a href="/client/orders" class="text-decoration-none text-muted">
+                <a href="/client/orders" class="text-decoration-none text-muted d-inline-flex align-items-center mb-2">
                     <i class="fas fa-arrow-left me-2"></i>Back to Orders
                 </a>
-                <h4 class="mb-0 mt-2"><i class="fas fa-shopping-bag text-primary me-2"></i>Order #<%= order.order_number %></h4>
+                <h4 class="mb-0">
+                    <i class="fas fa-receipt text-primary me-2"></i>Order #<%= order.order_number %>
+                </h4>
             </div>
-            <div>
+            <div class="d-flex align-items-center gap-3">
+                <span class="payment-badge payment-<%= order.payment_status || 'unpaid' %>">
+                    <i class="fas fa-<%= order.payment_status === 'paid' ? 'check-circle' : 'clock' %> me-1"></i>
+                    <%= (order.payment_status || 'unpaid').charAt(0).toUpperCase() + (order.payment_status || 'unpaid').slice(1) %>
+                </span>
                 <span class="status-badge status-<%= order.status %>">
                     <% if (order.status === 'pending') { %>
-                        <i class="fas fa-clock me-1"></i>Pending
+                        <i class="fas fa-hourglass-half"></i>Pending
                     <% } else if (order.status === 'confirmed') { %>
-                        <i class="fas fa-check me-1"></i>Confirmed
+                        <i class="fas fa-check"></i>Confirmed
                     <% } else if (order.status === 'in_progress') { %>
-                        <i class="fas fa-spinner me-1"></i>In Progress
+                        <i class="fas fa-cog fa-spin"></i>In Progress
                     <% } else if (order.status === 'completed') { %>
-                        <i class="fas fa-check-circle me-1"></i>Completed
+                        <i class="fas fa-check-circle"></i>Completed
                     <% } else if (order.status === 'cancelled') { %>
-                        <i class="fas fa-times me-1"></i>Cancelled
+                        <i class="fas fa-times-circle"></i>Cancelled
                     <% } %>
                 </span>
             </div>
@@ -284,19 +250,22 @@
             <div class="success-banner">
                 <div class="success-icon"><i class="fas fa-check-circle"></i></div>
                 <h3>Order Placed Successfully!</h3>
-                <p class="mb-0">Thank you for your order. We'll begin processing it shortly.</p>
+                <p class="mb-3 opacity-75">Thank you for your order. We'll begin processing it shortly.</p>
+                <p class="mb-0">
+                    <i class="fas fa-envelope me-2"></i>A confirmation email has been sent to your registered email address.
+                </p>
             </div>
         <% } %>
 
-        <% if (success && success.length > 0) { %>
-            <div class="alert alert-success alert-dismissible fade show">
+        <% if (typeof success !== 'undefined' && success && success.length > 0) { %>
+            <div class="alert alert-success alert-dismissible fade show" style="border-radius: 12px;">
                 <i class="fas fa-check-circle me-2"></i><%= success %>
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
         <% } %>
 
-        <% if (error && error.length > 0) { %>
-            <div class="alert alert-danger alert-dismissible fade show">
+        <% if (typeof error !== 'undefined' && error && error.length > 0) { %>
+            <div class="alert alert-danger alert-dismissible fade show" style="border-radius: 12px;">
                 <i class="fas fa-exclamation-circle me-2"></i><%= error %>
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
@@ -304,10 +273,11 @@
 
         <div class="row">
             <div class="col-lg-8">
-                <!-- Order Details -->
+                <!-- Order Items -->
                 <div class="order-card">
                     <div class="order-header">
-                        <h5 class="mb-0"><i class="fas fa-box me-2"></i>Order Items</h5>
+                        <h5><i class="fas fa-shopping-cart me-2"></i>Order Items</h5>
+                        <span class="badge bg-light text-dark"><%= orderItems.length %> item<%= orderItems.length !== 1 ? 's' : '' %></span>
                     </div>
                     <div class="order-body">
                         <% orderItems.forEach(item => { %>
@@ -316,40 +286,40 @@
                                     <div class="item-icon">
                                         <i class="fas fa-cube"></i>
                                     </div>
-                                    <div>
+                                    <div class="item-details">
                                         <div class="item-name"><%= item.product_name %></div>
-                                        <div class="item-desc">
-                                            <%= item.product_description ? item.product_description.substring(0, 60) + '...' : '' %>
+                                        <div class="item-meta">
+                                            <span><i class="fas fa-layer-group me-1"></i>Qty: <%= item.quantity %></span>
+                                            <span><i class="fas fa-tag me-1"></i>$<%= parseFloat(item.unit_price).toFixed(2) %> each</span>
                                         </div>
-                                        <small class="text-muted">Qty: <%= item.quantity %></small>
                                     </div>
                                 </div>
                                 <div class="item-price">
-                                    $<%= parseFloat(item.total_price).toLocaleString() %>
+                                    <div class="item-total-price">$<%= parseFloat(item.total_price).toFixed(2) %></div>
                                 </div>
                             </div>
                         <% }); %>
 
-                        <div class="summary-box mt-4">
+                        <div class="summary-box">
                             <div class="summary-row">
-                                <span>Subtotal</span>
-                                <span>$<%= parseFloat(order.subtotal).toLocaleString() %></span>
+                                <span class="text-muted">Subtotal</span>
+                                <span>$<%= parseFloat(order.subtotal || order.total).toFixed(2) %></span>
                             </div>
-                            <% if (parseFloat(order.tax) > 0) { %>
+                            <% if (order.tax && parseFloat(order.tax) > 0) { %>
                                 <div class="summary-row">
-                                    <span>Tax</span>
+                                    <span class="text-muted">Tax</span>
                                     <span>$<%= parseFloat(order.tax).toFixed(2) %></span>
                                 </div>
                             <% } %>
-                            <% if (parseFloat(order.discount) > 0) { %>
+                            <% if (order.discount && parseFloat(order.discount) > 0) { %>
                                 <div class="summary-row text-success">
-                                    <span>Discount</span>
+                                    <span><i class="fas fa-tag me-1"></i>Discount</span>
                                     <span>-$<%= parseFloat(order.discount).toFixed(2) %></span>
                                 </div>
                             <% } %>
                             <div class="summary-row total">
-                                <span>Total</span>
-                                <span>$<%= parseFloat(order.total).toLocaleString() %></span>
+                                <span>Total Amount</span>
+                                <span>$<%= parseFloat(order.total).toFixed(2) %></span>
                             </div>
                         </div>
                     </div>
@@ -359,10 +329,10 @@
                 <% if (order.notes) { %>
                     <div class="order-card">
                         <div class="order-header">
-                            <h5 class="mb-0"><i class="fas fa-sticky-note me-2"></i>Order Notes</h5>
+                            <h5><i class="fas fa-sticky-note me-2"></i>Order Notes</h5>
                         </div>
                         <div class="order-body">
-                            <p class="mb-0"><%= order.notes %></p>
+                            <p class="mb-0" style="white-space: pre-wrap;"><%= order.notes %></p>
                         </div>
                     </div>
                 <% } %>
@@ -372,7 +342,7 @@
                 <!-- Order Info -->
                 <div class="order-card">
                     <div class="order-header">
-                        <h5 class="mb-0"><i class="fas fa-info-circle me-2"></i>Order Information</h5>
+                        <h5><i class="fas fa-info-circle me-2"></i>Order Details</h5>
                     </div>
                     <div class="order-body">
                         <div class="info-grid">
@@ -395,55 +365,76 @@
                                 </div>
                             <% } %>
                             <div class="info-item">
-                                <div class="info-label">Status</div>
-                                <div class="info-value" style="text-transform: capitalize;">
-                                    <%= order.status.replace('_', ' ') %>
+                                <div class="info-label">Payment Status</div>
+                                <div class="info-value" style="color: <%= order.payment_status === 'paid' ? 'var(--success)' : 'var(--warning)' %>;">
+                                    <i class="fas fa-<%= order.payment_status === 'paid' ? 'check-circle' : 'clock' %> me-1"></i>
+                                    <%= (order.payment_status || 'Unpaid').charAt(0).toUpperCase() + (order.payment_status || 'unpaid').slice(1) %>
                                 </div>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- Order Status Timeline -->
+                <!-- Order Progress Timeline -->
                 <div class="order-card">
                     <div class="order-header">
-                        <h5 class="mb-0"><i class="fas fa-tasks me-2"></i>Order Progress</h5>
+                        <h5><i class="fas fa-route me-2"></i>Order Progress</h5>
                     </div>
                     <div class="order-body">
                         <div class="timeline">
                             <div class="timeline-item completed">
                                 <strong>Order Placed</strong>
-                                <div class="text-muted small">
-                                    <%= new Date(order.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) %>
+                                <div class="text-muted">
+                                    <i class="far fa-clock me-1"></i>
+                                    <%= new Date(order.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) %>
                                 </div>
                             </div>
                             <div class="timeline-item <%= ['confirmed', 'in_progress', 'completed'].includes(order.status) ? 'completed' : (order.status === 'pending' ? 'active' : '') %>">
-                                <strong>Confirmed</strong>
-                                <div class="text-muted small">Order confirmation & invoice generated</div>
+                                <strong>Order Confirmed</strong>
+                                <div class="text-muted">Invoice generated & sent</div>
                             </div>
                             <div class="timeline-item <%= ['in_progress', 'completed'].includes(order.status) ? 'completed' : (order.status === 'confirmed' ? 'active' : '') %>">
                                 <strong>In Progress</strong>
-                                <div class="text-muted small">Work has started on your order</div>
+                                <div class="text-muted">Work has started</div>
                             </div>
                             <div class="timeline-item <%= order.status === 'completed' ? 'completed' : (order.status === 'in_progress' ? 'active' : '') %>">
                                 <strong>Completed</strong>
-                                <div class="text-muted small">Order delivered</div>
+                                <div class="text-muted">Order delivered</div>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- Actions -->
+                <!-- Quick Actions -->
                 <div class="order-card">
+                    <div class="order-header">
+                        <h5><i class="fas fa-bolt me-2"></i>Quick Actions</h5>
+                    </div>
                     <div class="order-body">
-                        <% if (order.invoice_id) { %>
-                            <a href="/client/invoices/<%= order.invoice_id %>" class="btn btn-gradient w-100 mb-2">
-                                <i class="fas fa-file-invoice me-2"></i>View Invoice
+                        <div class="quick-actions">
+                            <% if (order.invoice_id) { %>
+                                <a href="/client/invoices/<%= order.invoice_id %>" class="action-btn">
+                                    <i class="fas fa-file-invoice-dollar"></i>
+                                    <span>View Invoice</span>
+                                    <i class="fas fa-chevron-right ms-auto"></i>
+                                </a>
+                            <% } %>
+                            <a href="/client/tickets/new?order=<%= order.id %>" class="action-btn">
+                                <i class="fas fa-headset"></i>
+                                <span>Get Support</span>
+                                <i class="fas fa-chevron-right ms-auto"></i>
                             </a>
-                        <% } %>
-                        <a href="/client/tickets/new?order=<%= order.id %>" class="btn btn-outline-primary w-100">
-                            <i class="fas fa-headset me-2"></i>Get Support
-                        </a>
+                            <a href="javascript:window.print()" class="action-btn">
+                                <i class="fas fa-print"></i>
+                                <span>Print Order</span>
+                                <i class="fas fa-chevron-right ms-auto"></i>
+                            </a>
+                            <a href="/client/products" class="action-btn">
+                                <i class="fas fa-plus-circle"></i>
+                                <span>Place New Order</span>
+                                <i class="fas fa-chevron-right ms-auto"></i>
+                            </a>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -451,5 +442,42 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <% if (isNew) { %>
+    <script>
+        // Simple confetti effect for new orders
+        function createConfetti() {
+            const colors = ['#0066ff', '#00d4ff', '#10b981', '#f59e0b', '#ef4444'];
+            for (let i = 0; i < 50; i++) {
+                const confetti = document.createElement('div');
+                confetti.style.cssText = `
+                    position: fixed;
+                    width: 10px;
+                    height: 10px;
+                    background: ${colors[Math.floor(Math.random() * colors.length)]};
+                    left: ${Math.random() * 100}vw;
+                    top: -10px;
+                    border-radius: ${Math.random() > 0.5 ? '50%' : '0'};
+                    animation: fall ${2 + Math.random() * 3}s linear forwards;
+                    z-index: 9999;
+                `;
+                document.body.appendChild(confetti);
+                setTimeout(() => confetti.remove(), 5000);
+            }
+        }
+
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes fall {
+                to {
+                    transform: translateY(100vh) rotate(720deg);
+                    opacity: 0;
+                }
+            }
+        `;
+        document.head.appendChild(style);
+
+        createConfetti();
+    </script>
+    <% } %>
 </body>
 </html>

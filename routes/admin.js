@@ -171,7 +171,13 @@ router.get('/logs', isAdminAuthenticated, adminController.logs);
 
 // Servers
 router.get('/servers', isAdminAuthenticated, adminController.servers);
+router.get('/servers/new', isAdminAuthenticated, adminController.serverNew);
+router.post('/servers/new', isAdminAuthenticated, adminController.serverCreate);
 router.get('/servers/:id', isAdminAuthenticated, adminController.serverView);
+router.get('/servers/:id/edit', isAdminAuthenticated, adminController.serverEdit);
+router.post('/servers/:id/edit', isAdminAuthenticated, adminController.serverUpdate);
+router.post('/servers/:id/status', isAdminAuthenticated, adminController.serverStatus);
+router.post('/servers/:id/delete', isAdminAuthenticated, adminController.serverDelete);
 router.get('/servers/:id/connect', isAdminAuthenticated, adminController.serverConnect);
 
 module.exports = router;

@@ -1,12 +1,17 @@
 const rateLimit = require('express-rate-limit');
+const rateLimitService = require('../services/rateLimitService');
+
+// Load rate limit settings synchronously from cached/default values
+const rateLimitConfig = rateLimitService.getSettingsSync();
 
 // Rate limiting - Auth routes (stricter)
 const authLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000, // 15 minutes
-    max: 10, // Limit each IP to 10 login attempts per 15 minutes
+    windowMs: rateLimitConfig.auth.windowMs,
+    max: rateLimitConfig.auth.max,
     message: 'Too many login attempts, please try again after 15 minutes.',
     standardHeaders: true,
-    legacyHeaders: false
+    legacyHeaders: false,
+    skip: () => !rateLimitConfig.enabled
 });
 
 module.exports = {

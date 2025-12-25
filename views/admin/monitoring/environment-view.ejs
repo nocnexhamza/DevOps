@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %> - Code0.space Admin</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+    <%- include('../partials/admin-sidebar', { activePage: 'environments' }) %>
+
+    <div class="main-content">
+        <nav class="navbar navbar-expand-lg navbar-light bg-white shadow-sm mb-4">
+            <div class="container-fluid">
+                <span class="navbar-brand"><i class="fas fa-cloud me-2"></i><%= title %></span>
+                <div class="d-flex align-items-center gap-2">
+                    <a href="/admin/monitoring/environments/<%= environment.id %>/edit" class="btn btn-outline-primary btn-sm">
+                        <i class="fas fa-edit me-1"></i> Edit
+                    </a>
+                    <form action="/admin/monitoring/environments/<%= environment.id %>/sync" method="POST" class="d-inline">
+                        <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
+                        <button type="submit" class="btn btn-outline-info btn-sm">
+                            <i class="fas fa-sync me-1"></i> Sync Containers
+                        </button>
+                    </form>
+                    <a href="/admin/monitoring/environments" class="btn btn-outline-secondary btn-sm">
+                        <i class="fas fa-arrow-left me-1"></i> Back
+                    </a>
+                </div>
+            </div>
+        </nav>
+
+        <div class="container-fluid">
+            <% if (typeof messages !== 'undefined') { %>
+                <% if (messages.success && messages.success.length > 0) { %>
+                    <div class="alert alert-success alert-dismissible fade show">
+                        <%= messages.success %>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                <% } %>
+                <% if (messages.error && messages.error.length > 0) { %>
+                    <div class="alert alert-danger alert-dismissible fade show">
+                        <%= messages.error %>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                <% } %>
+            <% } %>
+
+            <!-- Environment Overview -->
+            <div class="row mb-4">
+                <div class="col-md-8">
+                    <div class="card shadow-sm border-0 h-100">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-start mb-4">
+                                <div>
+                                    <h3 class="mb-1"><%= environment.environment_name %></h3>
+                                    <span class="badge bg-<%= environment.environment_type === 'production' ? 'danger' : environment.environment_type === 'staging' ? 'warning' : 'secondary' %> me-2">
+                                        <%= environment.environment_type %>
+                                    </span>
+                                    <span class="badge bg-<%= environment.status === 'active' ? 'success' : environment.status === 'suspended' ? 'danger' : 'warning' %>">
+                                        <%= environment.status %>
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <h6 class="text-muted mb-3">Client Information</h6>
+                                    <p><strong>Name:</strong> <%= environment.client_name %></p>
+                                    <p><strong>Email:</strong> <%= environment.client_email %></p>
+                                </div>
+                                <div class="col-md-6">
+                                    <h6 class="text-muted mb-3">Service Integration</h6>
+                                    <p>
+                                        <strong>Portainer Endpoint:</strong>
+                                        <%= environment.portainer_endpoint_id || 'Not configured' %>
+                                    </p>
+                                    <p>
+                                        <strong>Grafana Org:</strong>
+                                        <%= environment.grafana_org_id || 'Not configured' %>
+                                    </p>
+                                </div>
+                            </div>
+
+                            <% if (environment.notes) { %>
+                                <hr>
+                                <h6 class="text-muted mb-2">Notes</h6>
+                                <p class="mb-0"><%= environment.notes %></p>
+                            <% } %>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card shadow-sm border-0 h-100">
+                        <div class="card-header bg-white border-0">
+                            <h6 class="mb-0"><i class="fas fa-cog me-2"></i>Resource Limits</h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between mb-1">
+                                    <small>CPU</small>
+                                    <small><%= environment.cpu_limit %> cores</small>
+                                </div>
+                                <div class="progress" style="height: 8px;">
+                                    <div class="progress-bar bg-primary" style="width: 30%"></div>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between mb-1">
+                                    <small>Memory</small>
+                                    <small><%= environment.memory_limit %></small>
+                                </div>
+                                <div class="progress" style="height: 8px;">
+                                    <div class="progress-bar bg-success" style="width: 45%"></div>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between mb-1">
+                                    <small>Storage</small>
+                                    <small><%= environment.storage_limit %></small>
+                                </div>
+                                <div class="progress" style="height: 8px;">
+                                    <div class="progress-bar bg-warning" style="width: 25%"></div>
+                                </div>
+                            </div>
+                            <div>
+                                <div class="d-flex justify-content-between mb-1">
+                                    <small>Containers</small>
+                                    <small><%= containers.length %> / <%= environment.container_limit %></small>
+                                </div>
+                                <div class="progress" style="height: 8px;">
+                                    <div class="progress-bar bg-info" style="width: <%= (containers.length / environment.container_limit) * 100 %>%"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Containers -->
+            <div class="card shadow-sm border-0 mb-4">
+                <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0"><i class="fab fa-docker me-2"></i>Containers (<%= containers.length %>)</h5>
+                </div>
+                <div class="card-body">
+                    <% if (containers && containers.length > 0) { %>
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Container</th>
+                                        <th>Image</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <% containers.forEach(container => { %>
+                                        <tr>
+                                            <td>
+                                                <strong><%= container.container_name %></strong>
+                                                <div class="small text-muted"><%= container.container_id.substring(0, 12) %></div>
+                                            </td>
+                                            <td><code><%= container.image %></code></td>
+                                            <td>
+                                                <span class="badge bg-<%= container.status === 'running' ? 'success' : container.status === 'stopped' ? 'danger' : 'warning' %>">
+                                                    <%= container.status %>
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <div class="btn-group btn-group-sm">
+                                                    <form action="/admin/monitoring/containers/<%= container.id %>/action" method="POST" class="d-inline">
+                                                        <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
+                                                        <input type="hidden" name="action" value="<%= container.status === 'running' ? 'stop' : 'start' %>">
+                                                        <button type="submit" class="btn btn-outline-<%= container.status === 'running' ? 'danger' : 'success' %>">
+                                                            <i class="fas fa-<%= container.status === 'running' ? 'stop' : 'play' %>"></i>
+                                                        </button>
+                                                    </form>
+                                                    <form action="/admin/monitoring/containers/<%= container.id %>/action" method="POST" class="d-inline">
+                                                        <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
+                                                        <input type="hidden" name="action" value="restart">
+                                                        <button type="submit" class="btn btn-outline-warning">
+                                                            <i class="fas fa-redo"></i>
+                                                        </button>
+                                                    </form>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    <% }); %>
+                                </tbody>
+                            </table>
+                        </div>
+                    <% } else { %>
+                        <div class="text-center py-4">
+                            <i class="fab fa-docker fa-3x text-muted mb-3"></i>
+                            <p class="text-muted">No containers found</p>
+                            <p class="small text-muted">Click "Sync Containers" to fetch containers from Portainer</p>
+                        </div>
+                    <% } %>
+                </div>
+            </div>
+
+            <!-- Deployments -->
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0"><i class="fas fa-rocket me-2"></i>Deployments (<%= deployments.length %>)</h5>
+                    <a href="/admin/monitoring/deployments/create" class="btn btn-primary btn-sm">
+                        <i class="fas fa-plus me-1"></i> New Deployment
+                    </a>
+                </div>
+                <div class="card-body">
+                    <% if (deployments && deployments.length > 0) { %>
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Deployment</th>
+                                        <th>Template</th>
+                                        <th>Status</th>
+                                        <th>Created</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <% deployments.forEach(deployment => { %>
+                                        <tr>
+                                            <td><strong><%= deployment.deployment_name %></strong></td>
+                                            <td><%= deployment.template_name || 'Custom' %></td>
+                                            <td>
+                                                <span class="badge bg-<%= deployment.status === 'running' ? 'success' : deployment.status === 'failed' ? 'danger' : 'warning' %>">
+                                                    <%= deployment.status %>
+                                                </span>
+                                            </td>
+                                            <td><%= new Date(deployment.created_at).toLocaleDateString() %></td>
+                                            <td>
+                                                <% if (deployment.stack_id) { %>
+                                                    <div class="btn-group btn-group-sm">
+                                                        <form action="/admin/monitoring/deployments/<%= deployment.id %>/action" method="POST" class="d-inline">
+                                                            <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
+                                                            <input type="hidden" name="action" value="<%= deployment.status === 'running' ? 'stop' : 'start' %>">
+                                                            <button type="submit" class="btn btn-outline-<%= deployment.status === 'running' ? 'danger' : 'success' %>">
+                                                                <i class="fas fa-<%= deployment.status === 'running' ? 'stop' : 'play' %>"></i>
+                                                            </button>
+                                                        </form>
+                                                    </div>
+                                                <% } %>
+                                            </td>
+                                        </tr>
+                                    <% }); %>
+                                </tbody>
+                            </table>
+                        </div>
+                    <% } else { %>
+                        <div class="text-center py-4">
+                            <i class="fas fa-rocket fa-3x text-muted mb-3"></i>
+                            <p class="text-muted">No deployments yet</p>
+                            <a href="/admin/monitoring/deployments/create" class="btn btn-primary btn-sm">
+                                <i class="fas fa-plus me-1"></i> Create First Deployment
+                            </a>
+                        </div>
+                    <% } %>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

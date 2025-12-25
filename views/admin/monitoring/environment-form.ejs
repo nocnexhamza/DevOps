@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %> - Code0.space Admin</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+    <%- include('../partials/admin-sidebar', { activePage: 'environments' }) %>
+
+    <div class="main-content">
+        <nav class="navbar navbar-expand-lg navbar-light bg-white shadow-sm mb-4">
+            <div class="container-fluid">
+                <span class="navbar-brand"><i class="fas fa-cloud me-2"></i><%= title %></span>
+                <div class="d-flex align-items-center">
+                    <a href="/admin/monitoring/environments" class="btn btn-outline-secondary btn-sm">
+                        <i class="fas fa-arrow-left me-1"></i> Back
+                    </a>
+                </div>
+            </div>
+        </nav>
+
+        <div class="container-fluid">
+            <% if (typeof messages !== 'undefined') { %>
+                <% if (messages.error && messages.error.length > 0) { %>
+                    <div class="alert alert-danger alert-dismissible fade show">
+                        <%= messages.error %>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                <% } %>
+            <% } %>
+
+            <div class="card shadow-sm border-0">
+                <div class="card-body">
+                    <form action="<%= environment ? '/admin/monitoring/environments/' + environment.id : '/admin/monitoring/environments' %>" method="POST">
+                        <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <h5 class="mb-3">Basic Information</h5>
+
+                                <div class="mb-3">
+                                    <label class="form-label">Client <span class="text-danger">*</span></label>
+                                    <select name="client_id" class="form-select" required>
+                                        <option value="">Select Client</option>
+                                        <% clients.forEach(client => { %>
+                                            <option value="<%= client.id %>" <%= environment && environment.client_id === client.id ? 'selected' : '' %>>
+                                                <%= client.full_name %> (<%= client.email %>)
+                                            </option>
+                                        <% }); %>
+                                    </select>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label">Environment Name <span class="text-danger">*</span></label>
+                                    <input type="text" name="environment_name" class="form-control" required
+                                        value="<%= environment ? environment.environment_name : '' %>"
+                                        placeholder="e.g., Production, Staging, Development">
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label">Environment Type</label>
+                                    <select name="environment_type" class="form-select">
+                                        <option value="development" <%= environment && environment.environment_type === 'development' ? 'selected' : '' %>>Development</option>
+                                        <option value="staging" <%= environment && environment.environment_type === 'staging' ? 'selected' : '' %>>Staging</option>
+                                        <option value="production" <%= environment && environment.environment_type === 'production' ? 'selected' : '' %>>Production</option>
+                                    </select>
+                                </div>
+
+                                <% if (environment) { %>
+                                <div class="mb-3">
+                                    <label class="form-label">Status</label>
+                                    <select name="status" class="form-select">
+                                        <option value="pending" <%= environment.status === 'pending' ? 'selected' : '' %>>Pending</option>
+                                        <option value="active" <%= environment.status === 'active' ? 'selected' : '' %>>Active</option>
+                                        <option value="suspended" <%= environment.status === 'suspended' ? 'selected' : '' %>>Suspended</option>
+                                    </select>
+                                </div>
+                                <% } %>
+
+                                <div class="mb-3">
+                                    <label class="form-label">Notes</label>
+                                    <textarea name="notes" class="form-control" rows="3"><%= environment ? environment.notes || '' : '' %></textarea>
+                                </div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <h5 class="mb-3">Resource Limits</h5>
+
+                                <div class="row">
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label">CPU Limit</label>
+                                        <div class="input-group">
+                                            <input type="text" name="cpu_limit" class="form-control"
+                                                value="<%= environment ? environment.cpu_limit : '2' %>">
+                                            <span class="input-group-text">cores</span>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label">Memory Limit</label>
+                                        <input type="text" name="memory_limit" class="form-control"
+                                            value="<%= environment ? environment.memory_limit : '2G' %>"
+                                            placeholder="e.g., 2G, 4G">
+                                    </div>
+                                </div>
+
+                                <div class="row">
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label">Storage Limit</label>
+                                        <input type="text" name="storage_limit" class="form-control"
+                                            value="<%= environment ? environment.storage_limit : '10G' %>"
+                                            placeholder="e.g., 10G, 50G">
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label">Container Limit</label>
+                                        <input type="number" name="container_limit" class="form-control"
+                                            value="<%= environment ? environment.container_limit : '10' %>">
+                                    </div>
+                                </div>
+
+                                <% if (environment) { %>
+                                <h5 class="mb-3 mt-4">Service Integration</h5>
+
+                                <div class="mb-3">
+                                    <label class="form-label">Portainer Endpoint ID</label>
+                                    <input type="number" name="portainer_endpoint_id" class="form-control"
+                                        value="<%= environment.portainer_endpoint_id || '' %>"
+                                        placeholder="Leave empty if not using Portainer">
+                                    <small class="text-muted">The Portainer endpoint ID for this environment</small>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label">Grafana Organization ID</label>
+                                    <input type="number" name="grafana_org_id" class="form-control"
+                                        value="<%= environment.grafana_org_id || '' %>"
+                                        placeholder="Leave empty if not using Grafana">
+                                    <small class="text-muted">The Grafana organization ID for this client</small>
+                                </div>
+                                <% } %>
+                            </div>
+                        </div>
+
+                        <hr class="my-4">
+
+                        <div class="d-flex justify-content-end gap-2">
+                            <a href="/admin/monitoring/environments" class="btn btn-outline-secondary">Cancel</a>
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-save me-1"></i> <%= environment ? 'Update' : 'Create' %> Environment
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
