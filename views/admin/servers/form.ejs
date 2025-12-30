@@ -101,7 +101,19 @@
                         <div id="keyAuth" class="auth-section">
                             <div class="mb-3">
                                 <label class="form-label">Private Key</label>
-                                <textarea name="private_key" class="form-control" rows="6" placeholder="<%= isEdit ? 'Leave blank to keep current key' : 'Paste your private key here (-----BEGIN RSA PRIVATE KEY-----)' %>"></textarea>
+
+                                <!-- File Upload Option -->
+                                <div class="mb-2">
+                                    <label class="btn btn-outline-primary btn-sm">
+                                        <i class="fas fa-upload me-1"></i> Upload Key File
+                                        <input type="file" id="keyFileInput" accept=".pem,.key,.ppk,*" style="display: none;">
+                                    </label>
+                                    <span id="keyFileName" class="ms-2 text-muted small"></span>
+                                </div>
+
+                                <!-- Or paste manually -->
+                                <small class="text-muted d-block mb-2">Or paste your private key below:</small>
+                                <textarea name="private_key" id="privateKeyTextarea" class="form-control" rows="6" placeholder="<%= isEdit ? 'Leave blank to keep current key' : 'Paste your private key here (-----BEGIN RSA PRIVATE KEY-----)' %>"></textarea>
                                 <% if (isEdit) { %>
                                     <small class="text-muted">Leave blank to keep the current key</small>
                                 <% } %>
@@ -197,6 +209,27 @@
 
         authTypeSelect.addEventListener('change', updateAuthSection);
         updateAuthSection(); // Initial state
+
+        // Handle SSH key file upload
+        const keyFileInput = document.getElementById('keyFileInput');
+        const keyFileName = document.getElementById('keyFileName');
+        const privateKeyTextarea = document.getElementById('privateKeyTextarea');
+
+        keyFileInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                keyFileName.textContent = file.name;
+
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    privateKeyTextarea.value = event.target.result;
+                };
+                reader.onerror = function() {
+                    alert('Error reading file. Please try again or paste the key manually.');
+                };
+                reader.readAsText(file);
+            }
+        });
     </script>
 </body>
 </html>

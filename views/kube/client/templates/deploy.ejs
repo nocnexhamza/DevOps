@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Kubernetes</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { font-family: 'Inter', sans-serif; background: #f8f9fa; }
+        .k8s-layout { display: flex; }
+        .k8s-content { flex: 1; padding: 20px; margin-left: 200px; }
+        .card { border: none; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .template-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 10px 10px 0 0;
+        }
+        .template-icon-large {
+            width: 80px;
+            height: 80px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 16px;
+            font-size: 36px;
+            background: rgba(255,255,255,0.2);
+        }
+        .requirement-badge { font-size: 12px; padding: 6px 12px; }
+        @media (max-width: 768px) { .k8s-content { margin-left: 0; } }
+    </style>
+</head>
+<body>
+    <div class="k8s-layout">
+        <%- include('../partials/k8s-sidebar', { currentK8sPage: 'templates', assignment }) %>
+
+        <div class="k8s-content">
+            <nav aria-label="breadcrumb" class="mb-3">
+                <ol class="breadcrumb">
+                    <li class="breadcrumb-item"><a href="/client/kubernetes">Dashboard</a></li>
+                    <li class="breadcrumb-item"><a href="/client/kubernetes/templates">Templates</a></li>
+                    <li class="breadcrumb-item active"><%= template.name %></li>
+                </ol>
+            </nav>
+
+            <div class="card mb-4">
+                <div class="template-header">
+                    <div class="d-flex align-items-center">
+                        <div class="template-icon-large me-4">
+                            <i class="<%= template.icon || 'fas fa-cube' %>"></i>
+                        </div>
+                        <div>
+                            <h3 class="mb-1"><%= template.name %></h3>
+                            <p class="mb-2 opacity-75"><%= template.description %></p>
+                            <div>
+                                <span class="badge bg-light text-dark requirement-badge me-1">
+                                    <i class="fas fa-microchip me-1"></i><%= template.min_cpu %>
+                                </span>
+                                <span class="badge bg-light text-dark requirement-badge me-1">
+                                    <i class="fas fa-memory me-1"></i><%= template.min_memory %>
+                                </span>
+                                <% if (template.min_storage) { %>
+                                    <span class="badge bg-light text-dark requirement-badge">
+                                        <i class="fas fa-hdd me-1"></i><%= template.min_storage %>
+                                    </span>
+                                <% } %>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card-body">
+                    <form id="deployForm">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+                        <h5 class="mb-3"><i class="fas fa-sliders-h me-2"></i>Configuration</h5>
+
+                        <div class="row">
+                            <% template.variables.forEach(variable => { %>
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">
+                                        <%= variable.label || variable.name %>
+                                        <% if (variable.required) { %><span class="text-danger">*</span><% } %>
+                                    </label>
+                                    <% if (variable.type === 'password') { %>
+                                        <div class="input-group">
+                                            <input type="password"
+                                                   name="<%= variable.name %>"
+                                                   class="form-control"
+                                                   value="<%= variable.default || '' %>"
+                                                   <%= variable.required ? 'required' : '' %>
+                                                   id="input-<%= variable.name %>">
+                                            <button class="btn btn-outline-secondary" type="button" onclick="togglePassword('<%= variable.name %>')">
+                                                <i class="fas fa-eye"></i>
+                                            </button>
+                                        </div>
+                                    <% } else if (variable.options) { %>
+                                        <select name="<%= variable.name %>" class="form-select" <%= variable.required ? 'required' : '' %>>
+                                            <% variable.options.forEach(opt => { %>
+                                                <option value="<%= opt %>" <%= opt === variable.default ? 'selected' : '' %>><%= opt %></option>
+                                            <% }); %>
+                                        </select>
+                                    <% } else { %>
+                                        <input type="text"
+                                               name="<%= variable.name %>"
+                                               class="form-control"
+                                               value="<%= variable.default || '' %>"
+                                               placeholder="<%= variable.placeholder || '' %>"
+                                               <%= variable.required ? 'required' : '' %>>
+                                    <% } %>
+                                    <% if (variable.description) { %>
+                                        <small class="text-muted"><%= variable.description %></small>
+                                    <% } %>
+                                </div>
+                            <% }); %>
+                        </div>
+
+                        <!-- Namespace Info -->
+                        <div class="alert alert-info">
+                            <i class="fas fa-info-circle me-2"></i>
+                            This will be deployed to namespace: <code><%= assignment.namespace_name %></code>
+                        </div>
+
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-primary btn-lg" id="deployBtn">
+                                <i class="fas fa-rocket me-2"></i>Deploy <%= template.name %>
+                            </button>
+                            <a href="/client/kubernetes/templates" class="btn btn-outline-secondary btn-lg">Cancel</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- What's Included -->
+            <div class="card">
+                <div class="card-header">
+                    <i class="fas fa-box-open me-2"></i>What's Included
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6 class="text-muted mb-2">Resources Created</h6>
+                            <ul class="list-unstyled">
+                                <li class="mb-1"><i class="fas fa-check text-success me-2"></i>Deployment</li>
+                                <li class="mb-1"><i class="fas fa-check text-success me-2"></i>Service (ClusterIP)</li>
+                                <% if (template.yaml_template && template.yaml_template.includes('PersistentVolumeClaim')) { %>
+                                    <li class="mb-1"><i class="fas fa-check text-success me-2"></i>PersistentVolumeClaim</li>
+                                <% } %>
+                                <% if (template.yaml_template && template.yaml_template.includes('ConfigMap')) { %>
+                                    <li class="mb-1"><i class="fas fa-check text-success me-2"></i>ConfigMap</li>
+                                <% } %>
+                            </ul>
+                        </div>
+                        <div class="col-md-6">
+                            <h6 class="text-muted mb-2">After Deployment</h6>
+                            <ul class="list-unstyled">
+                                <li class="mb-1"><i class="fas fa-info-circle text-info me-2"></i>Access via ClusterIP service</li>
+                                <li class="mb-1"><i class="fas fa-info-circle text-info me-2"></i>Configure Ingress for external access</li>
+                                <li class="mb-1"><i class="fas fa-info-circle text-info me-2"></i>View logs in Pods section</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Deploy Progress Modal -->
+    <div class="modal fade" id="deployModal" data-bs-backdrop="static" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-body text-center py-5">
+                    <div id="deployProgress">
+                        <div class="spinner-border text-primary mb-3" role="status" style="width: 3rem; height: 3rem;"></div>
+                        <h5>Deploying <%= template.name %>...</h5>
+                        <p class="text-muted">Please wait while we create your resources.</p>
+                    </div>
+                    <div id="deploySuccess" style="display: none;">
+                        <i class="fas fa-check-circle text-success fa-4x mb-3"></i>
+                        <h5>Deployment Successful!</h5>
+                        <p class="text-muted">Your application is now running.</p>
+                        <a href="/client/kubernetes/deployments" class="btn btn-primary">View Deployments</a>
+                    </div>
+                    <div id="deployError" style="display: none;">
+                        <i class="fas fa-times-circle text-danger fa-4x mb-3"></i>
+                        <h5>Deployment Failed</h5>
+                        <p class="text-muted" id="deployErrorMsg"></p>
+                        <button class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function togglePassword(name) {
+            const input = document.getElementById('input-' + name);
+            input.type = input.type === 'password' ? 'text' : 'password';
+        }
+
+        document.getElementById('deployForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+
+            const form = e.target;
+            const formData = new FormData(form);
+            const data = {};
+            formData.forEach((value, key) => data[key] = value);
+
+            const modal = new bootstrap.Modal(document.getElementById('deployModal'));
+            modal.show();
+
+            document.getElementById('deployProgress').style.display = '';
+            document.getElementById('deploySuccess').style.display = 'none';
+            document.getElementById('deployError').style.display = 'none';
+
+            try {
+                const response = await fetch('/client/kubernetes/templates/<%= template.slug %>/deploy', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': '<%= csrfToken %>'
+                    },
+                    body: JSON.stringify(data)
+                });
+
+                const result = await response.json();
+
+                document.getElementById('deployProgress').style.display = 'none';
+
+                if (result.success) {
+                    document.getElementById('deploySuccess').style.display = '';
+                } else {
+                    document.getElementById('deployError').style.display = '';
+                    document.getElementById('deployErrorMsg').textContent = result.error;
+                }
+            } catch (err) {
+                document.getElementById('deployProgress').style.display = 'none';
+                document.getElementById('deployError').style.display = '';
+                document.getElementById('deployErrorMsg').textContent = err.message;
+            }
+        });
+    </script>
+</body>
+</html>

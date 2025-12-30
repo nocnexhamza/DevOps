@@ -32,7 +32,7 @@
         <a href="/client/payments" class="menu-item <%= pageTitle === 'Payments' ? 'active' : '' %>">
             <i class="fas fa-credit-card"></i> Payments
         </a>
-        <a href="/client/tickets" class="menu-item <%= pageTitle === 'Support Tickets' ? 'active' : '' %>">
+        <a href="/client/tickets" class="menu-item <%= pageTitle === 'Support Tickets' || pageTitle === 'New Support Ticket' || pageTitle.startsWith('Ticket #') ? 'active' : '' %>">
             <i class="fas fa-ticket-alt"></i> Support Tickets
         </a>
         <a href="/client/servers" class="menu-item <%= pageTitle === 'My Servers' || pageTitle === 'Add Server' || pageTitle === 'Edit Server' || pageTitle.includes('Terminal') ? 'active' : '' %>">
@@ -40,6 +40,9 @@
         </a>
         <a href="/client/monitoring" class="menu-item <%= pageTitle.includes('Monitoring') || pageTitle.includes('Environment') || pageTitle.includes('Containers') ? 'active' : '' %>">
             <i class="fas fa-chart-line"></i> My Environment
+        </a>
+        <a href="/kube" class="menu-item <%= pageTitle.includes('Kubernetes') || (typeof currentPage !== 'undefined' && currentPage === 'kubernetes') ? 'active' : '' %>">
+            <i class="fas fa-dharmachakra"></i> Kubernetes
         </a>
         <a href="/client/products" class="menu-item <%= pageTitle === 'Order Products' || pageTitle === 'Shopping Cart' || pageTitle === 'Checkout' ? 'active' : '' %>">
             <i class="fas fa-box"></i> Order Products

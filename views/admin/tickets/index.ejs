@@ -8,7 +8,6 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="/css/admin.css">
     <style>
-        /* Page-specific styles */
         .table-card { background: white; border-radius: 15px; padding: 25px; box-shadow: 0 2px 15px rgba(0,0,0,0.08); }
         .status-badge { padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; }
         .priority-urgent { background: rgba(220,53,69,0.1); color: #dc3545; }
@@ -17,15 +16,23 @@
         .priority-low { background: rgba(108,117,125,0.1); color: #6c757d; }
         .status-open { background: rgba(40,167,69,0.1); color: #28a745; }
         .status-in_progress { background: rgba(0,123,255,0.1); color: #007bff; }
+        .status-awaiting_reply { background: rgba(255,193,7,0.1); color: #ffc107; }
+        .status-resolved { background: rgba(23,162,184,0.1); color: #17a2b8; }
         .status-closed { background: rgba(108,117,125,0.1); color: #6c757d; }
         .search-box { max-width: 300px; }
         .search-box .form-control { border-radius: 25px; padding-left: 40px; }
         .search-box .search-icon { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: #aaa; }
-        .stat-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px; margin-bottom: 25px; }
-        .stat-card { background: white; border-radius: 10px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); text-align: center; }
+        .stat-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 15px; margin-bottom: 25px; }
+        .stat-card { background: white; border-radius: 10px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); text-align: center; cursor: pointer; transition: all 0.2s; }
+        .stat-card:hover { transform: translateY(-2px); box-shadow: 0 4px 15px rgba(0,0,0,0.12); }
+        .stat-card.active { border: 2px solid var(--primary); }
         .stat-card .number { font-size: 28px; font-weight: 700; }
         .stat-card .label { font-size: 12px; color: #666; text-transform: uppercase; }
         .ticket-subject { max-width: 250px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .dept-badge { padding: 3px 10px; border-radius: 15px; font-size: 11px; font-weight: 500; }
+        .dept-support { background: #e3f2fd; color: #1565c0; }
+        .dept-sales { background: #e8f5e9; color: #2e7d32; }
+        .dept-info { background: #fff3e0; color: #ef6c00; }
     </style>
 </head>
 <body>
@@ -35,24 +42,30 @@
         <div class="top-bar">
             <div>
                 <h4 class="mb-0"><i class="fas fa-ticket-alt text-primary me-2"></i>Support Tickets</h4>
-                <small class="text-muted">Manage all support tickets</small>
+                <small class="text-muted">Email-integrated ticket management</small>
             </div>
             <div class="d-flex align-items-center gap-3">
+                <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createTicketModal">
+                    <i class="fas fa-plus me-2"></i>Create Ticket
+                </button>
+                <a href="/admin/tickets/fetch-emails" class="btn btn-success">
+                    <i class="fas fa-envelope-open me-2"></i>Fetch Emails
+                </a>
                 <div class="search-box position-relative">
                     <i class="fas fa-search search-icon"></i>
-                    <input type="text" class="form-control" id="searchInput" placeholder="Search tickets...">
+                    <input type="text" class="form-control" id="searchInput" placeholder="Search tickets..." value="<%= filters.search || '' %>">
                 </div>
             </div>
         </div>
 
-        <% if (success && success.length > 0) { %>
+        <% if (typeof success !== 'undefined' && success && success.length > 0) { %>
             <div class="alert alert-success alert-dismissible fade show">
                 <i class="fas fa-check-circle me-2"></i><%= success %>
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
         <% } %>
 
-        <% if (error && error.length > 0) { %>
+        <% if (typeof error !== 'undefined' && error && error.length > 0) { %>
             <div class="alert alert-danger alert-dismissible fade show">
                 <i class="fas fa-exclamation-circle me-2"></i><%= error %>
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
@@ -61,36 +74,48 @@
 
         <!-- Stats Cards -->
         <div class="stat-cards">
-            <div class="stat-card">
-                <div class="number text-primary"><%= tickets.length %></div>
-                <div class="label">Total Tickets</div>
-            </div>
-            <div class="stat-card">
-                <div class="number text-success"><%= tickets.filter(t => t.status === 'open').length %></div>
+            <a href="/admin/tickets" class="stat-card text-decoration-none <%= !filters.status || filters.status === 'all' ? 'active' : '' %>">
+                <div class="number text-primary"><%= counts.total || 0 %></div>
+                <div class="label">Total</div>
+            </a>
+            <a href="/admin/tickets?status=open" class="stat-card text-decoration-none <%= filters.status === 'open' ? 'active' : '' %>">
+                <div class="number text-success"><%= counts.open || 0 %></div>
                 <div class="label">Open</div>
-            </div>
-            <div class="stat-card">
-                <div class="number text-info"><%= tickets.filter(t => t.status === 'in_progress').length %></div>
+            </a>
+            <a href="/admin/tickets?status=in_progress" class="stat-card text-decoration-none <%= filters.status === 'in_progress' ? 'active' : '' %>">
+                <div class="number text-info"><%= counts.in_progress || 0 %></div>
                 <div class="label">In Progress</div>
-            </div>
-            <div class="stat-card">
-                <div class="number text-danger"><%= tickets.filter(t => t.priority === 'urgent').length %></div>
-                <div class="label">Urgent</div>
-            </div>
-            <div class="stat-card">
-                <div class="number text-secondary"><%= tickets.filter(t => t.status === 'closed').length %></div>
+            </a>
+            <a href="/admin/tickets?status=awaiting_reply" class="stat-card text-decoration-none <%= filters.status === 'awaiting_reply' ? 'active' : '' %>">
+                <div class="number text-warning"><%= counts.awaiting_reply || 0 %></div>
+                <div class="label">Awaiting</div>
+            </a>
+            <a href="/admin/tickets?status=resolved" class="stat-card text-decoration-none <%= filters.status === 'resolved' ? 'active' : '' %>">
+                <div class="number text-primary"><%= counts.resolved || 0 %></div>
+                <div class="label">Resolved</div>
+            </a>
+            <a href="/admin/tickets?status=closed" class="stat-card text-decoration-none <%= filters.status === 'closed' ? 'active' : '' %>">
+                <div class="number text-secondary"><%= counts.closed || 0 %></div>
                 <div class="label">Closed</div>
-            </div>
+            </a>
         </div>
 
         <div class="table-card">
             <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
-                <h5 class="mb-0">All Tickets</h5>
-                <div class="btn-group">
-                    <button class="btn btn-outline-secondary btn-sm active" data-filter="all">All</button>
-                    <button class="btn btn-outline-secondary btn-sm" data-filter="open">Open</button>
-                    <button class="btn btn-outline-secondary btn-sm" data-filter="in_progress">In Progress</button>
-                    <button class="btn btn-outline-secondary btn-sm" data-filter="closed">Closed</button>
+                <h5 class="mb-0">
+                    <% if (filters.department) { %>
+                        <%= departments.find(d => d.slug === filters.department)?.name || 'All' %> Tickets
+                    <% } else { %>
+                        All Tickets
+                    <% } %>
+                </h5>
+                <div class="d-flex gap-2">
+                    <select id="departmentFilter" class="form-select form-select-sm" style="width: auto;">
+                        <option value="">All Departments</option>
+                        <% departments.forEach(dept => { %>
+                            <option value="<%= dept.slug %>" <%= filters.department === dept.slug ? 'selected' : '' %>><%= dept.name %></option>
+                        <% }); %>
+                    </select>
                 </div>
             </div>
 
@@ -100,12 +125,13 @@
                         <thead>
                             <tr>
                                 <th>Ticket #</th>
-                                <th>Client</th>
+                                <th>From</th>
                                 <th>Subject</th>
-                                <th>Category</th>
+                                <th>Department</th>
                                 <th>Priority</th>
                                 <th>Status</th>
-                                <th>Created</th>
+                                <th>Messages</th>
+                                <th>Last Update</th>
                                 <th>Actions</th>
                             </tr>
                         </thead>
@@ -115,8 +141,8 @@
                                     <td><strong><%= ticket.ticket_number %></strong></td>
                                     <td>
                                         <div>
-                                            <strong><%= ticket.client_name || 'Unknown' %></strong>
-                                            <br><small class="text-muted"><%= ticket.client_email || '' %></small>
+                                            <strong><%= ticket.from_name || ticket.client_name || 'Unknown' %></strong>
+                                            <br><small class="text-muted"><%= ticket.from_email %></small>
                                         </div>
                                     </td>
                                     <td>
@@ -124,7 +150,11 @@
                                             <%= ticket.subject %>
                                         </div>
                                     </td>
-                                    <td><span class="badge bg-secondary"><%= ticket.category || 'General' %></span></td>
+                                    <td>
+                                        <span class="dept-badge dept-<%= ticket.department_slug %>">
+                                            <%= ticket.department_name || 'General' %>
+                                        </span>
+                                    </td>
                                     <td>
                                         <% if (ticket.priority === 'urgent') { %>
                                             <span class="status-badge priority-urgent">
@@ -153,6 +183,14 @@
                                             <span class="status-badge status-in_progress">
                                                 <i class="fas fa-spinner me-1"></i>In Progress
                                             </span>
+                                        <% } else if (ticket.status === 'awaiting_reply') { %>
+                                            <span class="status-badge status-awaiting_reply">
+                                                <i class="fas fa-clock me-1"></i>Awaiting
+                                            </span>
+                                        <% } else if (ticket.status === 'resolved') { %>
+                                            <span class="status-badge status-resolved">
+                                                <i class="fas fa-check me-1"></i>Resolved
+                                            </span>
                                         <% } else { %>
                                             <span class="status-badge status-closed">
                                                 <i class="fas fa-check-circle me-1"></i>Closed
@@ -160,10 +198,13 @@
                                         <% } %>
                                     </td>
                                     <td>
+                                        <span class="badge bg-secondary"><%= ticket.message_count || 0 %></span>
+                                    </td>
+                                    <td>
                                         <small>
-                                            <%= new Date(ticket.created_at).toLocaleDateString() %>
+                                            <%= new Date(ticket.updated_at).toLocaleDateString() %>
                                             <br>
-                                            <span class="text-muted"><%= new Date(ticket.created_at).toLocaleTimeString() %></span>
+                                            <span class="text-muted"><%= new Date(ticket.updated_at).toLocaleTimeString() %></span>
                                         </small>
                                     </td>
                                     <td>
@@ -178,39 +219,118 @@
                 </div>
             <% } else { %>
                 <div class="text-center py-5">
-                    <i class="fas fa-ticket-alt fa-4x text-muted mb-3"></i>
-                    <h5>No Tickets Yet</h5>
-                    <p class="text-muted">Support tickets will appear here when clients submit them</p>
+                    <i class="fas fa-inbox fa-4x text-muted mb-3"></i>
+                    <h5>No Tickets Found</h5>
+                    <p class="text-muted">
+                        <% if (filters.status || filters.department || filters.search) { %>
+                            Try adjusting your filters or <a href="/admin/tickets">view all tickets</a>
+                        <% } else { %>
+                            Click "Fetch Emails" to import emails from support@code0.space
+                        <% } %>
+                    </p>
                 </div>
             <% } %>
+        </div>
+    </div>
+
+    <!-- Create Ticket Modal -->
+    <div class="modal fade" id="createTicketModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fas fa-ticket-alt me-2"></i>Create New Ticket</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <form action="/admin/tickets/create" method="POST">
+                    <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
+                    <div class="modal-body">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label class="form-label">Department <span class="text-danger">*</span></label>
+                                    <select name="department_id" class="form-select" required>
+                                        <option value="">Select Department</option>
+                                        <% departments.forEach(dept => { %>
+                                            <option value="<%= dept.id %>"><%= dept.name %></option>
+                                        <% }); %>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label class="form-label">Priority</label>
+                                    <select name="priority" class="form-select">
+                                        <option value="low">Low</option>
+                                        <option value="medium" selected>Medium</option>
+                                        <option value="high">High</option>
+                                        <option value="urgent">Urgent</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label class="form-label">Customer Name <span class="text-danger">*</span></label>
+                                    <input type="text" name="from_name" class="form-control" placeholder="Customer name" required>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label class="form-label">Customer Email <span class="text-danger">*</span></label>
+                                    <input type="email" name="from_email" class="form-control" placeholder="customer@example.com" required>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Subject <span class="text-danger">*</span></label>
+                            <input type="text" name="subject" class="form-control" placeholder="Ticket subject" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Message <span class="text-danger">*</span></label>
+                            <textarea name="message" class="form-control" rows="5" placeholder="Ticket message..." required></textarea>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="send_notification" id="sendNotif" checked>
+                            <label class="form-check-label" for="sendNotif">Send email notification to customer</label>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary"><i class="fas fa-plus me-2"></i>Create Ticket</button>
+                    </div>
+                </form>
+            </div>
         </div>
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         // Search functionality
+        let searchTimeout;
         document.getElementById('searchInput').addEventListener('keyup', function() {
-            const query = this.value.toLowerCase();
-            document.querySelectorAll('#ticketsTable tbody tr').forEach(row => {
-                const text = row.textContent.toLowerCase();
-                row.style.display = text.includes(query) ? '' : 'none';
-            });
+            clearTimeout(searchTimeout);
+            const query = this.value;
+            searchTimeout = setTimeout(() => {
+                const url = new URL(window.location.href);
+                if (query) {
+                    url.searchParams.set('search', query);
+                } else {
+                    url.searchParams.delete('search');
+                }
+                window.location.href = url.toString();
+            }, 500);
         });
 
-        // Filter functionality
-        document.querySelectorAll('[data-filter]').forEach(btn => {
-            btn.addEventListener('click', function() {
-                document.querySelectorAll('[data-filter]').forEach(b => b.classList.remove('active'));
-                this.classList.add('active');
-                const filter = this.dataset.filter;
-                document.querySelectorAll('#ticketsTable tbody tr').forEach(row => {
-                    if (filter === 'all' || row.dataset.status === filter) {
-                        row.style.display = '';
-                    } else {
-                        row.style.display = 'none';
-                    }
-                });
-            });
+        // Department filter
+        document.getElementById('departmentFilter').addEventListener('change', function() {
+            const url = new URL(window.location.href);
+            if (this.value) {
+                url.searchParams.set('department', this.value);
+            } else {
+                url.searchParams.delete('department');
+            }
+            window.location.href = url.toString();
         });
     </script>
 </body>

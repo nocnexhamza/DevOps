@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Kubernetes</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { font-family: 'Inter', sans-serif; background: #f8f9fa; }
+        .k8s-layout { display: flex; }
+        .k8s-content { flex: 1; padding: 20px; margin-left: 200px; }
+        .card { border: none; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .log-container {
+            background: #1e1e1e;
+            color: #d4d4d4;
+            font-family: 'Monaco', 'Menlo', monospace;
+            font-size: 12px;
+            padding: 15px;
+            border-radius: 8px;
+            max-height: 500px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        .info-table td { padding: 5px 10px; font-size: 13px; }
+        .container-status { padding: 10px; border-radius: 8px; background: #f8f9fa; margin-bottom: 10px; }
+        @media (max-width: 768px) { .k8s-content { margin-left: 0; } }
+    </style>
+</head>
+<body>
+    <div class="k8s-layout">
+        <%- include('../partials/k8s-sidebar', { currentK8sPage: 'pods', assignment }) %>
+
+        <div class="k8s-content">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div>
+                    <nav aria-label="breadcrumb">
+                        <ol class="breadcrumb mb-0" style="font-size: 13px;">
+                            <li class="breadcrumb-item"><a href="/kube/client/pods">Pods</a></li>
+                            <li class="breadcrumb-item active"><%= pod.metadata.name %></li>
+                        </ol>
+                    </nav>
+                    <h4 class="mb-0"><i class="fas fa-cube me-2"></i><%= pod.metadata.name %></h4>
+                </div>
+                <div>
+                    <button class="btn btn-outline-danger btn-sm" onclick="deletePod()">
+                        <i class="fas fa-trash me-1"></i>Delete Pod
+                    </button>
+                    <a href="/kube/client/pods" class="btn btn-outline-secondary btn-sm ms-1">
+                        <i class="fas fa-arrow-left me-1"></i>Back
+                    </a>
+                </div>
+            </div>
+
+            <div class="row">
+                <!-- Pod Info -->
+                <div class="col-md-6 mb-4">
+                    <div class="card h-100">
+                        <div class="card-header"><i class="fas fa-info-circle me-2"></i>Pod Information</div>
+                        <div class="card-body">
+                            <table class="info-table">
+                                <tr>
+                                    <td class="text-muted">Status:</td>
+                                    <td>
+                                        <%
+                                        const phase = pod.status?.phase || 'Unknown';
+                                        let statusClass = 'secondary';
+                                        if (phase === 'Running') statusClass = 'success';
+                                        else if (phase === 'Pending') statusClass = 'warning';
+                                        else if (phase === 'Failed') statusClass = 'danger';
+                                        %>
+                                        <span class="badge bg-<%= statusClass %>"><%= phase %></span>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td class="text-muted">Namespace:</td>
+                                    <td><code><%= pod.metadata.namespace %></code></td>
+                                </tr>
+                                <tr>
+                                    <td class="text-muted">Node:</td>
+                                    <td><%= pod.spec?.nodeName || 'Pending assignment' %></td>
+                                </tr>
+                                <tr>
+                                    <td class="text-muted">IP:</td>
+                                    <td><code><%= pod.status?.podIP || '-' %></code></td>
+                                </tr>
+                                <tr>
+                                    <td class="text-muted">Created:</td>
+                                    <td><%= new Date(pod.metadata.creationTimestamp).toLocaleString() %></td>
+                                </tr>
+                                <tr>
+                                    <td class="text-muted">Service Account:</td>
+                                    <td><%= pod.spec?.serviceAccountName || 'default' %></td>
+                                </tr>
+                            </table>
+
+                            <% if (pod.metadata.labels && Object.keys(pod.metadata.labels).length > 0) { %>
+                            <hr>
+                            <h6 class="small text-muted mb-2">Labels</h6>
+                            <% Object.entries(pod.metadata.labels).forEach(([k,v]) => { %>
+                            <span class="badge bg-light text-dark me-1 mb-1"><%= k %>: <%= v %></span>
+                            <% }); %>
+                            <% } %>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Containers -->
+                <div class="col-md-6 mb-4">
+                    <div class="card h-100">
+                        <div class="card-header"><i class="fas fa-box me-2"></i>Containers</div>
+                        <div class="card-body">
+                            <% const containers = pod.spec?.containers || []; %>
+                            <% const containerStatuses = pod.status?.containerStatuses || []; %>
+
+                            <% containers.forEach((container, idx) => { %>
+                            <%
+                            const status = containerStatuses.find(s => s.name === container.name) || {};
+                            const isReady = status.ready;
+                            const restarts = status.restartCount || 0;
+                            %>
+                            <div class="container-status">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <strong><%= container.name %></strong>
+                                        <span class="badge bg-<%= isReady ? 'success' : 'warning' %> ms-2">
+                                            <%= isReady ? 'Ready' : 'Not Ready' %>
+                                        </span>
+                                    </div>
+                                    <small class="text-muted">Restarts: <%= restarts %></small>
+                                </div>
+                                <div class="small text-muted mt-1">
+                                    <i class="fas fa-image me-1"></i><%= container.image %>
+                                </div>
+                                <% if (container.ports && container.ports.length > 0) { %>
+                                <div class="small text-muted mt-1">
+                                    <i class="fas fa-plug me-1"></i>
+                                    Ports: <%= container.ports.map(p => p.containerPort + '/' + (p.protocol || 'TCP')).join(', ') %>
+                                </div>
+                                <% } %>
+                            </div>
+                            <% }); %>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Logs -->
+            <div class="card mb-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="fas fa-terminal me-2"></i>Logs</span>
+                    <div>
+                        <% if (containers.length > 1) { %>
+                        <select id="containerSelect" class="form-select form-select-sm d-inline-block" style="width: auto;" onchange="loadLogs()">
+                            <% containers.forEach(c => { %>
+                            <option value="<%= c.name %>"><%= c.name %></option>
+                            <% }); %>
+                        </select>
+                        <% } %>
+                        <select id="tailLines" class="form-select form-select-sm d-inline-block ms-1" style="width: auto;" onchange="loadLogs()">
+                            <option value="50">Last 50 lines</option>
+                            <option value="100" selected>Last 100 lines</option>
+                            <option value="500">Last 500 lines</option>
+                            <option value="1000">Last 1000 lines</option>
+                        </select>
+                        <button class="btn btn-sm btn-outline-primary ms-1" onclick="loadLogs()">
+                            <i class="fas fa-sync-alt"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <div id="logContainer" class="log-container"><%= logs || 'No logs available' %></div>
+                </div>
+            </div>
+
+            <!-- Events -->
+            <div class="card">
+                <div class="card-header"><i class="fas fa-stream me-2"></i>Pod Events</div>
+                <div class="card-body">
+                    <% if (pod.status?.conditions && pod.status.conditions.length > 0) { %>
+                    <div class="table-responsive">
+                        <table class="table table-sm" style="font-size: 13px;">
+                            <thead>
+                                <tr>
+                                    <th>Type</th>
+                                    <th>Status</th>
+                                    <th>Reason</th>
+                                    <th>Last Transition</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <% pod.status.conditions.forEach(cond => { %>
+                                <tr>
+                                    <td><%= cond.type %></td>
+                                    <td>
+                                        <span class="badge bg-<%= cond.status === 'True' ? 'success' : 'secondary' %>">
+                                            <%= cond.status %>
+                                        </span>
+                                    </td>
+                                    <td><%= cond.reason || '-' %></td>
+                                    <td class="text-muted"><%= cond.lastTransitionTime ? new Date(cond.lastTransitionTime).toLocaleString() : '-' %></td>
+                                </tr>
+                                <% }); %>
+                            </tbody>
+                        </table>
+                    </div>
+                    <% } else { %>
+                    <p class="text-muted mb-0">No conditions available</p>
+                    <% } %>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const podName = '<%= pod.metadata.name %>';
+
+        async function loadLogs() {
+            const container = document.getElementById('containerSelect')?.value || '';
+            const tail = document.getElementById('tailLines').value;
+
+            try {
+                const params = new URLSearchParams({ tail });
+                if (container) params.append('container', container);
+
+                const response = await fetch(`/kube/client/pods/${podName}/logs?${params}`);
+                const result = await response.json();
+
+                const logContainer = document.getElementById('logContainer');
+                if (result.success) {
+                    logContainer.textContent = result.output || 'No logs available';
+                } else {
+                    logContainer.textContent = 'Error: ' + result.error;
+                }
+
+                // Scroll to bottom
+                logContainer.scrollTop = logContainer.scrollHeight;
+            } catch (error) {
+                document.getElementById('logContainer').textContent = 'Error loading logs: ' + error.message;
+            }
+        }
+
+        async function deletePod() {
+            if (!confirm('Delete this pod? If it belongs to a deployment, it will be recreated.')) return;
+
+            try {
+                const response = await fetch(`/kube/client/pods/${podName}/delete`, { method: 'POST' });
+                const result = await response.json();
+
+                if (result.success) {
+                    alert('Pod deleted successfully');
+                    window.location.href = '/kube/client/pods';
+                } else {
+                    alert('Error: ' + result.error);
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+
+        // Auto-refresh logs every 10 seconds
+        setInterval(loadLogs, 10000);
+    </script>
+</body>
+</html>

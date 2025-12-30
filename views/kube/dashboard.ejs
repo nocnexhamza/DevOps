@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Kubernetes Manager</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .stat-card-link {
+            text-decoration: none;
+            color: inherit;
+            display: block;
+        }
+        .stat-card-link:hover .stat-card {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        .stat-card {
+            transition: all 0.2s ease;
+        }
+        .workload-link {
+            text-decoration: none;
+            color: inherit;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+            border-bottom: 1px solid #eee;
+            transition: all 0.2s ease;
+        }
+        .workload-link:last-child {
+            border-bottom: none;
+        }
+        .workload-link:hover {
+            background: #f8f9fa;
+            padding-left: 8px;
+            margin-left: -8px;
+            padding-right: 8px;
+            margin-right: -8px;
+            border-radius: 4px;
+        }
+        .integration-link {
+            text-decoration: none;
+            color: inherit;
+            display: block;
+        }
+        .integration-link:hover .integration-card {
+            border-color: var(--highlight) !important;
+            background: #fafafa;
+        }
+        .integration-card {
+            transition: all 0.2s ease;
+        }
+    </style>
+</head>
+<body>
+    <%- include('partials/kube-sidebar') %>
+    <div class="kube-main">
+        <div class="top-bar mb-3">
+            <div>
+                <h4 class="mb-0"><i class="fas fa-dharmachakra me-2"></i>Kubernetes Dashboard</h4>
+                <small class="text-muted">Welcome, <%= user ? user.name : 'Admin' %></small>
+            </div>
+            <div class="d-flex gap-2">
+                <select class="form-select form-select-sm" style="width: auto;" id="clusterSelect">
+                    <option value="">All Clusters</option>
+                </select>
+                <button class="btn btn-sm btn-outline-primary" onclick="refreshDashboard()">
+                    <i class="fas fa-sync me-1"></i>Refresh
+                </button>
+            </div>
+        </div>
+
+        <!-- Stats Row -->
+        <div class="row mb-3">
+            <div class="col-md-3 col-6 mb-2">
+                <a href="/kube/clusters" class="stat-card-link">
+                    <div class="stat-card">
+                        <div class="d-flex align-items-center">
+                            <div class="stat-icon me-3" style="background: rgba(99,102,241,0.1); color: #6366f1;">
+                                <i class="fas fa-server"></i>
+                            </div>
+                            <div>
+                                <div class="stat-value" id="clusterCount">0</div>
+                                <div class="stat-label">Clusters</div>
+                            </div>
+                        </div>
+                    </div>
+                </a>
+            </div>
+            <div class="col-md-3 col-6 mb-2">
+                <a href="/kube/pods" class="stat-card-link">
+                    <div class="stat-card">
+                        <div class="d-flex align-items-center">
+                            <div class="stat-icon me-3" style="background: rgba(16,185,129,0.1); color: #10b981;">
+                                <i class="fas fa-cube"></i>
+                            </div>
+                            <div>
+                                <div class="stat-value" id="podCount">0</div>
+                                <div class="stat-label">Pods</div>
+                            </div>
+                        </div>
+                    </div>
+                </a>
+            </div>
+            <div class="col-md-3 col-6 mb-2">
+                <a href="/kube/deployments" class="stat-card-link">
+                    <div class="stat-card">
+                        <div class="d-flex align-items-center">
+                            <div class="stat-icon me-3" style="background: rgba(14,165,233,0.1); color: #0ea5e9;">
+                                <i class="fas fa-rocket"></i>
+                            </div>
+                            <div>
+                                <div class="stat-value" id="deploymentCount">0</div>
+                                <div class="stat-label">Deployments</div>
+                            </div>
+                        </div>
+                    </div>
+                </a>
+            </div>
+            <div class="col-md-3 col-6 mb-2">
+                <a href="/kube/services" class="stat-card-link">
+                    <div class="stat-card">
+                        <div class="d-flex align-items-center">
+                            <div class="stat-icon me-3" style="background: rgba(245,158,11,0.1); color: #f59e0b;">
+                                <i class="fas fa-network-wired"></i>
+                            </div>
+                            <div>
+                                <div class="stat-value" id="serviceCount">0</div>
+                                <div class="stat-label">Services</div>
+                            </div>
+                        </div>
+                    </div>
+                </a>
+            </div>
+        </div>
+
+        <!-- Second Stats Row -->
+        <div class="row mb-3">
+            <div class="col-md-3 col-6 mb-2">
+                <a href="/kube/monitoring/metrics" class="stat-card-link">
+                    <div class="stat-card">
+                        <div class="d-flex align-items-center">
+                            <div class="stat-icon me-3" style="background: rgba(139,92,246,0.1); color: #8b5cf6;">
+                                <i class="fas fa-hdd"></i>
+                            </div>
+                            <div>
+                                <div class="stat-value" id="nodeCount">0</div>
+                                <div class="stat-label">Nodes</div>
+                            </div>
+                        </div>
+                    </div>
+                </a>
+            </div>
+            <div class="col-md-3 col-6 mb-2">
+                <a href="/kube/namespaces" class="stat-card-link">
+                    <div class="stat-card">
+                        <div class="d-flex align-items-center">
+                            <div class="stat-icon me-3" style="background: rgba(236,72,153,0.1); color: #ec4899;">
+                                <i class="fas fa-folder"></i>
+                            </div>
+                            <div>
+                                <div class="stat-value" id="namespaceCount">0</div>
+                                <div class="stat-label">Namespaces</div>
+                            </div>
+                        </div>
+                    </div>
+                </a>
+            </div>
+            <div class="col-md-3 col-6 mb-2">
+                <a href="/kube/helm/releases" class="stat-card-link">
+                    <div class="stat-card">
+                        <div class="d-flex align-items-center">
+                            <div class="stat-icon me-3" style="background: rgba(34,197,94,0.1); color: #22c55e;">
+                                <i class="fas fa-box-open"></i>
+                            </div>
+                            <div>
+                                <div class="stat-value" id="helmReleaseCount">0</div>
+                                <div class="stat-label">Helm Releases</div>
+                            </div>
+                        </div>
+                    </div>
+                </a>
+            </div>
+            <div class="col-md-3 col-6 mb-2">
+                <a href="/kube/monitoring/alerts" class="stat-card-link">
+                    <div class="stat-card">
+                        <div class="d-flex align-items-center">
+                            <div class="stat-icon me-3" style="background: rgba(239,68,68,0.1); color: #ef4444;">
+                                <i class="fas fa-exclamation-triangle"></i>
+                            </div>
+                            <div>
+                                <div class="stat-value" id="alertCount">0</div>
+                                <div class="stat-label">Alerts</div>
+                            </div>
+                        </div>
+                    </div>
+                </a>
+            </div>
+        </div>
+
+        <div class="row">
+            <!-- Clusters -->
+            <div class="col-md-6 mb-3">
+                <div class="content-card h-100">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h5 class="mb-0"><i class="fas fa-server me-2"></i>Clusters</h5>
+                        <a href="/kube/clusters" class="btn btn-sm btn-outline-primary">View All</a>
+                    </div>
+                    <div id="clusterList">
+                        <div class="text-center py-4 text-muted">
+                            <i class="fas fa-server fa-2x mb-2 opacity-50"></i>
+                            <p class="mb-2">No clusters connected</p>
+                            <a href="/kube/clusters/add" class="btn btn-sm btn-primary">
+                                <i class="fas fa-plus me-1"></i>Add Cluster
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recent Events -->
+            <div class="col-md-6 mb-3">
+                <div class="content-card h-100">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h5 class="mb-0"><i class="fas fa-stream me-2"></i>Recent Events</h5>
+                        <a href="/kube/monitoring/events" class="btn btn-sm btn-outline-primary">View All</a>
+                    </div>
+                    <div id="eventList">
+                        <div class="text-center py-4 text-muted">
+                            <i class="fas fa-stream fa-2x mb-2 opacity-50"></i>
+                            <p class="mb-0">No recent events</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <!-- Workloads Health -->
+            <div class="col-md-4 mb-3">
+                <div class="content-card h-100">
+                    <h5 class="mb-3"><i class="fas fa-heartbeat me-2"></i>Workload Health</h5>
+                    <div id="workloadHealth">
+                        <a href="/kube/deployments" class="workload-link">
+                            <span><i class="fas fa-rocket me-2 text-primary"></i>Deployments</span>
+                            <span class="badge bg-success">0/0 Ready</span>
+                        </a>
+                        <a href="/kube/pods" class="workload-link">
+                            <span><i class="fas fa-cube me-2 text-info"></i>Pods</span>
+                            <span class="badge bg-success">0/0 Running</span>
+                        </a>
+                        <a href="/kube/statefulsets" class="workload-link">
+                            <span><i class="fas fa-database me-2 text-purple"></i>StatefulSets</span>
+                            <span class="badge bg-success">0/0 Ready</span>
+                        </a>
+                        <a href="/kube/daemonsets" class="workload-link">
+                            <span><i class="fas fa-clone me-2 text-warning"></i>DaemonSets</span>
+                            <span class="badge bg-success">0/0 Ready</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Resource Usage -->
+            <div class="col-md-4 mb-3">
+                <a href="/kube/monitoring/metrics" class="text-decoration-none" style="color: inherit;">
+                    <div class="content-card h-100">
+                        <h5 class="mb-3"><i class="fas fa-chart-pie me-2"></i>Resource Usage</h5>
+                        <div id="resourceUsage">
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between mb-1">
+                                    <small>CPU Usage</small>
+                                    <small>0%</small>
+                                </div>
+                                <div class="progress" style="height: 6px;">
+                                    <div class="progress-bar bg-primary" style="width: 0%"></div>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between mb-1">
+                                    <small>Memory Usage</small>
+                                    <small>0%</small>
+                                </div>
+                                <div class="progress" style="height: 6px;">
+                                    <div class="progress-bar bg-info" style="width: 0%"></div>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between mb-1">
+                                    <small>Storage Usage</small>
+                                    <small>0%</small>
+                                </div>
+                                <div class="progress" style="height: 6px;">
+                                    <div class="progress-bar bg-warning" style="width: 0%"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </a>
+            </div>
+
+            <!-- Quick Actions -->
+            <div class="col-md-4 mb-3">
+                <div class="content-card h-100">
+                    <h5 class="mb-3"><i class="fas fa-bolt me-2"></i>Quick Actions</h5>
+                    <div class="d-grid gap-2">
+                        <a href="/kube/clusters/add" class="btn btn-sm btn-outline-primary text-start">
+                            <i class="fas fa-plus me-2"></i>Add Cluster
+                        </a>
+                        <a href="/kube/deployments" class="btn btn-sm btn-outline-primary text-start">
+                            <i class="fas fa-rocket me-2"></i>View Deployments
+                        </a>
+                        <a href="/kube/pods" class="btn btn-sm btn-outline-primary text-start">
+                            <i class="fas fa-cube me-2"></i>View Pods
+                        </a>
+                        <a href="/kube/helm/charts" class="btn btn-sm btn-outline-primary text-start">
+                            <i class="fas fa-box-open me-2"></i>Helm Charts
+                        </a>
+                        <a href="/kube/integrations/rancher" class="btn btn-sm btn-outline-primary text-start">
+                            <i class="fas fa-hat-cowboy me-2"></i>Rancher Integration
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Integrations Status -->
+        <div class="content-card">
+            <h5 class="mb-3"><i class="fas fa-plug me-2"></i>Integration Status</h5>
+            <div class="row">
+                <div class="col-md-3 col-6 mb-2">
+                    <a href="/kube/integrations/rancher" class="integration-link">
+                        <div class="d-flex align-items-center p-2 border rounded integration-card">
+                            <i class="fas fa-hat-cowboy me-2 text-primary"></i>
+                            <div class="flex-grow-1">
+                                <div style="font-size: 11px; font-weight: 600;">Rancher</div>
+                                <div style="font-size: 10px;" class="text-muted" id="rancherStatus">Not Connected</div>
+                            </div>
+                            <span class="badge bg-secondary" id="rancherBadge">-</span>
+                        </div>
+                    </a>
+                </div>
+                <div class="col-md-3 col-6 mb-2">
+                    <a href="/kube/integrations/argocd" class="integration-link">
+                        <div class="d-flex align-items-center p-2 border rounded integration-card">
+                            <i class="fas fa-sync-alt me-2 text-warning"></i>
+                            <div class="flex-grow-1">
+                                <div style="font-size: 11px; font-weight: 600;">ArgoCD</div>
+                                <div style="font-size: 10px;" class="text-muted" id="argocdStatus">Not Connected</div>
+                            </div>
+                            <span class="badge bg-secondary" id="argocdBadge">-</span>
+                        </div>
+                    </a>
+                </div>
+                <div class="col-md-3 col-6 mb-2">
+                    <a href="/kube/integrations/registry" class="integration-link">
+                        <div class="d-flex align-items-center p-2 border rounded integration-card">
+                            <i class="fab fa-docker me-2 text-info"></i>
+                            <div class="flex-grow-1">
+                                <div style="font-size: 11px; font-weight: 600;">Registry</div>
+                                <div style="font-size: 10px;" class="text-muted">Not Connected</div>
+                            </div>
+                            <span class="badge bg-secondary">-</span>
+                        </div>
+                    </a>
+                </div>
+                <div class="col-md-3 col-6 mb-2">
+                    <a href="/kube/monitoring/metrics" class="integration-link">
+                        <div class="d-flex align-items-center p-2 border rounded integration-card">
+                            <i class="fas fa-chart-area me-2 text-success"></i>
+                            <div class="flex-grow-1">
+                                <div style="font-size: 11px; font-weight: 600;">Prometheus</div>
+                                <div style="font-size: 10px;" class="text-muted">Not Connected</div>
+                            </div>
+                            <span class="badge bg-secondary">-</span>
+                        </div>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function refreshDashboard() {
+            // Placeholder for dashboard refresh
+            console.log('Refreshing dashboard...');
+            location.reload();
+        }
+    </script>
+</body>
+</html>

@@ -999,6 +999,54 @@ const monitoringController = {
             req.flash('error', 'Failed to sync containers: ' + error.message);
             res.redirect('/admin/monitoring/environments');
         }
+    },
+
+    // Docker Hub Search API
+    dockerHubSearch: async (req, res) => {
+        try {
+            const query = req.query.q || '';
+            if (!query.trim()) {
+                return res.json({ success: false, error: 'Search query required' });
+            }
+
+            const https = require('https');
+
+            // Search Docker Hub API
+            const searchUrl = `https://hub.docker.com/v2/search/repositories/?query=${encodeURIComponent(query)}&page_size=20`;
+
+            const response = await new Promise((resolve, reject) => {
+                https.get(searchUrl, {
+                    headers: {
+                        'User-Agent': 'Code0Space-Admin/1.0'
+                    }
+                }, (resp) => {
+                    let data = '';
+                    resp.on('data', chunk => data += chunk);
+                    resp.on('end', () => {
+                        try {
+                            resolve(JSON.parse(data));
+                        } catch (e) {
+                            reject(new Error('Invalid JSON response'));
+                        }
+                    });
+                }).on('error', reject);
+            });
+
+            // Transform the results
+            const results = (response.results || []).map(img => ({
+                name: img.repo_name || img.name,
+                description: img.short_description || img.description || '',
+                star_count: img.star_count || 0,
+                pull_count: img.pull_count || 0,
+                is_official: img.is_official || false,
+                is_automated: img.is_automated || false
+            }));
+
+            res.json({ success: true, results });
+        } catch (error) {
+            console.error('Docker Hub search error:', error);
+            res.json({ success: false, error: 'Failed to search Docker Hub' });
+        }
     }
 };
 

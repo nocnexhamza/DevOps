@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Storage Classes - Kubernetes Manager</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <%- include('../partials/kube-sidebar') %>
+    <div class="kube-main">
+        <div class="top-bar mb-3">
+            <div>
+                <h4 class="mb-0"><i class="fas fa-layer-group me-2"></i>Storage Classes</h4>
+                <small class="text-muted">Define storage provisioners and parameters</small>
+            </div>
+            <div class="d-flex gap-2">
+                <button class="btn btn-sm btn-primary"><i class="fas fa-plus me-1"></i>Create Class</button>
+            </div>
+        </div>
+
+        <div class="content-card">
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Provisioner</th>
+                            <th>Reclaim Policy</th>
+                            <th>Volume Binding</th>
+                            <th>Allow Expansion</th>
+                            <th>Default</th>
+                            <th>Age</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <% if (typeof storageClasses !== 'undefined' && storageClasses.length > 0) { %>
+                            <% storageClasses.forEach(sc => { %>
+                            <tr>
+                                <td>
+                                    <i class="fas fa-layer-group me-1 text-warning"></i>
+                                    <%= sc.name %>
+                                    <% if (sc.isDefault) { %>
+                                        <span class="badge bg-primary ms-1">Default</span>
+                                    <% } %>
+                                </td>
+                                <td><code><%= sc.provisioner %></code></td>
+                                <td>
+                                    <span class="badge bg-<%= sc.reclaimPolicy === 'Delete' ? 'danger' : 'warning' %>">
+                                        <%= sc.reclaimPolicy %>
+                                    </span>
+                                </td>
+                                <td>
+                                    <span class="badge bg-<%= sc.volumeBindingMode === 'Immediate' ? 'info' : 'secondary' %>">
+                                        <%= sc.volumeBindingMode %>
+                                    </span>
+                                </td>
+                                <td>
+                                    <% if (sc.allowVolumeExpansion) { %>
+                                        <span class="badge bg-success"><i class="fas fa-check"></i> Yes</span>
+                                    <% } else { %>
+                                        <span class="badge bg-secondary">No</span>
+                                    <% } %>
+                                </td>
+                                <td>
+                                    <% if (sc.isDefault) { %>
+                                        <span class="badge bg-success"><i class="fas fa-star"></i></span>
+                                    <% } else { %>
+                                        <span class="text-muted">-</span>
+                                    <% } %>
+                                </td>
+                                <td><%= sc.age %></td>
+                                <td>
+                                    <div class="btn-group btn-group-sm">
+                                        <button class="btn btn-outline-primary" title="View YAML"><i class="fas fa-code"></i></button>
+                                        <button class="btn btn-outline-warning" title="Set Default"><i class="fas fa-star"></i></button>
+                                        <button class="btn btn-outline-danger" title="Delete"><i class="fas fa-trash"></i></button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <% }); %>
+                        <% } else { %>
+                        <tr>
+                            <td colspan="8" class="text-center py-4 text-muted">
+                                <i class="fas fa-layer-group fa-2x mb-2 opacity-50"></i>
+                                <p class="mb-0">No Storage Classes found. Connect a cluster to view.</p>
+                            </td>
+                        </tr>
+                        <% } %>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Common Provisioners -->
+        <div class="content-card mt-3">
+            <h5 class="mb-3"><i class="fas fa-plug me-2"></i>Common Provisioners</h5>
+            <div class="row">
+                <div class="col-md-3 mb-2">
+                    <div class="border rounded p-2" style="font-size: 11px;">
+                        <div class="d-flex align-items-center mb-1">
+                            <i class="fab fa-aws text-warning me-2"></i>
+                            <strong>AWS EBS</strong>
+                        </div>
+                        <code class="small">kubernetes.io/aws-ebs</code>
+                    </div>
+                </div>
+                <div class="col-md-3 mb-2">
+                    <div class="border rounded p-2" style="font-size: 11px;">
+                        <div class="d-flex align-items-center mb-1">
+                            <i class="fab fa-google text-primary me-2"></i>
+                            <strong>GCE PD</strong>
+                        </div>
+                        <code class="small">kubernetes.io/gce-pd</code>
+                    </div>
+                </div>
+                <div class="col-md-3 mb-2">
+                    <div class="border rounded p-2" style="font-size: 11px;">
+                        <div class="d-flex align-items-center mb-1">
+                            <i class="fab fa-microsoft text-info me-2"></i>
+                            <strong>Azure Disk</strong>
+                        </div>
+                        <code class="small">kubernetes.io/azure-disk</code>
+                    </div>
+                </div>
+                <div class="col-md-3 mb-2">
+                    <div class="border rounded p-2" style="font-size: 11px;">
+                        <div class="d-flex align-items-center mb-1">
+                            <i class="fas fa-server text-success me-2"></i>
+                            <strong>Local Path</strong>
+                        </div>
+                        <code class="small">rancher.io/local-path</code>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Configuration Tips -->
+        <div class="row mt-3">
+            <div class="col-md-6">
+                <div class="content-card">
+                    <h6><i class="fas fa-info-circle text-info me-2"></i>Volume Binding Modes</h6>
+                    <ul style="font-size: 11px;" class="mb-0 ps-3">
+                        <li><strong>Immediate:</strong> Volume created when PVC is created</li>
+                        <li><strong>WaitForFirstConsumer:</strong> Volume created when pod is scheduled</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="content-card">
+                    <h6><i class="fas fa-recycle text-warning me-2"></i>Reclaim Policies</h6>
+                    <ul style="font-size: 11px;" class="mb-0 ps-3">
+                        <li><strong>Delete:</strong> Volume deleted when PVC is deleted</li>
+                        <li><strong>Retain:</strong> Volume kept for manual cleanup</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

@@ -76,7 +76,7 @@
                             <i class="fas fa-ticket-alt"></i>
                         </div>
                         <div>
-                            <h3 class="mb-0"><%= tickets.length %></h3>
+                            <h3 class="mb-0"><%= counts.total || 0 %></h3>
                             <small class="text-muted">Total Tickets</small>
                         </div>
                     </div>
@@ -89,7 +89,7 @@
                             <i class="fas fa-clock"></i>
                         </div>
                         <div>
-                            <h3 class="mb-0"><%= tickets.filter(t => t.status === 'open').length %></h3>
+                            <h3 class="mb-0"><%= counts.open || 0 %></h3>
                             <small class="text-muted">Open</small>
                         </div>
                     </div>
@@ -102,7 +102,7 @@
                             <i class="fas fa-reply"></i>
                         </div>
                         <div>
-                            <h3 class="mb-0"><%= tickets.filter(t => t.status === 'in_progress').length %></h3>
+                            <h3 class="mb-0"><%= (counts.in_progress || 0) + (counts.awaiting_reply || 0) %></h3>
                             <small class="text-muted">In Progress</small>
                         </div>
                     </div>
@@ -115,7 +115,7 @@
                             <i class="fas fa-check-circle"></i>
                         </div>
                         <div>
-                            <h3 class="mb-0"><%= tickets.filter(t => t.status === 'closed').length %></h3>
+                            <h3 class="mb-0"><%= counts.closed || 0 %></h3>
                             <small class="text-muted">Closed</small>
                         </div>
                     </div>
@@ -128,10 +128,10 @@
             <div class="d-flex justify-content-between align-items-center mb-4">
                 <h5 class="mb-0">All Tickets</h5>
                 <div class="btn-group" role="group">
-                    <button type="button" class="btn btn-outline-secondary btn-sm active" data-filter="all">All</button>
-                    <button type="button" class="btn btn-outline-secondary btn-sm" data-filter="open">Open</button>
-                    <button type="button" class="btn btn-outline-secondary btn-sm" data-filter="in_progress">In Progress</button>
-                    <button type="button" class="btn btn-outline-secondary btn-sm" data-filter="closed">Closed</button>
+                    <a href="/client/tickets" class="btn btn-outline-secondary btn-sm <%= filter === 'all' ? 'active' : '' %>">All</a>
+                    <a href="/client/tickets?status=open" class="btn btn-outline-secondary btn-sm <%= filter === 'open' ? 'active' : '' %>">Open</a>
+                    <a href="/client/tickets?status=in_progress" class="btn btn-outline-secondary btn-sm <%= filter === 'in_progress' ? 'active' : '' %>">In Progress</a>
+                    <a href="/client/tickets?status=closed" class="btn btn-outline-secondary btn-sm <%= filter === 'closed' ? 'active' : '' %>">Closed</a>
                 </div>
             </div>
 
@@ -158,13 +158,20 @@
                                         <strong><%= ticket.subject %></strong>
                                         <br>
                                         <small class="text-muted">
-                                            <% if (ticket.department) { %>
-                                                <i class="fas fa-building me-1"></i><%= ticket.department %>
+                                            <% if (ticket.department_name) { %>
+                                                <i class="fas fa-building me-1"></i><%= ticket.department_name %>
+                                            <% } %>
+                                            <% if (ticket.message_count > 1) { %>
+                                                <span class="ms-2"><i class="fas fa-comments me-1"></i><%= ticket.message_count %> messages</span>
                                             <% } %>
                                         </small>
                                     </td>
                                     <td>
-                                        <% if (ticket.priority === 'high') { %>
+                                        <% if (ticket.priority === 'urgent') { %>
+                                            <span class="priority-badge" style="background: rgba(220,53,69,0.2); color: #dc3545;">
+                                                <i class="fas fa-exclamation me-1"></i>Urgent
+                                            </span>
+                                        <% } else if (ticket.priority === 'high') { %>
                                             <span class="priority-badge" style="background: rgba(220,53,69,0.1); color: #dc3545;">
                                                 <i class="fas fa-arrow-up me-1"></i>High
                                             </span>
@@ -187,9 +194,17 @@
                                             <span class="status-badge" style="background: rgba(0,102,255,0.1); color: #0066ff;">
                                                 <i class="fas fa-spinner me-1"></i>In Progress
                                             </span>
-                                        <% } else if (ticket.status === 'closed') { %>
+                                        <% } else if (ticket.status === 'awaiting_reply') { %>
+                                            <span class="status-badge" style="background: rgba(23,162,184,0.1); color: #17a2b8;">
+                                                <i class="fas fa-hourglass-half me-1"></i>Awaiting Reply
+                                            </span>
+                                        <% } else if (ticket.status === 'resolved') { %>
                                             <span class="status-badge" style="background: rgba(40,167,69,0.1); color: #28a745;">
-                                                <i class="fas fa-check-circle me-1"></i>Closed
+                                                <i class="fas fa-check me-1"></i>Resolved
+                                            </span>
+                                        <% } else if (ticket.status === 'closed') { %>
+                                            <span class="status-badge" style="background: rgba(108,117,125,0.1); color: #6c757d;">
+                                                <i class="fas fa-lock me-1"></i>Closed
                                             </span>
                                         <% } else { %>
                                             <span class="status-badge" style="background: rgba(108,117,125,0.1); color: #6c757d;">
@@ -225,23 +240,5 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script>
-        // Filter functionality
-        document.querySelectorAll('[data-filter]').forEach(btn => {
-            btn.addEventListener('click', function() {
-                document.querySelectorAll('[data-filter]').forEach(b => b.classList.remove('active'));
-                this.classList.add('active');
-
-                const filter = this.dataset.filter;
-                document.querySelectorAll('tbody tr').forEach(row => {
-                    if (filter === 'all' || row.dataset.status === filter) {
-                        row.style.display = '';
-                    } else {
-                        row.style.display = 'none';
-                    }
-                });
-            });
-        });
-    </script>
 </body>
 </html>

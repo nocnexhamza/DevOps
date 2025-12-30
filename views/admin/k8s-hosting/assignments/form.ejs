@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Admin Panel</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/admin.css">
+    <style>
+        .card { border: none; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .form-label { font-weight: 500; font-size: 13px; }
+        .tier-option { cursor: pointer; transition: all 0.2s; }
+        .tier-option:hover { border-color: #0d6efd !important; }
+        .tier-option.selected { border-color: #0d6efd !important; background: #f0f7ff; }
+    </style>
+</head>
+<body>
+    <%- include('../../partials/admin-sidebar') %>
+
+    <div class="main-content">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h4 class="mb-0"><i class="fas fa-user-plus me-2"></i><%= pageTitle %></h4>
+                <small class="text-muted">Assign Kubernetes access to a client</small>
+            </div>
+            <a href="/admin/k8s-hosting/assignments" class="btn btn-outline-secondary btn-sm">
+                <i class="fas fa-arrow-left me-1"></i>Back
+            </a>
+        </div>
+
+        <form action="/admin/k8s-hosting/assignments" method="POST">
+            <div class="row">
+                <div class="col-md-8">
+                    <!-- Client Selection -->
+                    <div class="card mb-4">
+                        <div class="card-header"><i class="fas fa-user me-2"></i>Select Client</div>
+                        <div class="card-body">
+                            <% if (clients.length === 0) { %>
+                            <div class="alert alert-warning mb-0">
+                                <i class="fas fa-exclamation-triangle me-2"></i>
+                                No clients available. All clients already have K8s assignments.
+                            </div>
+                            <% } else { %>
+                            <select name="client_id" class="form-select" required>
+                                <option value="">Select a client...</option>
+                                <% clients.forEach(c => { %>
+                                <option value="<%= c.id %>"><%= c.full_name %> (<%= c.email %>)</option>
+                                <% }); %>
+                            </select>
+                            <% } %>
+                        </div>
+                    </div>
+
+                    <!-- Tier Selection -->
+                    <div class="card mb-4">
+                        <div class="card-header"><i class="fas fa-layer-group me-2"></i>Select Tier</div>
+                        <div class="card-body">
+                            <div class="row">
+                                <% tiers.forEach(tier => { %>
+                                <div class="col-md-4 mb-3">
+                                    <div class="tier-option card h-100 border" data-tier-id="<%= tier.id %>" data-tier-type="<%= tier.tier_type %>">
+                                        <div class="card-body text-center">
+                                            <input type="radio" name="tier_id" value="<%= tier.id %>" class="d-none tier-radio" required>
+                                            <h6 class="mb-1"><%= tier.name %></h6>
+                                            <span class="badge bg-<%= tier.tier_type === 'dedicated' ? 'primary' : 'success' %> mb-2">
+                                                <%= tier.tier_type === 'dedicated' ? 'Dedicated' : 'Shared' %>
+                                            </span>
+                                            <h5 class="mb-1">$<%= tier.price_monthly %><small>/mo</small></h5>
+                                            <small class="text-muted">
+                                                <%= tier.cpu_limit %> CPU, <%= tier.memory_limit %> RAM
+                                            </small>
+                                        </div>
+                                    </div>
+                                </div>
+                                <% }); %>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Cluster Selection (for shared) -->
+                    <div class="card mb-4" id="clusterSection">
+                        <div class="card-header"><i class="fas fa-server me-2"></i>Select Cluster</div>
+                        <div class="card-body">
+                            <% if (clusters.length === 0) { %>
+                            <div class="alert alert-warning mb-0">
+                                <i class="fas fa-exclamation-triangle me-2"></i>
+                                No active clusters available. <a href="/kube/k8s-manager/selfhosted">Create a cluster first</a>.
+                            </div>
+                            <% } else { %>
+                            <select name="cluster_id" class="form-select" id="clusterSelect">
+                                <option value="">Select a cluster...</option>
+                                <% clusters.forEach(c => { %>
+                                <option value="<%= c.id %>"><%= c.name %> (<%= c.cluster_type %>)</option>
+                                <% }); %>
+                            </select>
+                            <small class="text-muted">For shared hosting, select the cluster where the namespace will be created.</small>
+                            <% } %>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-4">
+                    <!-- Custom Quotas -->
+                    <div class="card mb-4">
+                        <div class="card-header">
+                            <i class="fas fa-sliders-h me-2"></i>Custom Quotas
+                            <small class="text-muted">(Optional)</small>
+                        </div>
+                        <div class="card-body">
+                            <p class="text-muted small">Override tier defaults:</p>
+                            <div class="mb-3">
+                                <label class="form-label">CPU Limit</label>
+                                <input type="text" class="form-control form-control-sm" name="custom_cpu" placeholder="e.g., 2">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Memory Limit</label>
+                                <input type="text" class="form-control form-control-sm" name="custom_memory" placeholder="e.g., 4Gi">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Storage Limit</label>
+                                <input type="text" class="form-control form-control-sm" name="custom_storage" placeholder="e.g., 50Gi">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Summary -->
+                    <div class="card">
+                        <div class="card-header"><i class="fas fa-info-circle me-2"></i>Summary</div>
+                        <div class="card-body">
+                            <p class="text-muted small mb-3">
+                                After creating the assignment, click "Provision" to set up the namespace/cluster.
+                            </p>
+                            <button type="submit" class="btn btn-primary w-100" <%= clients.length === 0 || clusters.length === 0 ? 'disabled' : '' %>>
+                                <i class="fas fa-plus me-1"></i>Create Assignment
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Tier selection
+        document.querySelectorAll('.tier-option').forEach(option => {
+            option.addEventListener('click', function() {
+                document.querySelectorAll('.tier-option').forEach(o => o.classList.remove('selected'));
+                this.classList.add('selected');
+                this.querySelector('.tier-radio').checked = true;
+
+                // Show/hide cluster selection based on tier type
+                const tierType = this.dataset.tierType;
+                const clusterSection = document.getElementById('clusterSection');
+                const clusterSelect = document.getElementById('clusterSelect');
+
+                if (tierType === 'dedicated') {
+                    clusterSection.style.display = 'none';
+                    clusterSelect.removeAttribute('required');
+                } else {
+                    clusterSection.style.display = 'block';
+                    clusterSelect.setAttribute('required', 'required');
+                }
+            });
+        });
+    </script>
+</body>
+</html>

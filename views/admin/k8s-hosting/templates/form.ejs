@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Admin Panel</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/admin.css">
+    <style>
+        .card { border: none; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .yaml-editor {
+            font-family: 'Monaco', 'Menlo', monospace;
+            font-size: 12px;
+            min-height: 300px;
+            background: #1e1e1e;
+            color: #d4d4d4;
+            border: none;
+            border-radius: 8px;
+        }
+    </style>
+</head>
+<body>
+    <%- include('../../partials/admin-sidebar') %>
+
+    <div class="main-content">
+        <div class="mb-4">
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-0" style="font-size: 13px;">
+                    <li class="breadcrumb-item"><a href="/admin/k8s-hosting">K8s Hosting</a></li>
+                    <li class="breadcrumb-item"><a href="/admin/k8s-hosting/templates">Templates</a></li>
+                    <li class="breadcrumb-item active"><%= pageTitle %></li>
+                </ol>
+            </nav>
+            <h4 class="mb-0"><i class="fas fa-cube me-2"></i><%= pageTitle %></h4>
+        </div>
+
+        <form method="POST" action="<%= template ? `/admin/k8s-hosting/templates/${template.id}` : '/admin/k8s-hosting/templates' %>">
+            <div class="row">
+                <div class="col-md-8">
+                    <div class="card mb-4">
+                        <div class="card-header">Basic Information</div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Name *</label>
+                                    <input type="text" name="name" class="form-control"
+                                           value="<%= template?.name || '' %>" required>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Slug *</label>
+                                    <input type="text" name="slug" class="form-control"
+                                           value="<%= template?.slug || '' %>" required
+                                           pattern="[a-z0-9-]+" placeholder="my-template">
+                                    <small class="text-muted">Lowercase, numbers, hyphens only</small>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Description</label>
+                                <textarea name="description" class="form-control" rows="2"><%= template?.description || '' %></textarea>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Category</label>
+                                    <select name="category" class="form-select">
+                                        <option value="web" <%= template?.category === 'web' ? 'selected' : '' %>>Web Application</option>
+                                        <option value="database" <%= template?.category === 'database' ? 'selected' : '' %>>Database</option>
+                                        <option value="cache" <%= template?.category === 'cache' ? 'selected' : '' %>>Cache</option>
+                                        <option value="queue" <%= template?.category === 'queue' ? 'selected' : '' %>>Message Queue</option>
+                                        <option value="monitoring" <%= template?.category === 'monitoring' ? 'selected' : '' %>>Monitoring</option>
+                                        <option value="other" <%= template?.category === 'other' ? 'selected' : '' %>>Other</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Icon (FontAwesome class)</label>
+                                    <input type="text" name="icon" class="form-control"
+                                           value="<%= template?.icon || 'fas fa-cube' %>"
+                                           placeholder="fas fa-cube">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card mb-4">
+                        <div class="card-header">YAML Template</div>
+                        <div class="card-body">
+                            <div class="mb-3">
+                                <label class="form-label">Kubernetes YAML *</label>
+                                <textarea name="yaml_template" class="form-control yaml-editor" rows="15" required><%= template?.yaml_template || `apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{APP_NAME}}
+  namespace: {{NAMESPACE}}
+spec:
+  replicas: {{REPLICAS}}
+  selector:
+    matchLabels:
+      app: {{APP_NAME}}
+  template:
+    metadata:
+      labels:
+        app: {{APP_NAME}}
+    spec:
+      containers:
+      - name: {{APP_NAME}}
+        image: {{IMAGE}}
+        ports:
+        - containerPort: {{PORT}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{APP_NAME}}-svc
+  namespace: {{NAMESPACE}}
+spec:
+  type: ClusterIP
+  selector:
+    app: {{APP_NAME}}
+  ports:
+  - port: {{PORT}}
+    targetPort: {{PORT}}` %></textarea>
+                                <small class="text-muted">Use {{VARIABLE_NAME}} for placeholders. {{NAMESPACE}} is auto-filled.</small>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Variables (JSON)</label>
+                                <textarea name="variables" class="form-control" rows="5" placeholder='{"IMAGE": {"label": "Docker Image", "default": "nginx:alpine", "required": true}}'><%= template?.variables || '' %></textarea>
+                                <small class="text-muted">Define variables users can customize. APP_NAME is always available.</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="card mb-4">
+                        <div class="card-header">Requirements</div>
+                        <div class="card-body">
+                            <div class="mb-3">
+                                <label class="form-label">Minimum CPU</label>
+                                <input type="text" name="min_cpu" class="form-control"
+                                       value="<%= template?.min_cpu || '' %>" placeholder="100m">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Minimum Memory</label>
+                                <input type="text" name="min_memory" class="form-control"
+                                       value="<%= template?.min_memory || '' %>" placeholder="128Mi">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Minimum Storage</label>
+                                <input type="text" name="min_storage" class="form-control"
+                                       value="<%= template?.min_storage || '' %>" placeholder="1Gi">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Tier Restrictions (JSON)</label>
+                                <input type="text" name="tier_restrictions" class="form-control"
+                                       value="<%= template?.tier_restrictions || '' %>" placeholder='["pro", "enterprise"]'>
+                                <small class="text-muted">Leave empty for all tiers</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card mb-4">
+                        <div class="card-header">Settings</div>
+                        <div class="card-body">
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="checkbox" name="is_active" id="is_active"
+                                       <%= template?.is_active !== false ? 'checked' : '' %>>
+                                <label class="form-check-label" for="is_active">Active</label>
+                            </div>
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="checkbox" name="is_featured" id="is_featured"
+                                       <%= template?.is_featured ? 'checked' : '' %>>
+                                <label class="form-check-label" for="is_featured">Featured</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save me-1"></i>Save Template
+                        </button>
+                        <a href="/admin/k8s-hosting/templates" class="btn btn-outline-secondary">Cancel</a>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

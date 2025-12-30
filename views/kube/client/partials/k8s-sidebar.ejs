@@ -1,0 +1,61 @@
+<div class="k8s-sidebar bg-dark text-white p-3" style="width: 200px; min-height: 100vh;">
+    <div class="mb-4">
+        <h6 class="text-uppercase text-muted small mb-2">Kubernetes</h6>
+        <div class="small text-info mb-3">
+            <i class="fas fa-cube me-1"></i>
+            <%= assignment.namespace_name || 'Namespace' %>
+        </div>
+    </div>
+
+    <nav class="nav flex-column">
+        <a class="nav-link text-white <%= currentK8sPage === 'dashboard' ? 'active bg-primary rounded' : '' %>" href="/kube/client/dashboard">
+            <i class="fas fa-tachometer-alt me-2"></i>Dashboard
+        </a>
+        <a class="nav-link text-white <%= currentK8sPage === 'pods' ? 'active bg-primary rounded' : '' %>" href="/kube/client/pods">
+            <i class="fas fa-cubes me-2"></i>Pods
+        </a>
+        <a class="nav-link text-white <%= currentK8sPage === 'deployments' ? 'active bg-primary rounded' : '' %>" href="/kube/client/deployments">
+            <i class="fas fa-layer-group me-2"></i>Deployments
+        </a>
+        <a class="nav-link text-white <%= currentK8sPage === 'services' ? 'active bg-primary rounded' : '' %>" href="/kube/client/services">
+            <i class="fas fa-network-wired me-2"></i>Services
+        </a>
+        <a class="nav-link text-white <%= currentK8sPage === 'deploy' ? 'active bg-primary rounded' : '' %>" href="/kube/client/deploy">
+            <i class="fas fa-rocket me-2"></i>Deploy
+        </a>
+        <a class="nav-link text-white <%= currentK8sPage === 'templates' ? 'active bg-primary rounded' : '' %>" href="/kube/client/templates">
+            <i class="fas fa-th-large me-2"></i>Templates
+        </a>
+        <a class="nav-link text-white <%= currentK8sPage === 'backups' ? 'active bg-primary rounded' : '' %>" href="/kube/client/backups">
+            <i class="fas fa-cloud-upload-alt me-2"></i>Backups
+        </a>
+        <a class="nav-link text-white <%= currentK8sPage === 'events' ? 'active bg-primary rounded' : '' %>" href="/kube/client/events">
+            <i class="fas fa-stream me-2"></i>Events
+        </a>
+        <% if (assignment.metrics_access) { %>
+        <a class="nav-link text-white <%= currentK8sPage === 'metrics' ? 'active bg-primary rounded' : '' %>" href="/kube/client/metrics">
+            <i class="fas fa-chart-line me-2"></i>Metrics
+        </a>
+        <% } %>
+        <a class="nav-link text-white <%= currentK8sPage === 'access' ? 'active bg-primary rounded' : '' %>" href="/kube/client/access">
+            <i class="fas fa-key me-2"></i>Access
+        </a>
+    </nav>
+
+    <hr class="my-4 border-secondary">
+
+    <div class="small text-muted">
+        <div class="mb-2">
+            <i class="fas fa-layer-group me-1"></i>
+            Tier: <%= assignment.tier_name || 'Standard' %>
+        </div>
+        <div class="mb-2">
+            <i class="fas fa-server me-1"></i>
+            Cluster: <%= assignment.cluster_name || 'Shared' %>
+        </div>
+    </div>
+
+    <a href="/client/dashboard" class="btn btn-outline-light btn-sm mt-3 w-100">
+        <i class="fas fa-arrow-left me-1"></i>Back to Dashboard
+    </a>
+</div>

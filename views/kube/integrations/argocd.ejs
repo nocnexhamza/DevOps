@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Kubernetes Manager</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .btn-argocd { background: #e96d37; border-color: #e96d37; }
+        .btn-argocd:hover { background: #d45a25; border-color: #d45a25; }
+        .app-card { border: 1px solid #dee2e6; border-radius: 5px; padding: 12px; margin-bottom: 10px; transition: all 0.2s; }
+        .app-card:hover { border-color: #e96d37; box-shadow: 0 2px 8px rgba(233, 109, 55, 0.1); }
+        .health-badge, .sync-badge { padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: 600; }
+        .health-healthy { background: rgba(40,167,69,0.1); color: #28a745; }
+        .health-progressing { background: rgba(255,193,7,0.1); color: #ffc107; }
+        .health-degraded { background: rgba(220,53,69,0.1); color: #dc3545; }
+        .health-suspended { background: rgba(108,117,125,0.1); color: #6c757d; }
+        .sync-synced { background: rgba(40,167,69,0.1); color: #28a745; }
+        .sync-outofsync { background: rgba(255,193,7,0.1); color: #ffc107; }
+        .app-icon { width: 32px; height: 32px; background: linear-gradient(135deg, #e96d37, #f59e0b); border-radius: 6px; display: flex; align-items: center; justify-content: center; color: white; font-size: 12px; }
+    </style>
+</head>
+<body>
+    <%- include('../partials/kube-sidebar') %>
+    <div class="kube-main">
+        <div class="top-bar mb-3">
+            <div>
+                <h4 class="mb-0"><i class="fas fa-sync-alt me-2"></i><%= pageTitle %></h4>
+            </div>
+            <% if (integration && integration.is_active) { %>
+            <button class="btn btn-sm btn-outline-primary" onclick="refreshApps()">
+                <i class="fas fa-refresh me-1"></i>Refresh Apps
+            </button>
+            <% } %>
+        </div>
+
+        <!-- Connection Status -->
+        <div id="connectionStatus" class="connection-status <%= integration && integration.is_active ? 'connected' : 'disconnected' %>">
+            <i class="fas <%= integration && integration.is_active ? 'fa-check-circle' : 'fa-times-circle' %>"></i>
+            <span id="connectionStatusText">
+                <% if (integration && integration.is_active) { %>
+                    Connected to ArgoCD: <%= integration.api_url %>
+                <% } else { %>
+                    Not connected to ArgoCD
+                <% } %>
+            </span>
+        </div>
+
+        <!-- Configuration Card -->
+        <div class="content-card">
+            <h5 class="mb-3"><i class="fas fa-cog me-2"></i>ArgoCD Configuration</h5>
+            <form id="argocdConfigForm">
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">ArgoCD Server URL</label>
+                        <input type="url" class="form-control" id="apiUrl" name="apiUrl"
+                               value="<%= integration ? integration.api_url : '' %>"
+                               placeholder="https://argocd.example.com" required>
+                        <small class="text-muted">Full URL to your ArgoCD server</small>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">API Token</label>
+                        <div class="input-group">
+                            <input type="password" class="form-control" id="apiToken" name="apiToken"
+                                   value="<%= integration ? integration.api_token : '' %>"
+                                   placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." required>
+                            <button class="btn btn-outline-secondary" type="button" onclick="togglePassword()">
+                                <i class="fas fa-eye" id="toggleIcon"></i>
+                            </button>
+                        </div>
+                        <small class="text-muted">Generate from ArgoCD: Settings > Accounts > Generate Token</small>
+                    </div>
+                </div>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="testConnection()">
+                        <i class="fas fa-plug me-1"></i>Test Connection
+                    </button>
+                    <button type="submit" class="btn btn-sm btn-argocd text-white">
+                        <i class="fas fa-save me-1"></i>Save Configuration
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Applications Card -->
+        <div class="content-card">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="mb-0"><i class="fas fa-rocket me-2"></i>Applications</h5>
+                <div class="d-flex gap-2">
+                    <select class="form-select form-select-sm" id="filterHealth" style="width: auto;" onchange="filterApps()">
+                        <option value="">All Health</option>
+                        <option value="Healthy">Healthy</option>
+                        <option value="Progressing">Progressing</option>
+                        <option value="Degraded">Degraded</option>
+                        <option value="Suspended">Suspended</option>
+                    </select>
+                    <select class="form-select form-select-sm" id="filterSync" style="width: auto;" onchange="filterApps()">
+                        <option value="">All Sync</option>
+                        <option value="Synced">Synced</option>
+                        <option value="OutOfSync">Out of Sync</option>
+                    </select>
+                </div>
+            </div>
+
+            <div id="appsContainer">
+                <% if (!integration || !integration.is_active) { %>
+                <div class="text-center py-4 text-muted">
+                    <i class="fas fa-plug fa-2x mb-3 opacity-50"></i>
+                    <p>Configure and connect to ArgoCD to view applications</p>
+                </div>
+                <% } else if (applications && applications.length > 0) { %>
+                    <% applications.forEach(app => {
+                        const health = app.status?.health?.status || 'Unknown';
+                        const sync = app.status?.sync?.status || 'Unknown';
+                    %>
+                    <div class="app-card" data-health="<%= health %>" data-sync="<%= sync %>">
+                        <div class="d-flex align-items-start justify-content-between">
+                            <div class="d-flex align-items-start gap-3">
+                                <div class="app-icon">
+                                    <i class="fas fa-cube"></i>
+                                </div>
+                                <div>
+                                    <h6 class="mb-1 fw-bold" style="font-size: 12px;"><%= app.metadata?.name %></h6>
+                                    <p class="text-muted mb-1" style="font-size: 10px;">
+                                        <i class="fas fa-folder me-1"></i><%= app.spec?.project || 'default' %>
+                                        <span class="ms-2"><i class="fas fa-server me-1"></i><%= app.spec?.destination?.server || 'N/A' %></span>
+                                    </p>
+                                    <div class="d-flex gap-2 align-items-center">
+                                        <span class="health-badge health-<%= health.toLowerCase() %>">
+                                            <i class="fas fa-heart me-1"></i><%= health %>
+                                        </span>
+                                        <span class="sync-badge sync-<%= sync.toLowerCase().replace('outofsync','outofsync') %>">
+                                            <i class="fas fa-sync me-1"></i><%= sync %>
+                                        </span>
+                                        <span style="font-size: 10px; color: #6c757d;">
+                                            <i class="fab fa-git-alt me-1"></i><%= app.spec?.source?.repoURL?.split('/').pop()?.replace('.git','') || 'N/A' %>
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="d-flex gap-1">
+                                <button class="btn btn-sm btn-outline-success" onclick="syncApp('<%= app.metadata?.name %>')" title="Sync">
+                                    <i class="fas fa-sync"></i>
+                                </button>
+                                <button class="btn btn-sm btn-outline-primary" onclick="refreshApp('<%= app.metadata?.name %>')" title="Refresh">
+                                    <i class="fas fa-redo"></i>
+                                </button>
+                                <button class="btn btn-sm btn-outline-secondary" onclick="viewApp('<%= app.metadata?.name %>')" title="Details">
+                                    <i class="fas fa-eye"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <% }); %>
+                <% } else { %>
+                <div class="text-center py-4 text-muted" id="noAppsMsg">
+                    <i class="fas fa-rocket fa-2x mb-3 opacity-50"></i>
+                    <p>No applications found. Click Refresh to load from ArgoCD.</p>
+                </div>
+                <% } %>
+            </div>
+        </div>
+
+        <!-- Stats Row -->
+        <% if (integration && integration.is_active && applications && applications.length > 0) { %>
+        <div class="row">
+            <div class="col-md-3">
+                <div class="stat-card text-center">
+                    <div class="stat-value text-primary"><%= applications.length %></div>
+                    <div class="stat-label">Total Apps</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card text-center">
+                    <div class="stat-value text-success"><%= applications.filter(a => a.status?.health?.status === 'Healthy').length %></div>
+                    <div class="stat-label">Healthy</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card text-center">
+                    <div class="stat-value text-warning"><%= applications.filter(a => a.status?.sync?.status === 'OutOfSync').length %></div>
+                    <div class="stat-label">Out of Sync</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card text-center">
+                    <div class="stat-value text-danger"><%= applications.filter(a => a.status?.health?.status === 'Degraded').length %></div>
+                    <div class="stat-label">Degraded</div>
+                </div>
+            </div>
+        </div>
+        <% } %>
+
+        <!-- Help Card -->
+        <div class="content-card mt-3">
+            <h5 class="mb-2"><i class="fas fa-question-circle me-2"></i>How to Get ArgoCD API Token</h5>
+            <ol class="mb-0" style="font-size: 11px; padding-left: 20px;">
+                <li>Log into your ArgoCD dashboard</li>
+                <li>Go to <strong>Settings</strong> (gear icon) > <strong>Accounts</strong></li>
+                <li>Select your account (e.g., admin)</li>
+                <li>Click <strong>Generate New</strong> under Tokens</li>
+                <li>Set a name and expiration (optional)</li>
+                <li>Copy the generated token immediately</li>
+                <li>Alternatively, use CLI: <code>argocd account generate-token --account admin</code></li>
+            </ol>
+        </div>
+    </div>
+
+    <!-- App Details Modal -->
+    <div class="modal fade" id="appDetailsModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fas fa-cube me-2"></i>Application Details</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body" id="appDetailsBody">
+                    <div class="text-center py-4">
+                        <i class="fas fa-spinner fa-spin fa-2x"></i>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function togglePassword() {
+            const input = document.getElementById('apiToken');
+            const icon = document.getElementById('toggleIcon');
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.classList.replace('fa-eye', 'fa-eye-slash');
+            } else {
+                input.type = 'password';
+                icon.classList.replace('fa-eye-slash', 'fa-eye');
+            }
+        }
+
+        function setConnectionStatus(status, message) {
+            const statusEl = document.getElementById('connectionStatus');
+            statusEl.className = 'connection-status ' + status;
+
+            let icon = 'fa-times-circle';
+            if (status === 'connected') icon = 'fa-check-circle';
+            else if (status === 'testing') icon = 'fa-spinner fa-spin';
+
+            statusEl.innerHTML = `<i class="fas ${icon}"></i><span>${message}</span>`;
+        }
+
+        async function testConnection() {
+            const apiUrl = document.getElementById('apiUrl').value;
+            const apiToken = document.getElementById('apiToken').value;
+
+            if (!apiUrl || !apiToken) {
+                alert('Please enter both API URL and Token');
+                return;
+            }
+
+            setConnectionStatus('testing', 'Testing connection...');
+
+            try {
+                const response = await fetch('/kube/integrations/argocd/test', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ apiUrl, apiToken })
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    setConnectionStatus('connected', result.message);
+                } else {
+                    setConnectionStatus('disconnected', result.message || 'Connection failed');
+                }
+            } catch (error) {
+                setConnectionStatus('disconnected', 'Error: ' + error.message);
+            }
+        }
+
+        document.getElementById('argocdConfigForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const apiUrl = document.getElementById('apiUrl').value;
+            const apiToken = document.getElementById('apiToken').value;
+
+            try {
+                const response = await fetch('/kube/integrations/argocd/connect', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ apiUrl, apiToken })
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    setConnectionStatus('connected', 'Connected to ArgoCD: ' + apiUrl);
+                    alert('ArgoCD configuration saved successfully!');
+                    refreshApps();
+                } else {
+                    alert('Error: ' + (result.message || 'Failed to save configuration'));
+                }
+            } catch (error) {
+                alert('Error saving configuration: ' + error.message);
+            }
+        });
+
+        async function refreshApps() {
+            const container = document.getElementById('appsContainer');
+            container.innerHTML = `
+                <div class="text-center py-4">
+                    <i class="fas fa-spinner fa-spin fa-2x text-primary"></i>
+                    <p class="mt-2 text-muted">Loading applications...</p>
+                </div>
+            `;
+
+            try {
+                const response = await fetch('/kube/integrations/argocd/applications');
+                const result = await response.json();
+
+                if (result.success && result.applications.length > 0) {
+                    container.innerHTML = result.applications.map(app => {
+                        const health = app.status?.health?.status || 'Unknown';
+                        const sync = app.status?.sync?.status || 'Unknown';
+                        return `
+                        <div class="app-card" data-health="${health}" data-sync="${sync}">
+                            <div class="d-flex align-items-start justify-content-between">
+                                <div class="d-flex align-items-start gap-3">
+                                    <div class="app-icon">
+                                        <i class="fas fa-cube"></i>
+                                    </div>
+                                    <div>
+                                        <h6 class="mb-1 fw-bold" style="font-size: 12px;">${app.metadata?.name}</h6>
+                                        <p class="text-muted mb-1" style="font-size: 10px;">
+                                            <i class="fas fa-folder me-1"></i>${app.spec?.project || 'default'}
+                                            <span class="ms-2"><i class="fas fa-server me-1"></i>${app.spec?.destination?.server || 'N/A'}</span>
+                                        </p>
+                                        <div class="d-flex gap-2 align-items-center">
+                                            <span class="health-badge health-${health.toLowerCase()}">
+                                                <i class="fas fa-heart me-1"></i>${health}
+                                            </span>
+                                            <span class="sync-badge sync-${sync.toLowerCase()}">
+                                                <i class="fas fa-sync me-1"></i>${sync}
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="d-flex gap-1">
+                                    <button class="btn btn-sm btn-outline-success" onclick="syncApp('${app.metadata?.name}')" title="Sync">
+                                        <i class="fas fa-sync"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-outline-primary" onclick="refreshApp('${app.metadata?.name}')" title="Refresh">
+                                        <i class="fas fa-redo"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-outline-secondary" onclick="viewApp('${app.metadata?.name}')" title="Details">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        `;
+                    }).join('');
+                } else if (result.success) {
+                    container.innerHTML = `
+                        <div class="text-center py-4 text-muted">
+                            <i class="fas fa-rocket fa-2x mb-3 opacity-50"></i>
+                            <p>No applications found in ArgoCD</p>
+                        </div>
+                    `;
+                } else {
+                    container.innerHTML = `
+                        <div class="text-center py-4 text-danger">
+                            <i class="fas fa-exclamation-triangle fa-2x mb-3 opacity-50"></i>
+                            <p>${result.message || 'Failed to load applications'}</p>
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                container.innerHTML = `
+                    <div class="text-center py-4 text-danger">
+                        <i class="fas fa-exclamation-triangle fa-2x mb-3 opacity-50"></i>
+                        <p>Error: ${error.message}</p>
+                    </div>
+                `;
+            }
+        }
+
+        async function syncApp(name) {
+            if (!confirm(`Sync application "${name}"? This will deploy the latest changes.`)) return;
+
+            try {
+                const response = await fetch(`/kube/integrations/argocd/applications/${name}/sync`, {
+                    method: 'POST'
+                });
+                const result = await response.json();
+
+                if (result.success) {
+                    alert('Sync triggered successfully!');
+                    setTimeout(refreshApps, 2000);
+                } else {
+                    alert('Error: ' + (result.message || 'Sync failed'));
+                }
+            } catch (error) {
+                alert('Error syncing: ' + error.message);
+            }
+        }
+
+        async function refreshApp(name) {
+            try {
+                const response = await fetch(`/kube/integrations/argocd/applications/${name}/refresh`, {
+                    method: 'POST'
+                });
+                const result = await response.json();
+
+                if (result.success) {
+                    refreshApps();
+                } else {
+                    alert('Error: ' + (result.message || 'Refresh failed'));
+                }
+            } catch (error) {
+                alert('Error refreshing: ' + error.message);
+            }
+        }
+
+        async function viewApp(name) {
+            const modal = new bootstrap.Modal(document.getElementById('appDetailsModal'));
+            const body = document.getElementById('appDetailsBody');
+
+            body.innerHTML = `<div class="text-center py-4"><i class="fas fa-spinner fa-spin fa-2x"></i></div>`;
+            modal.show();
+
+            try {
+                const response = await fetch(`/kube/integrations/argocd/applications/${name}`);
+                const result = await response.json();
+
+                if (result.success) {
+                    const app = result.application;
+                    const health = app.status?.health?.status || 'Unknown';
+                    const sync = app.status?.sync?.status || 'Unknown';
+
+                    body.innerHTML = `
+                        <div class="row">
+                            <div class="col-md-6">
+                                <h6 class="fw-bold">General</h6>
+                                <table class="table table-sm">
+                                    <tr><td class="text-muted">Name</td><td>${app.metadata?.name}</td></tr>
+                                    <tr><td class="text-muted">Project</td><td>${app.spec?.project || 'default'}</td></tr>
+                                    <tr><td class="text-muted">Namespace</td><td>${app.spec?.destination?.namespace || 'N/A'}</td></tr>
+                                    <tr><td class="text-muted">Cluster</td><td>${app.spec?.destination?.server || 'N/A'}</td></tr>
+                                </table>
+                            </div>
+                            <div class="col-md-6">
+                                <h6 class="fw-bold">Source</h6>
+                                <table class="table table-sm">
+                                    <tr><td class="text-muted">Repo</td><td style="word-break: break-all;">${app.spec?.source?.repoURL || 'N/A'}</td></tr>
+                                    <tr><td class="text-muted">Path</td><td>${app.spec?.source?.path || '/'}</td></tr>
+                                    <tr><td class="text-muted">Branch</td><td>${app.spec?.source?.targetRevision || 'HEAD'}</td></tr>
+                                </table>
+                            </div>
+                        </div>
+                        <hr>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <h6 class="fw-bold">Status</h6>
+                                <div class="d-flex gap-2 mb-2">
+                                    <span class="health-badge health-${health.toLowerCase()}"><i class="fas fa-heart me-1"></i>${health}</span>
+                                    <span class="sync-badge sync-${sync.toLowerCase()}"><i class="fas fa-sync me-1"></i>${sync}</span>
+                                </div>
+                                <p class="text-muted mb-0" style="font-size: 11px;">${app.status?.health?.message || ''}</p>
+                            </div>
+                            <div class="col-md-6">
+                                <h6 class="fw-bold">Sync Info</h6>
+                                <p style="font-size: 11px;" class="mb-1"><strong>Revision:</strong> ${app.status?.sync?.revision?.substring(0,8) || 'N/A'}</p>
+                                <p style="font-size: 11px;" class="mb-0"><strong>Compared To:</strong> ${app.status?.sync?.comparedTo?.source?.targetRevision || 'N/A'}</p>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    body.innerHTML = `<div class="alert alert-danger">${result.message || 'Failed to load details'}</div>`;
+                }
+            } catch (error) {
+                body.innerHTML = `<div class="alert alert-danger">Error: ${error.message}</div>`;
+            }
+        }
+
+        function filterApps() {
+            const healthFilter = document.getElementById('filterHealth').value;
+            const syncFilter = document.getElementById('filterSync').value;
+
+            document.querySelectorAll('.app-card').forEach(card => {
+                const health = card.dataset.health;
+                const sync = card.dataset.sync;
+
+                let show = true;
+                if (healthFilter && health !== healthFilter) show = false;
+                if (syncFilter && sync !== syncFilter) show = false;
+
+                card.style.display = show ? '' : 'none';
+            });
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Kubernetes Manager</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { font-family: 'Inter', sans-serif; background: #f1f5f9; }
+        .kube-main { margin-left: 260px; min-height: 100vh; padding: 24px; }
+        .top-bar { display: flex; justify-content: space-between; align-items: center; }
+        .content-card { background: white; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); padding: 20px; }
+        .stat-card { background: white; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); padding: 16px; text-align: center; }
+        .stat-value { font-size: 2rem; font-weight: 700; }
+        .stat-label { font-size: 0.75rem; color: #64748b; text-transform: uppercase; }
+        .provider-icon { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; }
+        .provider-github { background: #24292e; color: white; }
+        .provider-gitlab { background: #fc6d26; color: white; }
+        .provider-bitbucket { background: #0052cc; color: white; }
+        .provider-azure-devops { background: #0078d4; color: white; }
+        .provider-custom { background: #6366f1; color: white; }
+        .status-badge { font-size: 10px; padding: 2px 8px; border-radius: 4px; }
+        .sync-status { display: inline-flex; align-items: center; gap: 4px; }
+        .health-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+        .health-healthy { background: #10b981; }
+        .health-degraded { background: #f59e0b; }
+        .health-progressing { background: #3b82f6; }
+        .health-unknown { background: #94a3b8; }
+        .nav-tabs .nav-link { color: #64748b; border: none; padding: 12px 20px; }
+        .nav-tabs .nav-link.active { color: #3b82f6; border-bottom: 2px solid #3b82f6; background: transparent; }
+        .table { font-size: 12px; }
+        .btn-xs { font-size: 10px; padding: 2px 6px; }
+        @media (max-width: 768px) { .kube-main { margin-left: 0; } }
+    </style>
+</head>
+<body>
+    <%- include('../partials/kube-sidebar') %>
+    <div class="kube-main">
+        <div class="top-bar mb-4">
+            <div>
+                <h4 class="mb-0"><i class="fas fa-code-branch me-2"></i>GitOps</h4>
+                <small class="text-muted">Manage Git-based deployments and sync applications</small>
+            </div>
+            <div>
+                <button class="btn btn-sm btn-outline-primary me-2" data-bs-toggle="modal" data-bs-target="#addRepoModal">
+                    <i class="fas fa-plus me-1"></i>Connect Repository
+                </button>
+                <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#createAppModal">
+                    <i class="fas fa-rocket me-1"></i>Create Application
+                </button>
+            </div>
+        </div>
+
+        <!-- Stats Row -->
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <div class="stat-value text-primary"><%= stats.repositories?.total || 0 %></div>
+                    <div class="stat-label">Repositories</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <div class="stat-value text-success"><%= stats.applications?.total || 0 %></div>
+                    <div class="stat-label">Applications</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <div class="stat-value text-info"><%= stats.applications?.synced || 0 %></div>
+                    <div class="stat-label">Synced</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <div class="stat-value text-warning"><%= stats.applications?.out_of_sync || 0 %></div>
+                    <div class="stat-label">Out of Sync</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tabs -->
+        <ul class="nav nav-tabs mb-3" role="tablist">
+            <li class="nav-item">
+                <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#applications-tab">
+                    <i class="fas fa-rocket me-1"></i>Applications (<%= applications.length %>)
+                </button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#repositories-tab">
+                    <i class="fab fa-git-alt me-1"></i>Repositories (<%= repositories.length %>)
+                </button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#history-tab">
+                    <i class="fas fa-history me-1"></i>Sync History
+                </button>
+            </li>
+        </ul>
+
+        <div class="tab-content">
+            <!-- Applications Tab -->
+            <div class="tab-pane fade show active" id="applications-tab">
+                <div class="content-card">
+                    <% if (applications.length === 0) { %>
+                    <div class="text-center py-5">
+                        <i class="fas fa-rocket text-muted" style="font-size: 3rem;"></i>
+                        <p class="text-muted mt-3 mb-0">No applications configured</p>
+                        <p class="text-muted"><small>Create an application to start deploying from Git</small></p>
+                        <button class="btn btn-sm btn-primary mt-2" data-bs-toggle="modal" data-bs-target="#createAppModal">
+                            <i class="fas fa-plus me-1"></i>Create Application
+                        </button>
+                    </div>
+                    <% } else { %>
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Application</th>
+                                    <th>Repository</th>
+                                    <th>Cluster</th>
+                                    <th>Namespace</th>
+                                    <th>Sync Status</th>
+                                    <th>Health</th>
+                                    <th>Last Synced</th>
+                                    <th class="text-end">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <% applications.forEach(app => { %>
+                                <tr>
+                                    <td>
+                                        <strong><%= app.name %></strong>
+                                        <br><small class="text-muted"><%= app.path %></small>
+                                    </td>
+                                    <td>
+                                        <span class="provider-icon provider-<%= app.repo_provider %> me-1">
+                                            <i class="<%= providers.find(p => p.id === app.repo_provider)?.icon || 'fas fa-code-branch' %>" style="font-size: 12px;"></i>
+                                        </span>
+                                        <%= app.repo_name %>
+                                    </td>
+                                    <td><%= app.cluster_name %></td>
+                                    <td><code><%= app.namespace %></code></td>
+                                    <td>
+                                        <% if (app.status === 'synced') { %>
+                                        <span class="badge bg-success">Synced</span>
+                                        <% } else if (app.status === 'out-of-sync') { %>
+                                        <span class="badge bg-warning">Out of Sync</span>
+                                        <% } else if (app.status === 'syncing') { %>
+                                        <span class="badge bg-info"><i class="fas fa-spinner fa-spin me-1"></i>Syncing</span>
+                                        <% } else if (app.status === 'error') { %>
+                                        <span class="badge bg-danger">Error</span>
+                                        <% } else { %>
+                                        <span class="badge bg-secondary">Unknown</span>
+                                        <% } %>
+                                    </td>
+                                    <td>
+                                        <span class="health-dot health-<%= app.health_status || 'unknown' %>"></span>
+                                        <%= app.health_status || 'Unknown' %>
+                                    </td>
+                                    <td class="text-muted">
+                                        <small><%= app.last_synced_revision ? app.last_synced_revision.substring(0, 7) : '-' %></small>
+                                    </td>
+                                    <td class="text-end">
+                                        <button class="btn btn-xs btn-outline-primary" onclick="syncApp(<%= app.id %>)" title="Sync">
+                                            <i class="fas fa-sync-alt"></i>
+                                        </button>
+                                        <button class="btn btn-xs btn-outline-info" onclick="viewApp(<%= app.id %>)" title="Details">
+                                            <i class="fas fa-eye"></i>
+                                        </button>
+                                        <button class="btn btn-xs btn-outline-danger" onclick="deleteApp(<%= app.id %>, '<%= app.name %>')" title="Delete">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                                <% }); %>
+                            </tbody>
+                        </table>
+                    </div>
+                    <% } %>
+                </div>
+            </div>
+
+            <!-- Repositories Tab -->
+            <div class="tab-pane fade" id="repositories-tab">
+                <div class="content-card">
+                    <% if (repositories.length === 0) { %>
+                    <div class="text-center py-5">
+                        <i class="fab fa-git-alt text-muted" style="font-size: 3rem;"></i>
+                        <p class="text-muted mt-3 mb-0">No repositories connected</p>
+                        <p class="text-muted"><small>Connect a Git repository to start managing deployments</small></p>
+                        <button class="btn btn-sm btn-primary mt-2" data-bs-toggle="modal" data-bs-target="#addRepoModal">
+                            <i class="fas fa-plus me-1"></i>Connect Repository
+                        </button>
+                    </div>
+                    <% } else { %>
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Repository</th>
+                                    <th>URL</th>
+                                    <th>Branch</th>
+                                    <th>Apps</th>
+                                    <th>Status</th>
+                                    <th>Last Commit</th>
+                                    <th class="text-end">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <% repositories.forEach(repo => { %>
+                                <tr>
+                                    <td>
+                                        <span class="provider-icon provider-<%= repo.provider %> me-2">
+                                            <i class="<%= providers.find(p => p.id === repo.provider)?.icon || 'fas fa-code-branch' %>" style="font-size: 14px;"></i>
+                                        </span>
+                                        <strong><%= repo.name %></strong>
+                                    </td>
+                                    <td><code style="font-size: 10px;"><%= repo.url %></code></td>
+                                    <td><span class="badge bg-secondary"><%= repo.branch %></span></td>
+                                    <td><span class="badge bg-primary"><%= repo.app_count || 0 %></span></td>
+                                    <td>
+                                        <% if (repo.status === 'connected') { %>
+                                        <span class="badge bg-success">Connected</span>
+                                        <% } else if (repo.status === 'syncing') { %>
+                                        <span class="badge bg-info"><i class="fas fa-spinner fa-spin me-1"></i>Syncing</span>
+                                        <% } else if (repo.status === 'error') { %>
+                                        <span class="badge bg-danger" title="<%= repo.last_error || '' %>">Error</span>
+                                        <% } else { %>
+                                        <span class="badge bg-warning">Pending</span>
+                                        <% } %>
+                                    </td>
+                                    <td>
+                                        <% if (repo.last_commit_sha) { %>
+                                        <small class="text-muted">
+                                            <code><%= repo.last_commit_sha.substring(0, 7) %></code>
+                                            <br><%= repo.last_commit_message ? repo.last_commit_message.substring(0, 30) + '...' : '' %>
+                                        </small>
+                                        <% } else { %>
+                                        <small class="text-muted">-</small>
+                                        <% } %>
+                                    </td>
+                                    <td class="text-end">
+                                        <button class="btn btn-xs btn-outline-info" onclick="syncRepo(<%= repo.id %>)" title="Sync">
+                                            <i class="fas fa-sync-alt"></i>
+                                        </button>
+                                        <button class="btn btn-xs btn-outline-secondary" onclick="showWebhook(<%= repo.id %>, '<%= repo.webhook_secret %>')" title="Webhook">
+                                            <i class="fas fa-link"></i>
+                                        </button>
+                                        <button class="btn btn-xs btn-outline-danger" onclick="deleteRepo(<%= repo.id %>, '<%= repo.name %>')" title="Delete">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                                <% }); %>
+                            </tbody>
+                        </table>
+                    </div>
+                    <% } %>
+                </div>
+            </div>
+
+            <!-- Sync History Tab -->
+            <div class="tab-pane fade" id="history-tab">
+                <div class="content-card">
+                    <% if (!recentSyncs || recentSyncs.length === 0) { %>
+                    <div class="text-center py-5">
+                        <i class="fas fa-history text-muted" style="font-size: 3rem;"></i>
+                        <p class="text-muted mt-3">No sync history yet</p>
+                    </div>
+                    <% } else { %>
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Application</th>
+                                    <th>Revision</th>
+                                    <th>Status</th>
+                                    <th>Duration</th>
+                                    <th>Resources</th>
+                                    <th>Started</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <% recentSyncs.forEach(sync => { %>
+                                <tr>
+                                    <td><strong><%= sync.app_name %></strong></td>
+                                    <td><code><%= sync.revision.substring(0, 7) %></code></td>
+                                    <td>
+                                        <% if (sync.status === 'succeeded') { %>
+                                        <span class="badge bg-success">Succeeded</span>
+                                        <% } else if (sync.status === 'failed') { %>
+                                        <span class="badge bg-danger">Failed</span>
+                                        <% } else if (sync.status === 'running') { %>
+                                        <span class="badge bg-info"><i class="fas fa-spinner fa-spin me-1"></i>Running</span>
+                                        <% } else { %>
+                                        <span class="badge bg-secondary"><%= sync.status %></span>
+                                        <% } %>
+                                    </td>
+                                    <td><%= sync.duration_seconds ? sync.duration_seconds + 's' : '-' %></td>
+                                    <td>
+                                        <small class="text-success">+<%= sync.resources_created || 0 %></small>
+                                        <small class="text-warning ms-1">~<%= sync.resources_updated || 0 %></small>
+                                        <small class="text-danger ms-1">-<%= sync.resources_deleted || 0 %></small>
+                                    </td>
+                                    <td><small class="text-muted"><%= new Date(sync.started_at).toLocaleString() %></small></td>
+                                </tr>
+                                <% }); %>
+                            </tbody>
+                        </table>
+                    </div>
+                    <% } %>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Repository Modal -->
+    <div class="modal fade" id="addRepoModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fab fa-git-alt me-2"></i>Connect Repository</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Provider *</label>
+                        <select class="form-select form-select-sm" id="repoProvider">
+                            <% providers.forEach(p => { %>
+                            <option value="<%= p.id %>"><%= p.name %></option>
+                            <% }); %>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Repository Name *</label>
+                        <input type="text" class="form-control form-control-sm" id="repoName" placeholder="my-app-config">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Repository URL *</label>
+                        <input type="text" class="form-control form-control-sm" id="repoUrl" placeholder="https://github.com/org/repo">
+                    </div>
+                    <div class="row">
+                        <div class="col-6 mb-3">
+                            <label class="form-label">Branch</label>
+                            <input type="text" class="form-control form-control-sm" id="repoBranch" placeholder="main" value="main">
+                        </div>
+                        <div class="col-6 mb-3">
+                            <label class="form-label">Path</label>
+                            <input type="text" class="form-control form-control-sm" id="repoPath" placeholder="/" value="/">
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Access Token</label>
+                        <input type="password" class="form-control form-control-sm" id="repoToken" placeholder="ghp_xxxxx or gitlab token">
+                        <small class="text-muted">Required for private repositories</small>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-info" onclick="testRepoConnection()">
+                        <i class="fas fa-plug me-1"></i>Test Connection
+                    </button>
+                    <div id="testResult" class="mt-2"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-sm btn-primary" onclick="addRepository()">
+                        <i class="fas fa-link me-1"></i>Connect Repository
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Create Application Modal -->
+    <div class="modal fade" id="createAppModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fas fa-rocket me-2"></i>Create Application</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Application Name *</label>
+                                <input type="text" class="form-control form-control-sm" id="appName" placeholder="my-app">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Repository *</label>
+                                <select class="form-select form-select-sm" id="appRepo">
+                                    <option value="">Select repository...</option>
+                                    <% repositories.forEach(r => { %>
+                                    <option value="<%= r.id %>"><%= r.name %> (<%= r.provider %>)</option>
+                                    <% }); %>
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Cluster *</label>
+                                <select class="form-select form-select-sm" id="appCluster">
+                                    <option value="">Select cluster...</option>
+                                    <% clusters.forEach(c => { %>
+                                    <option value="<%= c.id %>"><%= c.name %></option>
+                                    <% }); %>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Path in Repository *</label>
+                                <input type="text" class="form-control form-control-sm" id="appPath" placeholder="./manifests" value="./">
+                                <small class="text-muted">Path to Kubernetes manifests</small>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Namespace</label>
+                                <input type="text" class="form-control form-control-sm" id="appNamespace" placeholder="default" value="default">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Target Revision</label>
+                                <input type="text" class="form-control form-control-sm" id="appRevision" placeholder="HEAD" value="HEAD">
+                            </div>
+                        </div>
+                    </div>
+                    <hr>
+                    <h6>Sync Policy</h6>
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="syncPolicy" id="syncManual" value="manual" checked>
+                                <label class="form-check-label" for="syncManual">Manual</label>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="syncPolicy" id="syncAuto" value="auto">
+                                <label class="form-check-label" for="syncAuto">Automatic</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row mt-3">
+                        <div class="col-md-6">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="appPrune">
+                                <label class="form-check-label" for="appPrune">Prune Resources</label>
+                                <br><small class="text-muted">Delete resources not in Git</small>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="appSelfHeal">
+                                <label class="form-check-label" for="appSelfHeal">Self Heal</label>
+                                <br><small class="text-muted">Revert manual changes</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-sm btn-primary" onclick="createApplication()">
+                        <i class="fas fa-rocket me-1"></i>Create Application
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Webhook Info Modal -->
+    <div class="modal fade" id="webhookModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fas fa-link me-2"></i>Webhook Configuration</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="text-muted small">Configure this webhook in your Git provider to enable automatic sync on push.</p>
+                    <div class="mb-3">
+                        <label class="form-label">Webhook URL</label>
+                        <div class="input-group">
+                            <input type="text" class="form-control form-control-sm" id="webhookUrl" readonly>
+                            <button class="btn btn-outline-secondary btn-sm" onclick="copyWebhook()"><i class="fas fa-copy"></i></button>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Secret</label>
+                        <div class="input-group">
+                            <input type="password" class="form-control form-control-sm" id="webhookSecret" readonly>
+                            <button class="btn btn-outline-secondary btn-sm" onclick="toggleSecret()"><i class="fas fa-eye"></i></button>
+                        </div>
+                    </div>
+                    <div class="alert alert-info small mb-0">
+                        <i class="fas fa-info-circle me-1"></i>
+                        Set Content-Type to <code>application/json</code> and select <code>push</code> events.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Test repository connection
+        async function testRepoConnection() {
+            const resultDiv = document.getElementById('testResult');
+            const data = {
+                provider: document.getElementById('repoProvider').value,
+                url: document.getElementById('repoUrl').value,
+                auth_token: document.getElementById('repoToken').value
+            };
+
+            if (!data.url) {
+                resultDiv.innerHTML = '<span class="text-danger">Please enter repository URL</span>';
+                return;
+            }
+
+            resultDiv.innerHTML = '<span class="text-info"><i class="fas fa-spinner fa-spin me-1"></i>Testing...</span>';
+
+            try {
+                const response = await fetch('/kube/gitops/repositories/test', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await response.json();
+
+                if (result.success) {
+                    resultDiv.innerHTML = `<span class="text-success"><i class="fas fa-check me-1"></i>Connected! Repo: ${result.repoName}, Branch: ${result.defaultBranch}</span>`;
+                    if (!document.getElementById('repoBranch').value) {
+                        document.getElementById('repoBranch').value = result.defaultBranch;
+                    }
+                } else {
+                    resultDiv.innerHTML = `<span class="text-danger"><i class="fas fa-times me-1"></i>${result.error}</span>`;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<span class="text-danger"><i class="fas fa-times me-1"></i>${error.message}</span>`;
+            }
+        }
+
+        // Add repository
+        async function addRepository() {
+            const data = {
+                name: document.getElementById('repoName').value,
+                provider: document.getElementById('repoProvider').value,
+                url: document.getElementById('repoUrl').value,
+                branch: document.getElementById('repoBranch').value,
+                path: document.getElementById('repoPath').value,
+                auth_token: document.getElementById('repoToken').value
+            };
+
+            if (!data.name || !data.url) {
+                alert('Name and URL are required');
+                return;
+            }
+
+            try {
+                const response = await fetch('/kube/gitops/repositories/add', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await response.json();
+
+                if (result.success) {
+                    alert('Repository connected successfully!');
+                    location.reload();
+                } else {
+                    alert('Error: ' + result.error);
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+
+        // Sync repository
+        async function syncRepo(id) {
+            try {
+                const response = await fetch(`/kube/gitops/repositories/${id}/sync`, { method: 'POST' });
+                const result = await response.json();
+
+                if (result.success) {
+                    alert('Repository synced!');
+                    location.reload();
+                } else {
+                    alert('Error: ' + result.error);
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+
+        // Delete repository
+        async function deleteRepo(id, name) {
+            if (!confirm(`Delete repository "${name}"? This will also delete all linked applications.`)) return;
+
+            try {
+                const response = await fetch(`/kube/gitops/repositories/${id}`, { method: 'DELETE' });
+                const result = await response.json();
+
+                if (result.success) {
+                    location.reload();
+                } else {
+                    alert('Error: ' + result.error);
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+
+        // Create application
+        async function createApplication() {
+            const data = {
+                name: document.getElementById('appName').value,
+                repository_id: document.getElementById('appRepo').value,
+                cluster_id: document.getElementById('appCluster').value,
+                path: document.getElementById('appPath').value,
+                namespace: document.getElementById('appNamespace').value,
+                target_revision: document.getElementById('appRevision').value,
+                sync_policy: document.querySelector('input[name="syncPolicy"]:checked').value,
+                prune: document.getElementById('appPrune').checked,
+                self_heal: document.getElementById('appSelfHeal').checked
+            };
+
+            if (!data.name || !data.repository_id || !data.cluster_id || !data.path) {
+                alert('Please fill in all required fields');
+                return;
+            }
+
+            try {
+                const response = await fetch('/kube/gitops/applications/create', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await response.json();
+
+                if (result.success) {
+                    alert('Application created!');
+                    location.reload();
+                } else {
+                    alert('Error: ' + result.error);
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+
+        // Sync application
+        async function syncApp(id) {
+            try {
+                const response = await fetch(`/kube/gitops/applications/${id}/sync`, { method: 'POST' });
+                const result = await response.json();
+
+                if (result.success) {
+                    alert('Sync initiated!');
+                    location.reload();
+                } else {
+                    alert('Error: ' + result.error);
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+
+        // View application details
+        async function viewApp(id) {
+            // TODO: Implement application detail view
+            alert('Application details view coming soon!');
+        }
+
+        // Delete application
+        async function deleteApp(id, name) {
+            if (!confirm(`Delete application "${name}"?`)) return;
+
+            try {
+                const response = await fetch(`/kube/gitops/applications/${id}`, { method: 'DELETE' });
+                const result = await response.json();
+
+                if (result.success) {
+                    location.reload();
+                } else {
+                    alert('Error: ' + result.error);
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+
+        // Show webhook configuration
+        function showWebhook(repoId, secret) {
+            const baseUrl = window.location.origin;
+            document.getElementById('webhookUrl').value = `${baseUrl}/kube/gitops/webhooks/github/${repoId}`;
+            document.getElementById('webhookSecret').value = secret;
+            new bootstrap.Modal(document.getElementById('webhookModal')).show();
+        }
+
+        // Copy webhook URL
+        function copyWebhook() {
+            const url = document.getElementById('webhookUrl');
+            url.select();
+            document.execCommand('copy');
+            alert('Copied to clipboard!');
+        }
+
+        // Toggle secret visibility
+        function toggleSecret() {
+            const input = document.getElementById('webhookSecret');
+            input.type = input.type === 'password' ? 'text' : 'password';
+        }
+    </script>
+</body>
+</html>

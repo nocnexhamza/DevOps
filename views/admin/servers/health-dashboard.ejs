@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Code0.space Admin</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/admin.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .health-card { background: white; border-radius: 15px; padding: 20px; box-shadow: 0 2px 15px rgba(0,0,0,0.08); margin-bottom: 20px; }
+        .stat-card { text-align: center; padding: 25px 15px; border-radius: 12px; }
+        .stat-card .number { font-size: 2.5rem; font-weight: 700; }
+        .stat-card .label { font-size: 0.85rem; color: #666; text-transform: uppercase; }
+        .stat-online { background: linear-gradient(135deg, #d4edda 0%, #c3e6cb 100%); }
+        .stat-online .number { color: #155724; }
+        .stat-offline { background: linear-gradient(135deg, #f8d7da 0%, #f5c6cb 100%); }
+        .stat-offline .number { color: #721c24; }
+        .stat-degraded { background: linear-gradient(135deg, #fff3cd 0%, #ffeeba 100%); }
+        .stat-degraded .number { color: #856404; }
+        .stat-total { background: linear-gradient(135deg, #cce5ff 0%, #b8daff 100%); }
+        .stat-total .number { color: #004085; }
+
+        .server-row { padding: 15px; border-radius: 10px; margin-bottom: 10px; background: #f8f9fa; transition: all 0.2s; }
+        .server-row:hover { background: #e9ecef; }
+        .health-dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; margin-right: 8px; }
+        .health-online { background: #28a745; box-shadow: 0 0 8px rgba(40, 167, 69, 0.5); }
+        .health-offline { background: #dc3545; box-shadow: 0 0 8px rgba(220, 53, 69, 0.5); }
+        .health-degraded { background: #ffc107; box-shadow: 0 0 8px rgba(255, 193, 7, 0.5); }
+        .health-unknown { background: #6c757d; }
+
+        .response-time { font-family: monospace; font-weight: 600; }
+        .response-fast { color: #28a745; }
+        .response-medium { color: #ffc107; }
+        .response-slow { color: #dc3545; }
+
+        .incident-card { border-left: 4px solid #dc3545; padding: 15px; margin-bottom: 10px; background: #fff5f5; border-radius: 0 8px 8px 0; }
+        .incident-resolved { border-left-color: #28a745; background: #f5fff5; }
+
+        .uptime-bar { height: 8px; background: #e9ecef; border-radius: 4px; overflow: hidden; }
+        .uptime-fill { height: 100%; background: linear-gradient(90deg, #28a745, #20c997); border-radius: 4px; }
+
+        .pulse { animation: pulse 2s infinite; }
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+
+        .chart-container { position: relative; height: 200px; }
+    </style>
+</head>
+<body>
+    <%- include('../partials/admin-sidebar') %>
+
+    <div class="main-content">
+        <div class="top-bar">
+            <div>
+                <h4 class="mb-0"><i class="fas fa-heartbeat text-danger me-2"></i>Server Health Monitoring</h4>
+                <small class="text-muted">Real-time server status and uptime tracking</small>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="/admin/servers/health/check-all" class="btn btn-success">
+                    <i class="fas fa-sync-alt me-2"></i>Check All Now
+                </a>
+                <a href="/admin/servers" class="btn btn-outline-secondary">
+                    <i class="fas fa-server me-2"></i>Server List
+                </a>
+            </div>
+        </div>
+
+        <% if (typeof success !== 'undefined' && success && success.length > 0) { %>
+            <div class="alert alert-success alert-dismissible fade show">
+                <i class="fas fa-check-circle me-2"></i><%= success %>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        <% } %>
+
+        <% if (typeof error !== 'undefined' && error && error.length > 0) { %>
+            <div class="alert alert-danger alert-dismissible fade show">
+                <i class="fas fa-exclamation-circle me-2"></i><%= error %>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        <% } %>
+
+        <!-- Stats Overview -->
+        <div class="row mb-4">
+            <div class="col-6 col-md-3">
+                <div class="stat-card stat-total">
+                    <div class="number"><%= summary.total || 0 %></div>
+                    <div class="label">Total Servers</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="stat-card stat-online">
+                    <div class="number"><%= summary.online || 0 %></div>
+                    <div class="label">Online</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="stat-card stat-offline">
+                    <div class="number"><%= summary.offline || 0 %></div>
+                    <div class="label">Offline</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="stat-card stat-degraded">
+                    <div class="number"><%= summary.degraded || 0 %></div>
+                    <div class="label">Degraded</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <!-- Server List -->
+            <div class="col-lg-8">
+                <div class="health-card">
+                    <div class="d-flex justify-content-between align-items-center mb-4">
+                        <h5 class="mb-0"><i class="fas fa-server text-primary me-2"></i>Server Status</h5>
+                        <span class="text-muted small">
+                            <i class="fas fa-clock me-1"></i>Auto-refresh every 30s
+                        </span>
+                    </div>
+
+                    <% if (servers.length > 0) { %>
+                        <div id="serverList">
+                            <% servers.forEach(server => { %>
+                                <div class="server-row d-flex justify-content-between align-items-center" data-server-id="<%= server.id %>">
+                                    <div class="d-flex align-items-center">
+                                        <span class="health-dot health-<%= server.health_status || 'unknown' %> <%= server.health_status === 'online' ? '' : (server.health_status === 'offline' ? 'pulse' : '') %>"></span>
+                                        <div>
+                                            <strong><%= server.name %></strong>
+                                            <br>
+                                            <small class="text-muted"><%= server.hostname || server.ip_address %>:<%= server.port || 22 %></small>
+                                        </div>
+                                    </div>
+                                    <div class="text-end">
+                                        <% if (server.avg_response_time) { %>
+                                            <span class="response-time <%= server.avg_response_time < 100 ? 'response-fast' : (server.avg_response_time < 500 ? 'response-medium' : 'response-slow') %>">
+                                                <%= server.avg_response_time %>ms
+                                            </span>
+                                        <% } else { %>
+                                            <span class="text-muted">--</span>
+                                        <% } %>
+                                        <br>
+                                        <small class="text-muted">
+                                            <% if (server.last_health_check) { %>
+                                                <%= new Date(server.last_health_check).toLocaleTimeString() %>
+                                            <% } else { %>
+                                                Never checked
+                                            <% } %>
+                                        </small>
+                                    </div>
+                                    <div>
+                                        <button class="btn btn-sm btn-outline-primary" onclick="checkServer(<%= server.id %>)" title="Check Now">
+                                            <i class="fas fa-sync-alt"></i>
+                                        </button>
+                                        <button class="btn btn-sm btn-outline-info" onclick="showServerDetails(<%= server.id %>)" title="View Details">
+                                            <i class="fas fa-chart-line"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            <% }); %>
+                        </div>
+                    <% } else { %>
+                        <div class="text-center py-5">
+                            <i class="fas fa-server fa-4x text-muted mb-3"></i>
+                            <h5>No Servers Found</h5>
+                            <p class="text-muted">Add servers to start monitoring their health</p>
+                            <a href="/admin/servers/new" class="btn btn-gradient">
+                                <i class="fas fa-plus me-2"></i>Add Server
+                            </a>
+                        </div>
+                    <% } %>
+                </div>
+
+                <!-- Response Time Chart -->
+                <div class="health-card">
+                    <h5 class="mb-3"><i class="fas fa-chart-area text-info me-2"></i>Average Response Time (Last 24h)</h5>
+                    <div class="chart-container">
+                        <canvas id="responseChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Incidents & Info -->
+            <div class="col-lg-4">
+                <!-- Active Incidents -->
+                <div class="health-card">
+                    <h5 class="mb-3">
+                        <i class="fas fa-exclamation-triangle text-danger me-2"></i>Active Incidents
+                        <% if (activeIncidents.length > 0) { %>
+                            <span class="badge bg-danger ms-2"><%= activeIncidents.length %></span>
+                        <% } %>
+                    </h5>
+
+                    <% if (activeIncidents.length > 0) { %>
+                        <% activeIncidents.forEach(incident => { %>
+                            <div class="incident-card">
+                                <div class="d-flex justify-content-between">
+                                    <strong><%= incident.server_name %></strong>
+                                    <span class="badge bg-danger"><%= incident.incident_type %></span>
+                                </div>
+                                <small class="text-muted d-block"><%= incident.hostname %></small>
+                                <small class="text-danger">
+                                    <i class="fas fa-clock me-1"></i>
+                                    Started: <%= new Date(incident.started_at).toLocaleString() %>
+                                </small>
+                                <% if (incident.error_message) { %>
+                                    <small class="text-muted d-block mt-1"><%= incident.error_message %></small>
+                                <% } %>
+                            </div>
+                        <% }); %>
+                    <% } else { %>
+                        <div class="text-center py-4 text-success">
+                            <i class="fas fa-check-circle fa-3x mb-2"></i>
+                            <p class="mb-0">All systems operational</p>
+                        </div>
+                    <% } %>
+                </div>
+
+                <!-- Recent Incidents -->
+                <div class="health-card">
+                    <h5 class="mb-3"><i class="fas fa-history text-secondary me-2"></i>Recent Incidents</h5>
+
+                    <% if (recentIncidents.length > 0) { %>
+                        <% recentIncidents.slice(0, 5).forEach(incident => { %>
+                            <div class="incident-card <%= incident.resolved ? 'incident-resolved' : '' %>" style="padding: 10px; margin-bottom: 8px;">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <strong class="small"><%= incident.server_name %></strong>
+                                        <span class="badge bg-<%= incident.resolved ? 'success' : 'danger' %> ms-1" style="font-size: 0.65rem;">
+                                            <%= incident.resolved ? 'Resolved' : 'Active' %>
+                                        </span>
+                                    </div>
+                                    <small class="text-muted"><%= new Date(incident.started_at).toLocaleDateString() %></small>
+                                </div>
+                                <% if (incident.duration_seconds) { %>
+                                    <small class="text-muted">Duration: <%= Math.floor(incident.duration_seconds / 60) %>m <%= incident.duration_seconds % 60 %>s</small>
+                                <% } %>
+                            </div>
+                        <% }); %>
+                    <% } else { %>
+                        <p class="text-muted text-center mb-0">No recent incidents</p>
+                    <% } %>
+                </div>
+
+                <!-- Quick Stats -->
+                <div class="health-card">
+                    <h5 class="mb-3"><i class="fas fa-tachometer-alt text-primary me-2"></i>Quick Stats</h5>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span>Avg Response Time</span>
+                        <strong><%= summary.avg_response_time ? Math.round(summary.avg_response_time) + 'ms' : '--' %></strong>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span>Online Rate</span>
+                        <strong class="text-success">
+                            <%= summary.total > 0 ? Math.round((summary.online / summary.total) * 100) : 0 %>%
+                        </strong>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <span>Unknown Status</span>
+                        <strong class="text-muted"><%= summary.unknown || 0 %></strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Server Details Modal -->
+    <div class="modal fade" id="serverModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fas fa-chart-line me-2"></i><span id="modalServerName">Server Details</span></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="serverDetailsContent">
+                        <div class="text-center py-4">
+                            <i class="fas fa-spinner fa-spin fa-2x"></i>
+                            <p class="mt-2">Loading...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let responseChart = null;
+
+        // Initialize response time chart
+        function initChart() {
+            const ctx = document.getElementById('responseChart').getContext('2d');
+            responseChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Avg Response Time (ms)',
+                        data: [],
+                        borderColor: 'rgb(75, 192, 192)',
+                        backgroundColor: 'rgba(75, 192, 192, 0.1)',
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: { display: true, text: 'ms' }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Check single server
+        async function checkServer(serverId) {
+            const btn = event.target.closest('button');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+
+            try {
+                const res = await fetch(`/admin/servers/health/${serverId}/check`);
+                const data = await res.json();
+
+                if (data.success) {
+                    location.reload();
+                } else {
+                    alert('Check failed: ' + data.error);
+                }
+            } catch (err) {
+                alert('Error: ' + err.message);
+            }
+
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-sync-alt"></i>';
+        }
+
+        // Show server details modal
+        async function showServerDetails(serverId) {
+            const modal = new bootstrap.Modal(document.getElementById('serverModal'));
+            modal.show();
+
+            try {
+                const res = await fetch(`/admin/servers/health/${serverId}`);
+                const data = await res.json();
+
+                if (data.success) {
+                    document.getElementById('modalServerName').textContent = data.server.name;
+
+                    let html = `
+                        <div class="row mb-4">
+                            <div class="col-md-4 text-center">
+                                <div class="health-dot health-${data.server.health_status}" style="width: 20px; height: 20px; margin: 0 auto 10px;"></div>
+                                <h4>${data.server.health_status?.toUpperCase() || 'UNKNOWN'}</h4>
+                                <small class="text-muted">Current Status</small>
+                            </div>
+                            <div class="col-md-4 text-center">
+                                <h4>${data.server.avg_response_time || '--'}ms</h4>
+                                <small class="text-muted">Avg Response Time</small>
+                            </div>
+                            <div class="col-md-4 text-center">
+                                <h4>${data.uptime.overall?.uptime_pct ? parseFloat(data.uptime.overall.uptime_pct).toFixed(2) : '--'}%</h4>
+                                <small class="text-muted">30-Day Uptime</small>
+                            </div>
+                        </div>
+                        <div class="mb-4">
+                            <h6>Response Time History (24h)</h6>
+                            <canvas id="modalChart" height="150"></canvas>
+                        </div>
+                    `;
+
+                    if (data.incidents.length > 0) {
+                        html += '<h6>Recent Incidents</h6>';
+                        data.incidents.forEach(i => {
+                            html += `
+                                <div class="incident-card ${i.resolved ? 'incident-resolved' : ''}" style="padding: 10px; margin-bottom: 8px;">
+                                    <div class="d-flex justify-content-between">
+                                        <span class="badge bg-${i.resolved ? 'success' : 'danger'}">${i.incident_type}</span>
+                                        <small>${new Date(i.started_at).toLocaleString()}</small>
+                                    </div>
+                                    ${i.duration_seconds ? `<small class="text-muted">Duration: ${Math.floor(i.duration_seconds / 60)}m</small>` : ''}
+                                </div>
+                            `;
+                        });
+                    }
+
+                    document.getElementById('serverDetailsContent').innerHTML = html;
+
+                    // Draw chart
+                    const chartRes = await fetch(`/admin/servers/health/${serverId}/chart?hours=24`);
+                    const chartData = await chartRes.json();
+
+                    if (chartData.success) {
+                        new Chart(document.getElementById('modalChart'), {
+                            type: 'line',
+                            data: {
+                                labels: chartData.labels,
+                                datasets: [{
+                                    label: 'Response Time (ms)',
+                                    data: chartData.responseTimes,
+                                    borderColor: 'rgb(75, 192, 192)',
+                                    tension: 0.4,
+                                    fill: false
+                                }]
+                            },
+                            options: {
+                                responsive: true,
+                                plugins: { legend: { display: false } },
+                                scales: { y: { beginAtZero: true } }
+                            }
+                        });
+                    }
+                }
+            } catch (err) {
+                document.getElementById('serverDetailsContent').innerHTML = `
+                    <div class="alert alert-danger">Error loading details: ${err.message}</div>
+                `;
+            }
+        }
+
+        // Auto-refresh status
+        function refreshStatus() {
+            fetch('/admin/servers/health/status')
+                .then(res => res.json())
+                .then(data => {
+                    if (data.success) {
+                        data.servers.forEach(server => {
+                            const row = document.querySelector(`[data-server-id="${server.id}"]`);
+                            if (row) {
+                                const dot = row.querySelector('.health-dot');
+                                dot.className = `health-dot health-${server.health_status || 'unknown'}`;
+                                if (server.health_status === 'offline') dot.classList.add('pulse');
+                            }
+                        });
+                    }
+                })
+                .catch(console.error);
+        }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            initChart();
+            setInterval(refreshStatus, 30000);
+        });
+    </script>
+</body>
+</html>

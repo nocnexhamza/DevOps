@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Kubernetes</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.css">
+    <style>
+        body { font-family: 'Inter', sans-serif; background: #1e1e1e; }
+        .k8s-layout { display: flex; }
+        .k8s-content { flex: 1; padding: 20px; margin-left: 200px; }
+        .terminal-header {
+            background: #252526;
+            padding: 10px 15px;
+            border-radius: 8px 8px 0 0;
+            border-bottom: 1px solid #3c3c3c;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .terminal-title {
+            color: #cccccc;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .terminal-title .badge { font-size: 11px; }
+        .terminal-actions { display: flex; gap: 10px; }
+        .terminal-container {
+            background: #1e1e1e;
+            border-radius: 0 0 8px 8px;
+            padding: 10px;
+            height: calc(100vh - 180px);
+        }
+        #terminal { height: 100%; }
+        .status-indicator {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 5px;
+        }
+        .status-connected { background: #28a745; }
+        .status-disconnected { background: #dc3545; }
+        .status-connecting { background: #ffc107; animation: pulse 1s infinite; }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        .container-select {
+            background: #3c3c3c;
+            border: none;
+            color: #cccccc;
+            font-size: 12px;
+            padding: 5px 10px;
+            border-radius: 4px;
+        }
+        @media (max-width: 768px) { .k8s-content { margin-left: 0; } }
+    </style>
+</head>
+<body>
+    <div class="k8s-layout">
+        <%- include('../partials/k8s-sidebar', { currentK8sPage: 'pods', assignment }) %>
+
+        <div class="k8s-content">
+            <div class="terminal-header">
+                <div class="terminal-title">
+                    <span class="status-indicator status-connecting" id="statusIndicator"></span>
+                    <i class="fas fa-terminal"></i>
+                    <span>kubectl exec -it <%= podName %></span>
+                    <span class="badge bg-secondary"><%= assignment.namespace_name %></span>
+                    <% if (pod.containers && pod.containers.length > 1) { %>
+                    <select class="container-select" id="containerSelect" onchange="changeContainer()">
+                        <% pod.containers.forEach(c => { %>
+                        <option value="<%= c.name %>" <%= c.name === containerName ? 'selected' : '' %>><%= c.name %></option>
+                        <% }); %>
+                    </select>
+                    <% } %>
+                </div>
+                <div class="terminal-actions">
+                    <button class="btn btn-outline-light btn-sm" onclick="reconnect()" title="Reconnect">
+                        <i class="fas fa-sync-alt"></i>
+                    </button>
+                    <button class="btn btn-outline-light btn-sm" onclick="copyBuffer()" title="Copy output">
+                        <i class="fas fa-copy"></i>
+                    </button>
+                    <a href="/kube/client/pods/<%= podName %>" class="btn btn-outline-light btn-sm">
+                        <i class="fas fa-arrow-left me-1"></i>Back to Pod
+                    </a>
+                </div>
+            </div>
+            <div class="terminal-container">
+                <div id="terminal"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.8.0/lib/xterm-addon-fit.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xterm-addon-web-links@0.9.0/lib/xterm-addon-web-links.min.js"></script>
+    <script>
+        const podName = '<%= podName %>';
+        const containerName = '<%= containerName %>';
+        const assignmentId = <%= assignment.id %>;
+        const namespace = '<%= assignment.namespace_name %>';
+
+        let terminal;
+        let fitAddon;
+        let ws;
+        let reconnectAttempts = 0;
+        const maxReconnectAttempts = 5;
+
+        // Initialize terminal
+        function initTerminal() {
+            terminal = new Terminal({
+                cursorBlink: true,
+                cursorStyle: 'block',
+                fontSize: 14,
+                fontFamily: '"Cascadia Code", "Fira Code", Monaco, Menlo, monospace',
+                theme: {
+                    background: '#1e1e1e',
+                    foreground: '#d4d4d4',
+                    cursor: '#d4d4d4',
+                    cursorAccent: '#1e1e1e',
+                    selection: '#264f78',
+                    black: '#1e1e1e',
+                    red: '#f44747',
+                    green: '#6a9955',
+                    yellow: '#dcdcaa',
+                    blue: '#569cd6',
+                    magenta: '#c586c0',
+                    cyan: '#4ec9b0',
+                    white: '#d4d4d4'
+                },
+                allowProposedApi: true
+            });
+
+            fitAddon = new FitAddon.FitAddon();
+            const webLinksAddon = new WebLinksAddon.WebLinksAddon();
+
+            terminal.loadAddon(fitAddon);
+            terminal.loadAddon(webLinksAddon);
+
+            terminal.open(document.getElementById('terminal'));
+            fitAddon.fit();
+
+            // Handle resize
+            window.addEventListener('resize', () => {
+                fitAddon.fit();
+                if (ws && ws.readyState === WebSocket.OPEN) {
+                    ws.send(JSON.stringify({
+                        type: 'resize',
+                        rows: terminal.rows,
+                        cols: terminal.cols
+                    }));
+                }
+            });
+
+            // Handle input
+            terminal.onData(data => {
+                if (ws && ws.readyState === WebSocket.OPEN) {
+                    ws.send(JSON.stringify({ type: 'data', data }));
+                }
+            });
+
+            terminal.writeln('\x1b[1;34m=== Kubernetes Pod Terminal ===\x1b[0m');
+            terminal.writeln(`\x1b[90mPod: ${podName}\x1b[0m`);
+            terminal.writeln(`\x1b[90mContainer: ${containerName}\x1b[0m`);
+            terminal.writeln(`\x1b[90mNamespace: ${namespace}\x1b[0m`);
+            terminal.writeln('');
+            terminal.writeln('\x1b[33mConnecting...\x1b[0m');
+
+            connect();
+        }
+
+        // Connect to WebSocket
+        function connect() {
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const wsUrl = `${protocol}//${window.location.host}/ws/k8s-exec/${assignmentId}/${podName}?container=${containerName}`;
+
+            updateStatus('connecting');
+
+            ws = new WebSocket(wsUrl);
+
+            ws.onopen = () => {
+                console.log('WebSocket connected');
+                ws.send(JSON.stringify({ type: 'auth' }));
+            };
+
+            ws.onmessage = (event) => {
+                try {
+                    const msg = JSON.parse(event.data);
+                    switch (msg.type) {
+                        case 'connected':
+                            updateStatus('connected');
+                            reconnectAttempts = 0;
+                            terminal.writeln('\x1b[32mConnected!\x1b[0m\r\n');
+                            // Send initial resize
+                            ws.send(JSON.stringify({
+                                type: 'resize',
+                                rows: terminal.rows,
+                                cols: terminal.cols
+                            }));
+                            break;
+                        case 'data':
+                            terminal.write(msg.data);
+                            break;
+                        case 'error':
+                            terminal.writeln(`\r\n\x1b[31mError: ${msg.message}\x1b[0m`);
+                            if (msg.details) {
+                                terminal.writeln(`\x1b[90m${msg.details}\x1b[0m`);
+                            }
+                            updateStatus('disconnected');
+                            break;
+                        case 'disconnected':
+                            terminal.writeln('\r\n\x1b[33mSession ended\x1b[0m');
+                            updateStatus('disconnected');
+                            break;
+                    }
+                } catch (e) {
+                    console.error('Message parse error:', e);
+                }
+            };
+
+            ws.onclose = () => {
+                updateStatus('disconnected');
+                if (reconnectAttempts < maxReconnectAttempts) {
+                    reconnectAttempts++;
+                    terminal.writeln(`\r\n\x1b[33mDisconnected. Reconnecting (${reconnectAttempts}/${maxReconnectAttempts})...\x1b[0m`);
+                    setTimeout(connect, 2000 * reconnectAttempts);
+                } else {
+                    terminal.writeln('\r\n\x1b[31mConnection lost. Click reconnect to try again.\x1b[0m');
+                }
+            };
+
+            ws.onerror = (error) => {
+                console.error('WebSocket error:', error);
+                terminal.writeln('\r\n\x1b[31mConnection error\x1b[0m');
+            };
+        }
+
+        // Update status indicator
+        function updateStatus(status) {
+            const indicator = document.getElementById('statusIndicator');
+            indicator.className = 'status-indicator status-' + status;
+        }
+
+        // Reconnect
+        function reconnect() {
+            if (ws) {
+                ws.close();
+            }
+            reconnectAttempts = 0;
+            terminal.clear();
+            terminal.writeln('\x1b[33mReconnecting...\x1b[0m');
+            connect();
+        }
+
+        // Change container
+        function changeContainer() {
+            const newContainer = document.getElementById('containerSelect').value;
+            window.location.href = `/kube/client/pods/${podName}/terminal?container=${newContainer}`;
+        }
+
+        // Copy terminal buffer
+        function copyBuffer() {
+            const selection = terminal.getSelection();
+            if (selection) {
+                navigator.clipboard.writeText(selection);
+                alert('Copied to clipboard!');
+            } else {
+                alert('Select text first');
+            }
+        }
+
+        // Initialize on load
+        document.addEventListener('DOMContentLoaded', initTerminal);
+
+        // Cleanup on unload
+        window.addEventListener('beforeunload', () => {
+            if (ws) {
+                ws.send(JSON.stringify({ type: 'disconnect' }));
+                ws.close();
+            }
+        });
+    </script>
+</body>
+</html>

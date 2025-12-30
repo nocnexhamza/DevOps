@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Logs - Kubernetes Manager</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <%- include('../partials/kube-sidebar') %>
+    <div class="kube-main">
+        <div class="top-bar mb-3">
+            <div>
+                <h4 class="mb-0"><i class="fas fa-scroll me-2"></i>Container Logs</h4>
+                <small class="text-muted">View and search pod logs</small>
+            </div>
+            <div class="d-flex gap-2">
+                <button class="btn btn-sm btn-outline-secondary" id="pauseBtn">
+                    <i class="fas fa-pause me-1"></i>Pause
+                </button>
+                <button class="btn btn-sm btn-outline-primary">
+                    <i class="fas fa-download me-1"></i>Export
+                </button>
+            </div>
+        </div>
+
+        <!-- Log Filters -->
+        <div class="content-card mb-3">
+            <div class="row g-2">
+                <div class="col-md-2">
+                    <label class="form-label" style="font-size: 11px;">Namespace</label>
+                    <select class="form-select form-select-sm">
+                        <option value="">All Namespaces</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label" style="font-size: 11px;">Pod</label>
+                    <select class="form-select form-select-sm">
+                        <option value="">Select Pod</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label" style="font-size: 11px;">Container</label>
+                    <select class="form-select form-select-sm">
+                        <option value="">All Containers</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label" style="font-size: 11px;">Severity</label>
+                    <select class="form-select form-select-sm">
+                        <option value="">All Levels</option>
+                        <option value="error">Error</option>
+                        <option value="warn">Warning</option>
+                        <option value="info">Info</option>
+                        <option value="debug">Debug</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label" style="font-size: 11px;">Search</label>
+                    <input type="text" class="form-control form-control-sm" placeholder="Search logs...">
+                </div>
+                <div class="col-md-1 d-flex align-items-end">
+                    <button class="btn btn-sm btn-primary w-100"><i class="fas fa-search"></i></button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Log Viewer -->
+        <div class="content-card">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h6 class="mb-0"><i class="fas fa-terminal me-2"></i>Log Output</h6>
+                <div class="d-flex gap-2">
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" id="wrapLines" checked>
+                        <label class="form-check-label" style="font-size: 11px;" for="wrapLines">Wrap</label>
+                    </div>
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" id="autoScroll" checked>
+                        <label class="form-check-label" style="font-size: 11px;" for="autoScroll">Auto-scroll</label>
+                    </div>
+                    <span class="badge bg-secondary" id="lineCount">0 lines</span>
+                </div>
+            </div>
+            <div id="logViewer" class="bg-dark text-light p-3 rounded"
+                 style="height: 400px; overflow-y: auto; font-family: monospace; font-size: 11px; white-space: pre-wrap;">
+                <% if (typeof logs !== 'undefined' && logs.length > 0) { %>
+                    <% logs.forEach(log => { %>
+<span class="text-<%= log.level === 'error' ? 'danger' : log.level === 'warn' ? 'warning' : 'muted' %>"><%= log.timestamp %></span> [<span class="text-info"><%= log.pod %></span>] <%= log.message %>
+                    <% }); %>
+                <% } else { %>
+<span class="text-muted">No logs available. Select a pod to view logs.</span>
+<span class="text-muted">Tip: Use kubectl logs -f &lt;pod-name&gt; for real-time streaming.</span>
+                <% } %>
+            </div>
+        </div>
+
+        <!-- Log Tips -->
+        <div class="row mt-3">
+            <div class="col-md-6">
+                <div class="content-card">
+                    <h6><i class="fas fa-keyboard text-primary me-2"></i>Keyboard Shortcuts</h6>
+                    <div class="row" style="font-size: 11px;">
+                        <div class="col-6">
+                            <kbd>Ctrl+F</kbd> Search in logs<br>
+                            <kbd>Ctrl+G</kbd> Go to line
+                        </div>
+                        <div class="col-6">
+                            <kbd>Space</kbd> Pause/Resume<br>
+                            <kbd>Ctrl+End</kbd> Jump to bottom
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="content-card">
+                    <h6><i class="fas fa-terminal text-warning me-2"></i>kubectl Commands</h6>
+                    <div style="font-size: 10px;" class="bg-dark text-light p-2 rounded">
+                        <code>kubectl logs -f pod-name -c container</code><br>
+                        <code>kubectl logs --previous pod-name</code><br>
+                        <code>kubectl logs --since=1h pod-name</code>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

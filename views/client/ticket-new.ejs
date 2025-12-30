@@ -70,12 +70,15 @@
                         <div class="row mb-4">
                             <div class="col-md-6">
                                 <label class="form-label">Department <span class="text-danger">*</span></label>
-                                <select class="form-select" name="category" required>
+                                <select class="form-select" name="department_id" required>
                                     <option value="">Select Department</option>
-                                    <option value="technical">Technical Support</option>
-                                    <option value="billing">Billing & Payments</option>
-                                    <option value="sales">Sales & Pre-Sales</option>
-                                    <option value="general">General Inquiry</option>
+                                    <% if (typeof departments !== 'undefined' && departments.length > 0) { %>
+                                        <% departments.forEach(dept => { %>
+                                            <option value="<%= dept.id %>"><%= dept.name %></option>
+                                        <% }); %>
+                                    <% } else { %>
+                                        <option value="1">General Support</option>
+                                    <% } %>
                                 </select>
                             </div>
                             <div class="col-md-6">
@@ -99,7 +102,7 @@
 
                         <div class="mb-4">
                             <label class="form-label">Message <span class="text-danger">*</span></label>
-                            <textarea class="form-control" name="description" rows="6" required
+                            <textarea class="form-control" name="message" rows="6" required
                                       placeholder="Please describe your issue in detail. Include any relevant information such as error messages, steps to reproduce, or affected services."></textarea>
                             <small class="text-muted">
                                 <i class="fas fa-info-circle me-1"></i>

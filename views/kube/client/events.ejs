@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Kubernetes</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { font-family: 'Inter', sans-serif; background: #f8f9fa; }
+        .k8s-layout { display: flex; }
+        .k8s-content { flex: 1; padding: 20px; margin-left: 200px; }
+        .card { border: none; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .event-item { border-left: 4px solid; padding: 10px 15px; margin-bottom: 10px; background: #fff; border-radius: 0 8px 8px 0; }
+        .event-normal { border-color: #198754; }
+        .event-warning { border-color: #ffc107; }
+        .event-error { border-color: #dc3545; }
+        .event-time { font-size: 11px; color: #6c757d; }
+        .event-source { font-size: 11px; background: #f1f5f9; padding: 2px 6px; border-radius: 4px; }
+        @media (max-width: 768px) { .k8s-content { margin-left: 0; } }
+    </style>
+</head>
+<body>
+    <div class="k8s-layout">
+        <%- include('./partials/k8s-sidebar', { currentK8sPage: 'events', assignment }) %>
+
+        <div class="k8s-content">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div>
+                    <h4 class="mb-0"><i class="fas fa-stream me-2"></i><%= pageTitle %></h4>
+                    <small class="text-muted">Recent events in your namespace</small>
+                </div>
+                <div>
+                    <select id="eventFilter" class="form-select form-select-sm d-inline-block" style="width: auto;" onchange="filterEvents()">
+                        <option value="all">All Events</option>
+                        <option value="Warning">Warnings Only</option>
+                        <option value="Normal">Normal Only</option>
+                    </select>
+                    <button class="btn btn-outline-primary btn-sm ms-1" onclick="location.reload()">
+                        <i class="fas fa-sync-alt"></i>
+                    </button>
+                </div>
+            </div>
+
+            <% if (error) { %>
+            <div class="alert alert-danger">
+                <i class="fas fa-exclamation-circle me-2"></i><%= error %>
+            </div>
+            <% } %>
+
+            <div id="eventsContainer">
+                <% if (events.length === 0) { %>
+                <div class="card">
+                    <div class="card-body text-center py-5 text-muted">
+                        <i class="fas fa-inbox mb-3" style="font-size: 3rem;"></i>
+                        <p class="mb-0">No recent events</p>
+                    </div>
+                </div>
+                <% } else { %>
+                <% events.forEach(event => { %>
+                <%
+                const eventType = event.type || 'Normal';
+                const eventClass = eventType === 'Warning' ? 'warning' : eventType === 'Error' ? 'error' : 'normal';
+                %>
+                <div class="event-item event-<%= eventClass %>" data-type="<%= eventType %>">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <span class="badge bg-<%= eventType === 'Warning' ? 'warning text-dark' : 'success' %> me-2">
+                                <%= eventType %>
+                            </span>
+                            <strong><%= event.reason %></strong>
+                        </div>
+                        <span class="event-time">
+                            <% if (event.lastTimestamp) { %>
+                            <%= new Date(event.lastTimestamp).toLocaleString() %>
+                            <% } else if (event.eventTime) { %>
+                            <%= new Date(event.eventTime).toLocaleString() %>
+                            <% } %>
+                        </span>
+                    </div>
+                    <p class="mb-2 mt-2" style="font-size: 13px;"><%= event.message %></p>
+                    <div>
+                        <% if (event.involvedObject) { %>
+                        <span class="event-source me-2">
+                            <%= event.involvedObject.kind %>/<%= event.involvedObject.name %>
+                        </span>
+                        <% } %>
+                        <% if (event.source?.component) { %>
+                        <span class="event-source">
+                            <i class="fas fa-server me-1"></i><%= event.source.component %>
+                        </span>
+                        <% } %>
+                        <% if (event.count && event.count > 1) { %>
+                        <span class="badge bg-light text-dark ms-2">
+                            x<%= event.count %>
+                        </span>
+                        <% } %>
+                    </div>
+                </div>
+                <% }); %>
+                <% } %>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function filterEvents() {
+            const filter = document.getElementById('eventFilter').value;
+            const items = document.querySelectorAll('.event-item');
+
+            items.forEach(item => {
+                if (filter === 'all' || item.dataset.type === filter) {
+                    item.style.display = 'block';
+                } else {
+                    item.style.display = 'none';
+                }
+            });
+        }
+
+        // Auto-refresh every 30 seconds
+        setTimeout(() => location.reload(), 30000);
+    </script>
+</body>
+</html>

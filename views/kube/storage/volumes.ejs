@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Persistent Volumes - Kubernetes Manager</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <%- include('../partials/kube-sidebar') %>
+    <div class="kube-main">
+        <div class="top-bar mb-3">
+            <div>
+                <h4 class="mb-0"><i class="fas fa-hdd me-2"></i>Persistent Volumes</h4>
+                <small class="text-muted">Cluster-wide storage resources</small>
+            </div>
+            <div class="d-flex gap-2">
+                <select class="form-select form-select-sm" style="width: auto;" id="statusFilter">
+                    <option value="">All Status</option>
+                    <option value="Available">Available</option>
+                    <option value="Bound">Bound</option>
+                    <option value="Released">Released</option>
+                    <option value="Failed">Failed</option>
+                </select>
+                <button class="btn btn-sm btn-primary"><i class="fas fa-plus me-1"></i>Create PV</button>
+            </div>
+        </div>
+
+        <!-- Tabs for PV and PVC -->
+        <ul class="nav nav-tabs mb-3">
+            <li class="nav-item">
+                <a class="nav-link active" href="#pv" data-bs-toggle="tab">Persistent Volumes</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" href="#pvc" data-bs-toggle="tab">Persistent Volume Claims</a>
+            </li>
+        </ul>
+
+        <div class="tab-content">
+            <!-- Persistent Volumes Tab -->
+            <div class="tab-pane fade show active" id="pv">
+                <div class="content-card">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Capacity</th>
+                                    <th>Access Modes</th>
+                                    <th>Reclaim Policy</th>
+                                    <th>Status</th>
+                                    <th>Claim</th>
+                                    <th>Storage Class</th>
+                                    <th>Age</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <% if (typeof volumes !== 'undefined' && volumes.length > 0) { %>
+                                    <% volumes.forEach(pv => { %>
+                                    <tr>
+                                        <td>
+                                            <i class="fas fa-hdd me-1 text-primary"></i>
+                                            <%= pv.name %>
+                                        </td>
+                                        <td><code><%= pv.capacity %></code></td>
+                                        <td>
+                                            <% (pv.accessModes || []).forEach(mode => { %>
+                                                <span class="badge bg-secondary me-1"><%= mode %></span>
+                                            <% }); %>
+                                        </td>
+                                        <td>
+                                            <span class="badge bg-<%= pv.reclaimPolicy === 'Delete' ? 'danger' : pv.reclaimPolicy === 'Retain' ? 'warning' : 'info' %>">
+                                                <%= pv.reclaimPolicy %>
+                                            </span>
+                                        </td>
+                                        <td>
+                                            <span class="badge bg-<%= pv.status === 'Bound' ? 'success' : pv.status === 'Available' ? 'info' : pv.status === 'Released' ? 'warning' : 'danger' %>">
+                                                <%= pv.status %>
+                                            </span>
+                                        </td>
+                                        <td><code><%= pv.claim || '-' %></code></td>
+                                        <td><%= pv.storageClass || 'default' %></td>
+                                        <td><%= pv.age %></td>
+                                        <td>
+                                            <div class="btn-group btn-group-sm">
+                                                <button class="btn btn-outline-primary" title="View"><i class="fas fa-eye"></i></button>
+                                                <button class="btn btn-outline-danger" title="Delete"><i class="fas fa-trash"></i></button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    <% }); %>
+                                <% } else { %>
+                                <tr>
+                                    <td colspan="9" class="text-center py-4 text-muted">
+                                        <i class="fas fa-hdd fa-2x mb-2 opacity-50"></i>
+                                        <p class="mb-0">No Persistent Volumes found. Connect a cluster to view.</p>
+                                    </td>
+                                </tr>
+                                <% } %>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Persistent Volume Claims Tab -->
+            <div class="tab-pane fade" id="pvc">
+                <div class="content-card">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Namespace</th>
+                                    <th>Status</th>
+                                    <th>Volume</th>
+                                    <th>Capacity</th>
+                                    <th>Access Modes</th>
+                                    <th>Storage Class</th>
+                                    <th>Age</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <% if (typeof claims !== 'undefined' && claims.length > 0) { %>
+                                    <% claims.forEach(pvc => { %>
+                                    <tr>
+                                        <td>
+                                            <i class="fas fa-file-contract me-1 text-info"></i>
+                                            <%= pvc.name %>
+                                        </td>
+                                        <td><span class="badge bg-secondary"><%= pvc.namespace %></span></td>
+                                        <td>
+                                            <span class="badge bg-<%= pvc.status === 'Bound' ? 'success' : pvc.status === 'Pending' ? 'warning' : 'danger' %>">
+                                                <%= pvc.status %>
+                                            </span>
+                                        </td>
+                                        <td><code><%= pvc.volumeName || 'Pending' %></code></td>
+                                        <td><code><%= pvc.capacity || '-' %></code></td>
+                                        <td>
+                                            <% (pvc.accessModes || []).forEach(mode => { %>
+                                                <span class="badge bg-secondary me-1"><%= mode %></span>
+                                            <% }); %>
+                                        </td>
+                                        <td><%= pvc.storageClass || 'default' %></td>
+                                        <td><%= pvc.age %></td>
+                                        <td>
+                                            <div class="btn-group btn-group-sm">
+                                                <button class="btn btn-outline-primary" title="View"><i class="fas fa-eye"></i></button>
+                                                <button class="btn btn-outline-secondary" title="Edit"><i class="fas fa-edit"></i></button>
+                                                <button class="btn btn-outline-danger" title="Delete"><i class="fas fa-trash"></i></button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    <% }); %>
+                                <% } else { %>
+                                <tr>
+                                    <td colspan="9" class="text-center py-4 text-muted">
+                                        <i class="fas fa-file-contract fa-2x mb-2 opacity-50"></i>
+                                        <p class="mb-0">No Persistent Volume Claims found.</p>
+                                    </td>
+                                </tr>
+                                <% } %>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Access Modes Reference -->
+        <div class="row mt-3">
+            <div class="col-md-4">
+                <div class="content-card text-center">
+                    <i class="fas fa-user text-primary mb-2" style="font-size: 1.5rem;"></i>
+                    <h6 class="mb-1">RWO</h6>
+                    <small class="text-muted">ReadWriteOnce - Single node read-write</small>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="content-card text-center">
+                    <i class="fas fa-users text-success mb-2" style="font-size: 1.5rem;"></i>
+                    <h6 class="mb-1">RWX</h6>
+                    <small class="text-muted">ReadWriteMany - Multi-node read-write</small>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="content-card text-center">
+                    <i class="fas fa-book-reader text-info mb-2" style="font-size: 1.5rem;"></i>
+                    <h6 class="mb-1">ROX</h6>
+                    <small class="text-muted">ReadOnlyMany - Multi-node read-only</small>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

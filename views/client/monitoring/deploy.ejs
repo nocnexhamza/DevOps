@@ -60,6 +60,14 @@
             border-radius: 10px;
             font-weight: bold;
         }
+        .template-card.special {
+            border-style: dashed;
+            border-color: #17a2b8;
+        }
+        .template-card.special:hover {
+            border-color: #17a2b8;
+            background: rgba(23, 162, 184, 0.05);
+        }
     </style>
 </head>
 <body>
@@ -107,29 +115,55 @@
             <form action="/client/monitoring/deploy" method="POST" id="deployForm">
                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                 <input type="hidden" name="template_id" id="templateId" value="">
+                <input type="hidden" name="custom_docker_image" id="customDockerImage" value="">
+                <input type="hidden" name="registry_url" id="registryUrl" value="">
+                <input type="hidden" name="registry_username" id="registryUsername" value="">
+                <input type="hidden" name="registry_password" id="registryPassword" value="">
 
                 <div class="table-card mb-4">
                     <h5 class="mb-4"><i class="fas fa-layer-group me-2 text-info"></i>Step 1: Choose Template</h5>
 
-                    <div class="row g-4">
-                        <% templates.forEach(template => { %>
+                    <div class="row g-4" id="templateGrid">
+                        <% templates.forEach(function(template, index) { %>
                             <div class="col-md-3">
                                 <div class="template-card position-relative <%= template.is_featured ? 'featured' : '' %>"
-                                     onclick="selectTemplate(<%= template.id %>, '<%= template.name %>')"
+                                     data-template-id="<%= template.id %>"
+                                     data-template-name="<%- template.name.replace(/"/g, '&quot;') %>"
+                                     data-template-icon="<%= template.icon %>"
                                      id="template-<%= template.id %>">
                                     <i class="<%= template.icon %> text-primary"></i>
-                                    <h6><%= template.name %></h6>
+                                    <h6><%- template.name %></h6>
                                     <small class="text-muted"><%= template.category %></small>
                                     <p class="small mt-2 mb-0"><%= template.description ? template.description.substring(0, 60) + '...' : '' %></p>
                                 </div>
                             </div>
                         <% }); %>
+
+                        <!-- Docker Hub Search Card -->
+                        <div class="col-md-3">
+                            <div class="template-card position-relative special" id="dockerHubCard">
+                                <i class="fab fa-docker text-info"></i>
+                                <h6>Docker Hub</h6>
+                                <small class="text-muted">Search & Pull</small>
+                                <p class="small mt-2 mb-0">Search Docker Hub for any container image</p>
+                            </div>
+                        </div>
+
+                        <!-- Private Registry Card -->
+                        <div class="col-md-3">
+                            <div class="template-card position-relative special" id="privateRegistryCard">
+                                <i class="fas fa-lock text-warning"></i>
+                                <h6>Private Registry</h6>
+                                <small class="text-muted">Custom Repo</small>
+                                <p class="small mt-2 mb-0">Pull from private Docker registry with auth</p>
+                            </div>
+                        </div>
                     </div>
 
                     <% if (templates.length === 0) { %>
                         <div class="text-center py-4 text-muted">
                             <i class="fas fa-cube fa-3x mb-3"></i>
-                            <p>No deployment templates available</p>
+                            <p>No deployment templates available. Try Docker Hub or Private Registry!</p>
                         </div>
                     <% } %>
                 </div>
@@ -225,24 +259,162 @@
         </div>
     </div>
 
+    <!-- Docker Hub Search Modal -->
+    <div class="modal fade" id="dockerHubModal" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fab fa-docker me-2 text-info"></i>Search Docker Hub</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="input-group mb-4">
+                        <input type="text" class="form-control form-control-lg" id="dockerHubSearch"
+                               placeholder="Search for images (e.g., nginx, redis, mysql...)">
+                        <button class="btn btn-primary btn-lg" type="button" id="dockerSearchBtn">
+                            <i class="fas fa-search me-1"></i>Search
+                        </button>
+                    </div>
+                    <div id="dockerHubResults" style="max-height: 400px; overflow-y: auto;">
+                        <div class="text-center py-5 text-muted">
+                            <i class="fab fa-docker fa-4x mb-3"></i>
+                            <p>Search Docker Hub for any container image</p>
+                            <small>Popular: nginx, redis, mysql, postgres, node, python</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Private Registry Modal -->
+    <div class="modal fade" id="privateRegistryModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fas fa-lock me-2 text-warning"></i>Private Registry</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Registry URL</label>
+                        <input type="text" class="form-control" id="privateRegUrl" placeholder="e.g., registry.example.com or ghcr.io">
+                        <small class="text-muted">Leave empty for Docker Hub private repos</small>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Image Name <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="privateRegImage" placeholder="e.g., myorg/myapp:latest" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Authentication Method</label>
+                        <select class="form-select" id="authMethod">
+                            <option value="none">No Authentication</option>
+                            <option value="credentials">Username & Password</option>
+                            <option value="token">Access Token</option>
+                        </select>
+                    </div>
+                    <div id="credentialsAuth" style="display: none;">
+                        <div class="mb-3">
+                            <label class="form-label">Username</label>
+                            <input type="text" class="form-control" id="privateRegUsername" placeholder="Username">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Password</label>
+                            <input type="password" class="form-control" id="privateRegPassword" placeholder="Password">
+                        </div>
+                    </div>
+                    <div id="tokenAuth" style="display: none;">
+                        <div class="mb-3">
+                            <label class="form-label">Access Token</label>
+                            <input type="password" class="form-control" id="privateRegToken" placeholder="Access token or PAT">
+                            <small class="text-muted">For GitHub (ghcr.io), GitLab, or other registries</small>
+                        </div>
+                    </div>
+                    <div class="alert alert-info small mb-0">
+                        <i class="fas fa-info-circle me-1"></i>
+                        <strong>Common registries:</strong><br>
+                        - Docker Hub: leave URL empty<br>
+                        - GitHub: ghcr.io<br>
+                        - GitLab: registry.gitlab.com<br>
+                        - AWS ECR: [account].dkr.ecr.[region].amazonaws.com
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-primary" id="usePrivateRegBtn">
+                        <i class="fas fa-check me-1"></i>Use This Image
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script>
         // Socket.io for real-time deployment updates
         const socket = io();
-        const deploymentModal = new bootstrap.Modal(document.getElementById('deploymentModal'));
-        let currentDeploymentId = null;
+        let deploymentModal, dockerHubModal, privateRegistryModal;
 
-        <% if (environment && environment.id) { %>
-        socket.emit('join:environment', <%= environment.id %>);
+        document.addEventListener('DOMContentLoaded', function() {
+            deploymentModal = new bootstrap.Modal(document.getElementById('deploymentModal'));
+            dockerHubModal = new bootstrap.Modal(document.getElementById('dockerHubModal'));
+            privateRegistryModal = new bootstrap.Modal(document.getElementById('privateRegistryModal'));
 
-        socket.on('deployment:status', (data) => {
-            if (currentDeploymentId && data.deploymentId) {
+            // Template card click handlers
+            document.querySelectorAll('.template-card[data-template-id]').forEach(card => {
+                card.addEventListener('click', function() {
+                    const id = this.getAttribute('data-template-id');
+                    const name = this.getAttribute('data-template-name');
+                    selectTemplate(id, name, this);
+                });
+            });
+
+            // Docker Hub card click
+            document.getElementById('dockerHubCard')?.addEventListener('click', function() {
+                dockerHubModal.show();
+                setTimeout(() => document.getElementById('dockerHubSearch').focus(), 300);
+            });
+
+            // Private Registry card click
+            document.getElementById('privateRegistryCard')?.addEventListener('click', function() {
+                privateRegistryModal.show();
+            });
+
+            // Docker Hub search
+            document.getElementById('dockerSearchBtn')?.addEventListener('click', searchDockerHub);
+            document.getElementById('dockerHubSearch')?.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    searchDockerHub();
+                }
+            });
+
+            // Auth method change
+            document.getElementById('authMethod')?.addEventListener('change', function() {
+                document.getElementById('credentialsAuth').style.display = this.value === 'credentials' ? 'block' : 'none';
+                document.getElementById('tokenAuth').style.display = this.value === 'token' ? 'block' : 'none';
+            });
+
+            // Use private registry button
+            document.getElementById('usePrivateRegBtn')?.addEventListener('click', usePrivateRegistry);
+
+            // Form submission
+            document.getElementById('deployForm')?.addEventListener('submit', handleFormSubmit);
+
+            <% if (environment && environment.id) { %>
+            // Join environment room for real-time updates
+            socket.emit('join:environment', <%= environment.id %>);
+
+            socket.on('deployment:status', function(data) {
                 const progressBar = document.getElementById('deploymentProgress');
                 const statusText = document.getElementById('deploymentStatus');
                 const messageText = document.getElementById('deploymentMessage');
 
-                progressBar.style.width = data.progress + '%';
-                statusText.textContent = data.status === 'completed' ? 'Deployment Complete!' : 'Deploying...';
-                messageText.textContent = data.message || 'Processing...';
+                if (progressBar) progressBar.style.width = data.progress + '%';
+                if (statusText) statusText.textContent = data.status === 'completed' ? 'Deployment Complete!' : 'Deploying...';
+                if (messageText) messageText.textContent = data.message || 'Processing...';
 
                 if (data.status === 'completed' || data.status === 'running') {
                     document.getElementById('deploymentSpinner').style.display = 'none';
@@ -252,30 +424,159 @@
                     document.getElementById('deploymentError').style.display = 'block';
                     document.getElementById('deploymentErrorMessage').textContent = data.message || 'Deployment failed';
                 }
-            }
+            });
+            <% } %>
         });
-        <% } %>
 
-        function selectTemplate(id, name) {
+        function selectTemplate(id, name, element) {
             // Remove previous selection
             document.querySelectorAll('.template-card').forEach(card => {
                 card.classList.remove('selected');
             });
 
             // Add selection to clicked card
-            document.getElementById('template-' + id).classList.add('selected');
+            if (element) element.classList.add('selected');
 
-            // Update hidden field and display
+            // Update hidden fields
             document.getElementById('templateId').value = id;
             document.getElementById('selectedTemplateName').value = name;
+            document.getElementById('customDockerImage').value = '';
+            document.getElementById('registryUrl').value = '';
+            document.getElementById('registryUsername').value = '';
+            document.getElementById('registryPassword').value = '';
 
             // Show config section
             document.getElementById('configSection').style.display = 'block';
             document.getElementById('submitSection').style.display = 'block';
 
             // Auto-generate deployment name
-            const slug = name.toLowerCase().replace(/[^a-z0-9]/g, '-');
+            const slug = name.toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-');
             document.getElementById('deploymentName').value = slug + '-' + Date.now().toString().slice(-6);
+
+            // Scroll to config section
+            document.getElementById('configSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        async function searchDockerHub() {
+            const query = document.getElementById('dockerHubSearch').value.trim();
+            if (!query) return;
+
+            const resultsDiv = document.getElementById('dockerHubResults');
+            resultsDiv.innerHTML = '<div class="text-center py-4"><div class="spinner-border text-primary"></div><p class="mt-2">Searching Docker Hub...</p></div>';
+
+            try {
+                const response = await fetch('/client/monitoring/docker-hub/search?q=' + encodeURIComponent(query));
+                const data = await response.json();
+
+                if (data.success && data.results && data.results.length > 0) {
+                    resultsDiv.innerHTML = data.results.map(img => `
+                        <div class="docker-image-card p-3 border rounded mb-2" style="cursor: pointer;" data-image="${img.name}">
+                            <div class="d-flex align-items-center">
+                                <i class="fab fa-docker fa-2x text-info me-3"></i>
+                                <div class="flex-grow-1">
+                                    <h6 class="mb-0">${escapeHtml(img.name)}</h6>
+                                    <small class="text-muted">${img.description ? escapeHtml(img.description.substring(0, 80)) + '...' : 'No description'}</small>
+                                    <div class="mt-1">
+                                        <span class="badge bg-secondary"><i class="fas fa-star me-1"></i>${img.star_count || 0}</span>
+                                        <span class="badge bg-info"><i class="fas fa-download me-1"></i>${formatPullCount(img.pull_count)}</span>
+                                        ${img.is_official ? '<span class="badge bg-success">Official</span>' : ''}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `).join('');
+
+                    // Add click handlers to results
+                    resultsDiv.querySelectorAll('.docker-image-card').forEach(card => {
+                        card.addEventListener('click', function() {
+                            selectDockerImage(this.getAttribute('data-image'));
+                        });
+                    });
+                } else {
+                    resultsDiv.innerHTML = '<div class="text-center py-4 text-muted"><i class="fas fa-search fa-3x mb-3"></i><p>No images found for "' + escapeHtml(query) + '"</p></div>';
+                }
+            } catch (err) {
+                resultsDiv.innerHTML = '<div class="text-center py-4 text-danger"><i class="fas fa-exclamation-circle fa-3x mb-3"></i><p>Error searching Docker Hub</p></div>';
+            }
+        }
+
+        function selectDockerImage(imageName) {
+            dockerHubModal.hide();
+
+            // Clear previous selection
+            document.querySelectorAll('.template-card').forEach(card => {
+                card.classList.remove('selected');
+            });
+            document.getElementById('dockerHubCard').classList.add('selected');
+
+            // Set custom image
+            document.getElementById('templateId').value = 'custom';
+            document.getElementById('selectedTemplateName').value = imageName + ' (Docker Hub)';
+            document.getElementById('customDockerImage').value = imageName;
+            document.getElementById('registryUrl').value = '';
+            document.getElementById('registryUsername').value = '';
+            document.getElementById('registryPassword').value = '';
+
+            // Show config section
+            document.getElementById('configSection').style.display = 'block';
+            document.getElementById('submitSection').style.display = 'block';
+
+            // Auto-generate deployment name
+            const slug = imageName.split('/').pop().toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-');
+            document.getElementById('deploymentName').value = slug + '-' + Date.now().toString().slice(-6);
+
+            document.getElementById('configSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function usePrivateRegistry() {
+            const registryUrl = document.getElementById('privateRegUrl').value.trim();
+            const imageName = document.getElementById('privateRegImage').value.trim();
+            const authMethod = document.getElementById('authMethod').value;
+
+            if (!imageName) {
+                alert('Please enter an image name');
+                return;
+            }
+
+            let username = '';
+            let password = '';
+
+            if (authMethod === 'credentials') {
+                username = document.getElementById('privateRegUsername').value.trim();
+                password = document.getElementById('privateRegPassword').value;
+            } else if (authMethod === 'token') {
+                // For token auth, use token as password with empty username
+                password = document.getElementById('privateRegToken').value;
+            }
+
+            privateRegistryModal.hide();
+
+            // Clear previous selection
+            document.querySelectorAll('.template-card').forEach(card => {
+                card.classList.remove('selected');
+            });
+            document.getElementById('privateRegistryCard').classList.add('selected');
+
+            // Build full image path
+            const fullImage = registryUrl ? registryUrl + '/' + imageName : imageName;
+
+            // Set form values
+            document.getElementById('templateId').value = 'custom';
+            document.getElementById('selectedTemplateName').value = fullImage + ' (Private Registry)';
+            document.getElementById('customDockerImage').value = fullImage;
+            document.getElementById('registryUrl').value = registryUrl;
+            document.getElementById('registryUsername').value = username;
+            document.getElementById('registryPassword').value = password;
+
+            // Show config section
+            document.getElementById('configSection').style.display = 'block';
+            document.getElementById('submitSection').style.display = 'block';
+
+            // Auto-generate deployment name
+            const slug = imageName.split(':')[0].split('/').pop().toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-');
+            document.getElementById('deploymentName').value = slug + '-' + Date.now().toString().slice(-6);
+
+            document.getElementById('configSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
 
         function addEnvVar() {
@@ -298,8 +599,7 @@
             container.appendChild(row);
         }
 
-        // Form submission with loading modal
-        document.getElementById('deployForm')?.addEventListener('submit', function(e) {
+        function handleFormSubmit(e) {
             const templateId = document.getElementById('templateId').value;
             const deploymentName = document.getElementById('deploymentName').value;
 
@@ -318,7 +618,7 @@
             // Show deployment modal
             deploymentModal.show();
 
-            // Simulate progress (actual progress would come from socket)
+            // Simulate progress
             let progress = 0;
             const progressInterval = setInterval(() => {
                 progress += Math.random() * 15;
@@ -326,9 +626,22 @@
                 document.getElementById('deploymentProgress').style.width = progress + '%';
             }, 500);
 
-            // Clear interval after 10 seconds (form will submit and redirect)
             setTimeout(() => clearInterval(progressInterval), 10000);
-        });
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function formatPullCount(count) {
+            if (!count) return '0';
+            if (count > 1000000000) return Math.floor(count/1000000000) + 'B';
+            if (count > 1000000) return Math.floor(count/1000000) + 'M';
+            if (count > 1000) return Math.floor(count/1000) + 'K';
+            return count;
+        }
     </script>
 </body>
 </html>

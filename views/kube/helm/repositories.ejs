@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Helm Repositories - Kubernetes Manager</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <%- include('../partials/kube-sidebar') %>
+    <div class="kube-main">
+        <div class="top-bar mb-3">
+            <div>
+                <h4 class="mb-0"><i class="fas fa-archive me-2"></i>Helm Repositories</h4>
+                <small class="text-muted">Manage Helm chart repositories</small>
+            </div>
+            <div>
+                <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#addRepoModal">
+                    <i class="fas fa-plus me-1"></i>Add Repository
+                </button>
+            </div>
+        </div>
+
+        <!-- Repository List -->
+        <div class="content-card mb-3">
+            <h5 class="mb-3"><i class="fas fa-list me-2"></i>Configured Repositories</h5>
+
+            <% if (repositories.length === 0) { %>
+            <div class="text-center py-5">
+                <i class="fas fa-archive text-muted" style="font-size: 3rem;"></i>
+                <p class="text-muted mt-3 mb-0">No repositories configured</p>
+                <p class="text-muted"><small>Add a Helm repository to browse and install charts</small></p>
+            </div>
+            <% } else { %>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover mb-0" style="font-size: 11px;">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Name</th>
+                            <th>URL</th>
+                            <th>Charts</th>
+                            <th>Status</th>
+                            <th>Last Synced</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <% repositories.forEach(repo => { %>
+                        <tr>
+                            <td>
+                                <i class="fas fa-archive me-1 text-primary"></i>
+                                <strong><%= repo.name %></strong>
+                            </td>
+                            <td><code style="font-size: 10px;"><%= repo.url %></code></td>
+                            <td><span class="badge bg-secondary"><%= repo.chart_count || 0 %></span></td>
+                            <td>
+                                <% if (repo.status === 'active') { %>
+                                <span class="badge bg-success">Active</span>
+                                <% } else if (repo.status === 'syncing') { %>
+                                <span class="badge bg-warning">Syncing</span>
+                                <% } else { %>
+                                <span class="badge bg-danger" title="<%= repo.last_error || '' %>">Error</span>
+                                <% } %>
+                            </td>
+                            <td class="text-muted">
+                                <%= repo.last_synced ? new Date(repo.last_synced).toLocaleString() : 'Never' %>
+                            </td>
+                            <td class="text-end">
+                                <a href="/kube/helm/charts?repository_id=<%= repo.id %>" class="btn btn-xs btn-outline-primary" title="Browse Charts">
+                                    <i class="fas fa-search"></i>
+                                </a>
+                                <button class="btn btn-xs btn-outline-info" onclick="syncRepo(<%= repo.id %>)" title="Sync Charts">
+                                    <i class="fas fa-sync-alt"></i>
+                                </button>
+                                <button class="btn btn-xs btn-outline-danger" onclick="deleteRepo(<%= repo.id %>, '<%= repo.name %>')" title="Delete">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </td>
+                        </tr>
+                        <% }); %>
+                    </tbody>
+                </table>
+            </div>
+            <% } %>
+        </div>
+
+        <!-- Popular Repositories -->
+        <div class="content-card">
+            <h5 class="mb-3"><i class="fas fa-star me-2 text-warning"></i>Popular Repositories</h5>
+            <p class="text-muted small">Click to add these popular Helm repositories:</p>
+            <div class="row">
+                <% defaultRepositories.forEach(repo => { %>
+                <div class="col-md-4 mb-3">
+                    <div class="card h-100" style="cursor: pointer;" onclick="quickAddRepo('<%= repo.name %>', '<%= repo.url %>', '<%= repo.description %>')">
+                        <div class="card-body py-2">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <h6 class="mb-0"><%= repo.name %></h6>
+                                    <small class="text-muted"><%= repo.description %></small>
+                                </div>
+                                <i class="fas fa-plus-circle text-primary"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <% }); %>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Repository Modal -->
+    <div class="modal fade" id="addRepoModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fas fa-plus me-2"></i>Add Helm Repository</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Repository Name *</label>
+                        <input type="text" class="form-control form-control-sm" id="repoName" placeholder="my-repo">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Repository URL *</label>
+                        <input type="text" class="form-control form-control-sm" id="repoUrl" placeholder="https://charts.example.com">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Description</label>
+                        <input type="text" class="form-control form-control-sm" id="repoDesc" placeholder="Optional description">
+                    </div>
+                    <div class="mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="repoAuth" onchange="toggleAuth()">
+                            <label class="form-check-label" for="repoAuth">Requires Authentication</label>
+                        </div>
+                    </div>
+                    <div id="authFields" style="display: none;">
+                        <div class="mb-3">
+                            <label class="form-label">Username</label>
+                            <input type="text" class="form-control form-control-sm" id="repoUsername">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Password</label>
+                            <input type="password" class="form-control form-control-sm" id="repoPassword">
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-info" onclick="validateRepo()">
+                        <i class="fas fa-check me-1"></i>Validate URL
+                    </button>
+                    <div id="validateResult" class="mt-2"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-sm btn-primary" onclick="addRepo()">
+                        <i class="fas fa-plus me-1"></i>Add Repository
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function toggleAuth() {
+            const authFields = document.getElementById('authFields');
+            authFields.style.display = document.getElementById('repoAuth').checked ? 'block' : 'none';
+        }
+
+        async function validateRepo() {
+            const url = document.getElementById('repoUrl').value;
+            const resultDiv = document.getElementById('validateResult');
+
+            if (!url) {
+                resultDiv.innerHTML = '<span class="text-danger">Please enter a URL</span>';
+                return;
+            }
+
+            resultDiv.innerHTML = '<span class="text-info"><i class="fas fa-spinner fa-spin me-1"></i>Validating...</span>';
+
+            try {
+                const response = await fetch('/kube/helm/repositories/validate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url })
+                });
+                const result = await response.json();
+
+                if (result.success) {
+                    resultDiv.innerHTML = `<span class="text-success"><i class="fas fa-check me-1"></i>Valid! Found ${result.chartCount} charts</span>`;
+                } else {
+                    resultDiv.innerHTML = `<span class="text-danger"><i class="fas fa-times me-1"></i>${result.error}</span>`;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<span class="text-danger"><i class="fas fa-times me-1"></i>${error.message}</span>`;
+            }
+        }
+
+        async function addRepo() {
+            const data = {
+                name: document.getElementById('repoName').value,
+                url: document.getElementById('repoUrl').value,
+                description: document.getElementById('repoDesc').value
+            };
+
+            if (document.getElementById('repoAuth').checked) {
+                data.username = document.getElementById('repoUsername').value;
+                data.password = document.getElementById('repoPassword').value;
+            }
+
+            if (!data.name || !data.url) {
+                alert('Name and URL are required');
+                return;
+            }
+
+            try {
+                const response = await fetch('/kube/helm/repositories/add', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await response.json();
+
+                if (result.success) {
+                    alert('Repository added successfully!');
+                    location.reload();
+                } else {
+                    alert('Error: ' + result.error);
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+
+        function quickAddRepo(name, url, description) {
+            document.getElementById('repoName').value = name;
+            document.getElementById('repoUrl').value = url;
+            document.getElementById('repoDesc').value = description;
+            new bootstrap.Modal(document.getElementById('addRepoModal')).show();
+        }
+
+        async function syncRepo(id) {
+            if (!confirm('Sync repository? This will fetch all available charts.')) return;
+
+            try {
+                const response = await fetch(`/kube/helm/repositories/${id}/update`, { method: 'POST' });
+                const result = await response.json();
+
+                if (result.success) {
+                    alert(`Synced! Found ${result.chartCount} charts`);
+                    location.reload();
+                } else {
+                    alert('Error: ' + result.error);
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+
+        async function deleteRepo(id, name) {
+            if (!confirm(`Delete repository "${name}"?`)) return;
+
+            try {
+                const response = await fetch(`/kube/helm/repositories/${id}`, { method: 'DELETE' });
+                const result = await response.json();
+
+                if (result.success) {
+                    location.reload();
+                } else {
+                    alert('Error: ' + result.error);
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+    </script>
+</body>
+</html>

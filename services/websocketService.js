@@ -1,7 +1,100 @@
 const WebSocket = require('ws');
 const { Client: SSHClient } = require('ssh2');
 const crypto = require('crypto');
+const { v4: uuidv4 } = require('uuid');
 const db = require('../config/database');
+
+// Session tracking helper
+class SessionTracker {
+    constructor(serverId, userId, ipAddress, userAgent) {
+        this.sessionId = null;
+        this.sessionUuid = uuidv4();
+        this.serverId = serverId;
+        this.userId = userId;
+        this.ipAddress = ipAddress;
+        this.userAgent = userAgent;
+        this.startTime = Date.now();
+        this.bytesSent = 0;
+        this.bytesReceived = 0;
+        this.commandCount = 0;
+        this.commandBuffer = '';
+    }
+
+    async startSession() {
+        try {
+            const [result] = await db.query(`
+                INSERT INTO ssh_sessions (server_id, user_id, session_uuid, ip_address, user_agent, status)
+                VALUES (?, ?, ?, ?, ?, 'active')
+            `, [this.serverId, this.userId, this.sessionUuid, this.ipAddress, this.userAgent]);
+            this.sessionId = result.insertId;
+            console.log(`[Session] Started session ${this.sessionUuid} (ID: ${this.sessionId})`);
+            return this.sessionId;
+        } catch (error) {
+            console.error('[Session] Failed to create session:', error.message);
+            return null;
+        }
+    }
+
+    async logCommand(command) {
+        if (!this.sessionId || !command.trim()) return;
+
+        try {
+            await db.query(`
+                INSERT INTO ssh_command_logs (session_id, server_id, user_id, command)
+                VALUES (?, ?, ?, ?)
+            `, [this.sessionId, this.serverId, this.userId, command.trim()]);
+            this.commandCount++;
+            console.log(`[Session] Command logged: ${command.substring(0, 50)}...`);
+        } catch (error) {
+            console.error('[Session] Failed to log command:', error.message);
+        }
+    }
+
+    // Process input to extract commands (handles Enter key detection)
+    processInput(data) {
+        this.bytesSent += data.length;
+
+        // Add to buffer
+        this.commandBuffer += data;
+
+        // Check for Enter key (carriage return or newline)
+        if (data.includes('\r') || data.includes('\n')) {
+            // Clean up the command (remove control characters)
+            let command = this.commandBuffer
+                .replace(/\r\n/g, '')
+                .replace(/\r/g, '')
+                .replace(/\n/g, '')
+                .replace(/[\x00-\x1F\x7F]/g, ''); // Remove control chars
+
+            if (command.trim()) {
+                this.logCommand(command);
+            }
+            this.commandBuffer = '';
+        }
+    }
+
+    trackOutput(data) {
+        this.bytesReceived += data.length;
+    }
+
+    async endSession(status = 'closed', errorMessage = null) {
+        if (!this.sessionId) return;
+
+        const duration = Math.floor((Date.now() - this.startTime) / 1000);
+
+        try {
+            await db.query(`
+                UPDATE ssh_sessions
+                SET ended_at = NOW(), duration_seconds = ?, status = ?,
+                    bytes_sent = ?, bytes_received = ?, command_count = ?, error_message = ?
+                WHERE id = ?
+            `, [duration, status, this.bytesSent, this.bytesReceived, this.commandCount, errorMessage, this.sessionId]);
+            console.log(`[Session] Ended session ${this.sessionUuid} - Duration: ${duration}s, Commands: ${this.commandCount}`);
+        } catch (error) {
+            console.error('[Session] Failed to end session:', error.message);
+        }
+    }
+}
 
 // Decryption helper
 const decryptPassword = (encrypted) => {
@@ -24,19 +117,34 @@ const decryptPassword = (encrypted) => {
  * @param {http.Server} server - HTTP server instance
  */
 function initWebSocketServer(server) {
-    const wss = new WebSocket.Server({ server, path: '/ws/terminal' });
+    const wss = new WebSocket.Server({ noServer: true });
+
+    // Handle upgrade requests manually to support dynamic paths
+    server.on('upgrade', (request, socket, head) => {
+        const pathname = request.url.split('?')[0];
+
+        if (pathname.startsWith('/ws/terminal/')) {
+            wss.handleUpgrade(request, socket, head, (ws) => {
+                wss.emit('connection', ws, request);
+            });
+        } else {
+            // Not a terminal WebSocket request, ignore
+            socket.destroy();
+        }
+    });
 
     wss.on('connection', async (ws, req) => {
         // Extract server ID from URL
         const urlParts = req.url.split('/');
         const serverId = urlParts[urlParts.length - 1].split('?')[0];
 
+        console.log(`[WebSocket] New connection for server ID: ${serverId}`);
+
         let sshClient = null;
         let sshStream = null;
         let userId = null;
         let serverData = null;
-
-        console.log(`WebSocket connection for server ID: ${serverId}`);
+        let sessionTracker = null;
 
         ws.on('message', async (message) => {
             try {
@@ -44,11 +152,14 @@ function initWebSocketServer(server) {
 
                 switch (msg.type) {
                     case 'auth':
+                        console.log(`[WebSocket] Auth message received for server ${serverId}`);
+
                         // Get session from cookie (simplified - in production use proper session validation)
                         const cookies = req.headers.cookie || '';
                         const sessionMatch = cookies.match(/connect\.sid=([^;]+)/);
 
                         if (!sessionMatch) {
+                            console.log(`[WebSocket] No session cookie found`);
                             ws.send(JSON.stringify({ type: 'error', message: 'Authentication required', details: 'Please login to connect' }));
                             ws.close();
                             return;
@@ -56,12 +167,14 @@ function initWebSocketServer(server) {
 
                         try {
                             // Get server details from database
+                            console.log(`[WebSocket] Fetching server ${serverId} from database`);
                             const [servers] = await db.query(
                                 'SELECT * FROM client_servers WHERE id = ?',
                                 [serverId]
                             );
 
                             if (servers.length === 0) {
+                                console.log(`[WebSocket] Server ${serverId} not found`);
                                 ws.send(JSON.stringify({ type: 'error', message: 'Server not found', details: 'The requested server does not exist' }));
                                 ws.close();
                                 return;
@@ -69,10 +182,20 @@ function initWebSocketServer(server) {
 
                             serverData = servers[0];
                             userId = serverData.user_id;
+                            console.log(`[WebSocket] Server found: ${serverData.name} (${serverData.hostname})`);
+
+                            // Initialize session tracker
+                            sessionTracker = new SessionTracker(
+                                serverId,
+                                userId,
+                                req.socket.remoteAddress,
+                                req.headers['user-agent']
+                            );
 
                             // Decrypt credentials
                             const password = decryptPassword(serverData.password_encrypted);
                             const privateKey = decryptPassword(serverData.ssh_key);
+                            console.log(`[WebSocket] Auth method: ${serverData.auth_method}, Password: ${password ? 'SET' : 'NULL'}, Key: ${privateKey ? 'SET' : 'NULL'}`);
 
                             // Create SSH connection
                             sshClient = new SSHClient();
@@ -87,6 +210,11 @@ function initWebSocketServer(server) {
                                     }
 
                                     sshStream = stream;
+
+                                    // Start session tracking
+                                    if (sessionTracker) {
+                                        sessionTracker.startSession();
+                                    }
 
                                     // Send connected message
                                     ws.send(JSON.stringify({ type: 'connected' }));
@@ -105,6 +233,10 @@ function initWebSocketServer(server) {
 
                                     // Forward SSH output to WebSocket
                                     stream.on('data', (data) => {
+                                        // Track output bytes
+                                        if (sessionTracker) {
+                                            sessionTracker.trackOutput(data);
+                                        }
                                         if (ws.readyState === WebSocket.OPEN) {
                                             ws.send(JSON.stringify({ type: 'data', data: data.toString('utf8') }));
                                         }
@@ -139,6 +271,11 @@ function initWebSocketServer(server) {
                                     errorDetails = 'The server did not respond. Please check the hostname and network connectivity.';
                                 }
 
+                                // End session with error
+                                if (sessionTracker) {
+                                    sessionTracker.endSession('error', err.message);
+                                }
+
                                 ws.send(JSON.stringify({ type: 'error', message: errorMessage, details: errorDetails }));
 
                                 // Log failed connection
@@ -165,10 +302,24 @@ function initWebSocketServer(server) {
 
                             if (serverData.auth_method === 'ssh_key' && privateKey) {
                                 connectConfig.privateKey = privateKey;
+                                console.log(`[WebSocket] Using SSH key authentication`);
                             } else if (password) {
                                 connectConfig.password = password;
+                                connectConfig.tryKeyboard = true; // Enable keyboard-interactive auth
+                                console.log(`[WebSocket] Using password authentication (with keyboard-interactive)`);
+                            } else {
+                                console.log(`[WebSocket] WARNING: No credentials available!`);
                             }
 
+                            // Handle keyboard-interactive authentication
+                            sshClient.on('keyboard-interactive', (name, instructions, instructionsLang, prompts, finish) => {
+                                console.log(`[WebSocket] Keyboard-interactive auth requested`);
+                                // Respond with password for each prompt
+                                const responses = prompts.map(() => password);
+                                finish(responses);
+                            });
+
+                            console.log(`[WebSocket] Connecting to ${connectConfig.host}:${connectConfig.port} as ${connectConfig.username}`);
                             sshClient.connect(connectConfig);
 
                         } catch (error) {
@@ -180,6 +331,10 @@ function initWebSocketServer(server) {
                     case 'data':
                         // Forward terminal input to SSH
                         if (sshStream && sshStream.writable) {
+                            // Track input and commands
+                            if (sessionTracker) {
+                                sessionTracker.processInput(msg.data);
+                            }
                             sshStream.write(msg.data);
                         }
                         break;
@@ -193,6 +348,9 @@ function initWebSocketServer(server) {
 
                     case 'disconnect':
                         // User initiated disconnect
+                        if (sessionTracker) {
+                            sessionTracker.endSession('closed');
+                        }
                         if (sshStream) {
                             sshStream.end();
                         }
@@ -209,6 +367,11 @@ function initWebSocketServer(server) {
 
         ws.on('close', () => {
             console.log('WebSocket connection closed');
+
+            // End session tracking
+            if (sessionTracker) {
+                sessionTracker.endSession('disconnected');
+            }
 
             // Clean up SSH connection
             if (sshStream) {

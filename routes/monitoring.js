@@ -59,6 +59,9 @@ router.get('/deployments/create', isAdminAuthenticated, monitoringController.dep
 router.post('/deployments', isAdminAuthenticated, monitoringController.deploymentStore);
 router.post('/deployments/:id/action', isAdminAuthenticated, monitoringController.deploymentAction);
 
+// Docker Hub Search
+router.get('/docker-hub/search', isAdminAuthenticated, monitoringController.dockerHubSearch);
+
 // Alerts
 router.get('/alerts', isAdminAuthenticated, monitoringController.alertsIndex);
 router.post('/alerts/:id/acknowledge', isAdminAuthenticated, monitoringController.alertAcknowledge);

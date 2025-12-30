@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Helm Releases - Kubernetes Manager</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <%- include('../partials/kube-sidebar') %>
+    <div class="kube-main">
+        <div class="top-bar mb-3">
+            <div>
+                <h4 class="mb-0"><i class="fas fa-clipboard-list me-2"></i>Helm Releases</h4>
+                <small class="text-muted">Installed Helm releases in your cluster</small>
+            </div>
+            <div class="d-flex gap-2">
+                <select class="form-select form-select-sm" style="width: auto;">
+                    <option value="">All Namespaces</option>
+                </select>
+                <select class="form-select form-select-sm" style="width: auto;">
+                    <option value="">All Status</option>
+                    <option value="deployed">Deployed</option>
+                    <option value="failed">Failed</option>
+                    <option value="pending">Pending</option>
+                </select>
+                <a href="/kube/helm/charts" class="btn btn-sm btn-primary">
+                    <i class="fas fa-plus me-1"></i>Install Chart
+                </a>
+            </div>
+        </div>
+
+        <!-- Release Stats -->
+        <div class="row mb-3">
+            <div class="col-md-3">
+                <div class="content-card text-center">
+                    <h3 class="mb-0 text-primary" id="totalReleases">0</h3>
+                    <small class="text-muted">Total Releases</small>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="content-card text-center">
+                    <h3 class="mb-0 text-success" id="deployedCount">0</h3>
+                    <small class="text-muted">Deployed</small>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="content-card text-center">
+                    <h3 class="mb-0 text-danger" id="failedCount">0</h3>
+                    <small class="text-muted">Failed</small>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="content-card text-center">
+                    <h3 class="mb-0 text-warning" id="pendingCount">0</h3>
+                    <small class="text-muted">Pending Upgrade</small>
+                </div>
+            </div>
+        </div>
+
+        <!-- Releases Table -->
+        <div class="content-card">
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Release Name</th>
+                            <th>Namespace</th>
+                            <th>Chart</th>
+                            <th>Version</th>
+                            <th>App Version</th>
+                            <th>Status</th>
+                            <th>Revision</th>
+                            <th>Updated</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <% if (typeof releases !== 'undefined' && releases.length > 0) { %>
+                            <% releases.forEach(release => { %>
+                            <tr>
+                                <td>
+                                    <i class="fas fa-clipboard-list me-1 text-primary"></i>
+                                    <%= release.name %>
+                                </td>
+                                <td><span class="badge bg-secondary"><%= release.namespace %></span></td>
+                                <td><code><%= release.chart %></code></td>
+                                <td><span class="badge bg-info"><%= release.chartVersion %></span></td>
+                                <td><%= release.appVersion || '-' %></td>
+                                <td>
+                                    <span class="badge bg-<%= release.status === 'deployed' ? 'success' : release.status === 'failed' ? 'danger' : 'warning' %>">
+                                        <%= release.status %>
+                                    </span>
+                                </td>
+                                <td><%= release.revision %></td>
+                                <td style="font-size: 11px;"><%= release.updated %></td>
+                                <td>
+                                    <div class="btn-group btn-group-sm">
+                                        <button class="btn btn-outline-primary" title="Values"><i class="fas fa-file-code"></i></button>
+                                        <button class="btn btn-outline-info" title="Upgrade"><i class="fas fa-arrow-up"></i></button>
+                                        <button class="btn btn-outline-warning" title="Rollback"><i class="fas fa-undo"></i></button>
+                                        <button class="btn btn-outline-danger" title="Uninstall"><i class="fas fa-trash"></i></button>
+                                    </div>
+                                </td>
+                            </tr>
+                            <% }); %>
+                        <% } else { %>
+                        <tr>
+                            <td colspan="9" class="text-center py-4 text-muted">
+                                <i class="fas fa-clipboard-list fa-2x mb-2 opacity-50"></i>
+                                <p class="mb-0">No Helm releases found. Install a chart to get started.</p>
+                            </td>
+                        </tr>
+                        <% } %>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Helm Commands Reference -->
+        <div class="row mt-3">
+            <div class="col-md-6">
+                <div class="content-card">
+                    <h6><i class="fas fa-terminal text-warning me-2"></i>Common Commands</h6>
+                    <div style="font-size: 10px;" class="bg-dark text-light p-2 rounded">
+                        <code class="text-success"># List releases</code><br>
+                        <code>helm list -A</code><br><br>
+                        <code class="text-success"># Upgrade release</code><br>
+                        <code>helm upgrade &lt;release&gt; &lt;chart&gt; -n &lt;ns&gt;</code><br><br>
+                        <code class="text-success"># Rollback</code><br>
+                        <code>helm rollback &lt;release&gt; &lt;revision&gt;</code>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="content-card">
+                    <h6><i class="fas fa-info-circle text-info me-2"></i>Release Status</h6>
+                    <ul style="font-size: 11px;" class="mb-0 ps-3">
+                        <li><strong class="text-success">deployed</strong> - Release is live and running</li>
+                        <li><strong class="text-danger">failed</strong> - Installation or upgrade failed</li>
+                        <li><strong class="text-warning">pending-install</strong> - Installation in progress</li>
+                        <li><strong class="text-info">superseded</strong> - Replaced by newer release</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

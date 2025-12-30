@@ -1,6 +1,10 @@
 const express = require('express');
 const router = express.Router();
 const adminController = require('../controllers/adminController');
+const ticketsController = require('../controllers/admin/ticketsController');
+const emailSettingsController = require('../controllers/admin/emailSettingsController');
+const serverHealthController = require('../controllers/admin/serverHealthController');
+const adminK8sHostingController = require('../controllers/admin/adminK8sHostingController');
 const { isAdmin } = require('../middleware/auth');
 const upload = require('../config/upload');
 const { authLimiter } = require('../middleware/rateLimiter');
@@ -11,7 +15,7 @@ const isAdminAuthenticated = async (req, res, next) => {
         // Add common variables to all admin views
         try {
             const db = require('../config/database');
-            const [openTickets] = await db.query("SELECT COUNT(*) as count FROM support_tickets WHERE status = 'open'");
+            const [openTickets] = await db.query("SELECT COUNT(*) as count FROM tickets WHERE status IN ('open', 'awaiting_reply')");
             res.locals.openTickets = openTickets[0]?.count || 0;
         } catch (e) {
             res.locals.openTickets = 0;
@@ -83,12 +87,26 @@ router.post('/invoices/:id/mark-paid', isAdminAuthenticated, adminController.inv
 router.post('/invoices/:id/send', isAdminAuthenticated, adminController.invoiceSend);
 router.post('/invoices/:id/delete', isAdminAuthenticated, adminController.invoiceDelete);
 
-// Tickets
-router.get('/tickets', isAdminAuthenticated, adminController.tickets);
-router.get('/tickets/:id', isAdminAuthenticated, adminController.ticketView);
-router.post('/tickets/:id/reply', isAdminAuthenticated, adminController.ticketReply);
-router.post('/tickets/:id/status', isAdminAuthenticated, adminController.ticketStatus);
-router.post('/tickets/:id/assign', isAdminAuthenticated, adminController.ticketAssign);
+// Tickets (Email-integrated system) - Daily Operations
+router.get('/tickets', isAdminAuthenticated, ticketsController.index);
+router.get('/tickets/fetch-emails', isAdminAuthenticated, ticketsController.fetchEmails);
+router.post('/tickets/create', isAdminAuthenticated, ticketsController.createTicket);
+router.get('/tickets/:id', isAdminAuthenticated, ticketsController.view);
+router.post('/tickets/:id/reply', isAdminAuthenticated, ticketsController.reply);
+router.post('/tickets/:id/update', isAdminAuthenticated, ticketsController.updateStatus);
+// API endpoint for cron jobs
+router.get('/api/tickets/fetch-emails', ticketsController.fetchEmailsApi);
+
+// Configuration Section - Departments & Email Setup
+router.get('/departments', isAdminAuthenticated, ticketsController.departments);
+router.post('/departments', isAdminAuthenticated, ticketsController.saveDepartment);
+router.post('/departments/delete/:id', isAdminAuthenticated, ticketsController.deleteDepartment);
+router.get('/email-config', isAdminAuthenticated, ticketsController.emailConfig);
+router.post('/email-config', isAdminAuthenticated, ticketsController.saveEmailConfig);
+router.post('/email-config/test-imap', isAdminAuthenticated, ticketsController.testIMAP);
+router.post('/email-config/test-smtp', isAdminAuthenticated, ticketsController.testSMTP);
+router.get('/ticket-settings', isAdminAuthenticated, ticketsController.ticketSettings);
+router.post('/ticket-settings', isAdminAuthenticated, ticketsController.saveTicketSettings);
 
 // Payments
 router.get('/payments', isAdminAuthenticated, adminController.payments);
@@ -151,6 +169,13 @@ router.get('/email-templates', isAdminAuthenticated, adminController.emailTempla
 router.get('/email-templates/:id/edit', isAdminAuthenticated, adminController.emailTemplateEdit);
 router.post('/email-templates/:id/update', isAdminAuthenticated, adminController.emailTemplateUpdate);
 
+// Email Settings (SMTP/IMAP configuration)
+router.get('/email-settings', isAdminAuthenticated, emailSettingsController.index);
+router.post('/email-settings', isAdminAuthenticated, emailSettingsController.save);
+router.get('/email-settings/test-smtp', isAdminAuthenticated, emailSettingsController.testSmtp);
+router.get('/email-settings/test-imap', isAdminAuthenticated, emailSettingsController.testImap);
+router.get('/email-settings/preset/:provider', isAdminAuthenticated, emailSettingsController.getPreset);
+
 // SEO
 router.get('/seo', isAdminAuthenticated, adminController.seo);
 router.post('/seo/update', isAdminAuthenticated, adminController.seoUpdate);
@@ -173,12 +198,63 @@ router.get('/logs', isAdminAuthenticated, adminController.logs);
 router.get('/servers', isAdminAuthenticated, adminController.servers);
 router.get('/servers/new', isAdminAuthenticated, adminController.serverNew);
 router.post('/servers/new', isAdminAuthenticated, adminController.serverCreate);
+// SSH Activity Logs (must be before :id routes)
+router.get('/servers/activity-logs', isAdminAuthenticated, adminController.sshActivityLogs);
+router.get('/servers/activity-logs/commands/:sessionId', isAdminAuthenticated, adminController.sshSessionCommands);
+// Server Health Monitoring (must be before :id routes)
+router.get('/servers/health', isAdminAuthenticated, serverHealthController.dashboard);
+router.get('/servers/health/check-all', isAdminAuthenticated, serverHealthController.checkAllServers);
+router.get('/servers/health/status', isAdminAuthenticated, serverHealthController.allServersStatus);
+router.get('/servers/health/:id', isAdminAuthenticated, serverHealthController.serverHealth);
+router.get('/servers/health/:id/check', isAdminAuthenticated, serverHealthController.checkServer);
+router.get('/servers/health/:id/chart', isAdminAuthenticated, serverHealthController.chartData);
+router.get('/servers/health/:id/uptime', isAdminAuthenticated, serverHealthController.uptimeChartData);
+router.post('/servers/health/:id/toggle', isAdminAuthenticated, serverHealthController.toggleHealthCheck);
+// Server ID routes
 router.get('/servers/:id', isAdminAuthenticated, adminController.serverView);
 router.get('/servers/:id/edit', isAdminAuthenticated, adminController.serverEdit);
 router.post('/servers/:id/edit', isAdminAuthenticated, adminController.serverUpdate);
 router.post('/servers/:id/status', isAdminAuthenticated, adminController.serverStatus);
 router.post('/servers/:id/delete', isAdminAuthenticated, adminController.serverDelete);
 router.get('/servers/:id/connect', isAdminAuthenticated, adminController.serverConnect);
+
+// ==================== K8S HOSTING ====================
+// Dashboard
+router.get('/k8s-hosting', isAdminAuthenticated, adminK8sHostingController.dashboard);
+
+// Tiers
+router.get('/k8s-hosting/tiers', isAdminAuthenticated, adminK8sHostingController.tiers);
+router.get('/k8s-hosting/tiers/new', isAdminAuthenticated, adminK8sHostingController.tierCreate);
+router.post('/k8s-hosting/tiers', isAdminAuthenticated, adminK8sHostingController.tierCreate);
+router.get('/k8s-hosting/tiers/:id/edit', isAdminAuthenticated, adminK8sHostingController.tierEdit);
+router.post('/k8s-hosting/tiers/:id', isAdminAuthenticated, adminK8sHostingController.tierEdit);
+router.post('/k8s-hosting/tiers/:id/delete', isAdminAuthenticated, adminK8sHostingController.tierDelete);
+
+// Assignments
+router.get('/k8s-hosting/assignments', isAdminAuthenticated, adminK8sHostingController.assignments);
+router.get('/k8s-hosting/assignments/new', isAdminAuthenticated, adminK8sHostingController.assignmentCreate);
+router.post('/k8s-hosting/assignments', isAdminAuthenticated, adminK8sHostingController.assignmentCreate);
+router.post('/k8s-hosting/assignments/:id/provision', isAdminAuthenticated, adminK8sHostingController.assignmentProvision);
+router.get('/k8s-hosting/assignments/:id/customize', isAdminAuthenticated, adminK8sHostingController.assignmentCustomize);
+router.post('/k8s-hosting/assignments/:id/customize', isAdminAuthenticated, adminK8sHostingController.assignmentCustomize);
+router.post('/k8s-hosting/assignments/:id/suspend', isAdminAuthenticated, adminK8sHostingController.assignmentSuspend);
+router.post('/k8s-hosting/assignments/:id/reactivate', isAdminAuthenticated, adminK8sHostingController.assignmentReactivate);
+router.post('/k8s-hosting/assignments/:id/delete', isAdminAuthenticated, adminK8sHostingController.assignmentDelete);
+
+// Templates
+router.get('/k8s-hosting/templates', isAdminAuthenticated, adminK8sHostingController.templates);
+router.get('/k8s-hosting/templates/new', isAdminAuthenticated, adminK8sHostingController.templateForm);
+router.post('/k8s-hosting/templates', isAdminAuthenticated, adminK8sHostingController.templateForm);
+router.get('/k8s-hosting/templates/:id/edit', isAdminAuthenticated, adminK8sHostingController.templateForm);
+router.post('/k8s-hosting/templates/:id', isAdminAuthenticated, adminK8sHostingController.templateForm);
+router.post('/k8s-hosting/templates/:id/delete', isAdminAuthenticated, adminK8sHostingController.templateDelete);
+
+// Usage
+router.get('/k8s-hosting/usage', isAdminAuthenticated, adminK8sHostingController.usageReport);
+
+// OAuth Settings
+router.get('/k8s-hosting/oauth', isAdminAuthenticated, adminK8sHostingController.oauthSettings);
+router.post('/k8s-hosting/oauth/:provider', isAdminAuthenticated, adminK8sHostingController.oauthConfigure);
 
 module.exports = router;
 

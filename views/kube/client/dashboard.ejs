@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Client Portal</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { font-family: 'Inter', sans-serif; background: #f8f9fa; }
+        .k8s-layout { display: flex; }
+        .k8s-content { flex: 1; padding: 20px; margin-left: 200px; }
+        .stat-card { border: none; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .stat-card .icon { width: 50px; height: 50px; border-radius: 10px; display: flex; align-items: center; justify-content: center; }
+        .event-item { border-left: 3px solid; padding-left: 10px; margin-bottom: 10px; }
+        .event-normal { border-color: #198754; }
+        .event-warning { border-color: #ffc107; }
+        .event-error { border-color: #dc3545; }
+        .resource-bar { height: 8px; border-radius: 4px; background: #e9ecef; }
+        .resource-fill { height: 100%; border-radius: 4px; transition: width 0.3s; }
+        @media (max-width: 768px) { .k8s-content { margin-left: 0; } }
+    </style>
+</head>
+<body>
+    <div class="k8s-layout">
+        <%- include('./partials/k8s-sidebar', { currentK8sPage: 'dashboard', assignment }) %>
+
+        <div class="k8s-content">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div>
+                    <h4 class="mb-0"><i class="fas fa-tachometer-alt me-2"></i><%= pageTitle %></h4>
+                    <small class="text-muted">Namespace: <code><%= assignment.namespace_name %></code></small>
+                </div>
+                <a href="/kube/client/deploy" class="btn btn-primary btn-sm">
+                    <i class="fas fa-rocket me-1"></i>Deploy App
+                </a>
+            </div>
+
+            <!-- Stats Row -->
+            <div class="row mb-4">
+                <div class="col-md-3 mb-3">
+                    <div class="stat-card card h-100">
+                        <div class="card-body d-flex align-items-center">
+                            <div class="icon bg-primary bg-opacity-10 text-primary me-3">
+                                <i class="fas fa-cubes"></i>
+                            </div>
+                            <div>
+                                <h3 class="mb-0"><%= pods.length %></h3>
+                                <small class="text-muted">Pods</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <div class="stat-card card h-100">
+                        <div class="card-body d-flex align-items-center">
+                            <div class="icon bg-success bg-opacity-10 text-success me-3">
+                                <i class="fas fa-layer-group"></i>
+                            </div>
+                            <div>
+                                <h3 class="mb-0"><%= deployments.length %></h3>
+                                <small class="text-muted">Deployments</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <div class="stat-card card h-100">
+                        <div class="card-body d-flex align-items-center">
+                            <div class="icon bg-info bg-opacity-10 text-info me-3">
+                                <i class="fas fa-network-wired"></i>
+                            </div>
+                            <div>
+                                <h3 class="mb-0"><%= services.length %></h3>
+                                <small class="text-muted">Services</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <div class="stat-card card h-100">
+                        <div class="card-body d-flex align-items-center">
+                            <div class="icon bg-warning bg-opacity-10 text-warning me-3">
+                                <i class="fas fa-exclamation-triangle"></i>
+                            </div>
+                            <div>
+                                <h3 class="mb-0"><%= events.filter(e => e.type === 'Warning').length %></h3>
+                                <small class="text-muted">Warnings</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row">
+                <!-- Resource Usage -->
+                <div class="col-md-6 mb-4">
+                    <div class="card">
+                        <div class="card-header">
+                            <i class="fas fa-chart-pie me-2"></i>Resource Usage
+                        </div>
+                        <div class="card-body">
+                            <% if (usage.cpu) { %>
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between mb-1">
+                                    <span class="small">CPU</span>
+                                    <span class="small text-muted"><%= usage.cpu.used || '0' %> / <%= usage.cpu.limit || assignment.cpu_limit %></span>
+                                </div>
+                                <div class="resource-bar">
+                                    <div class="resource-fill bg-primary" style="width: <%= usage.cpu.percent || 0 %>%"></div>
+                                </div>
+                            </div>
+                            <% } %>
+                            <% if (usage.memory) { %>
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between mb-1">
+                                    <span class="small">Memory</span>
+                                    <span class="small text-muted"><%= usage.memory.used || '0' %> / <%= usage.memory.limit || assignment.memory_limit %></span>
+                                </div>
+                                <div class="resource-bar">
+                                    <div class="resource-fill bg-success" style="width: <%= usage.memory.percent || 0 %>%"></div>
+                                </div>
+                            </div>
+                            <% } %>
+                            <% if (usage.storage) { %>
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between mb-1">
+                                    <span class="small">Storage</span>
+                                    <span class="small text-muted"><%= usage.storage.used || '0' %> / <%= usage.storage.limit || assignment.storage_limit %></span>
+                                </div>
+                                <div class="resource-bar">
+                                    <div class="resource-fill bg-info" style="width: <%= usage.storage.percent || 0 %>%"></div>
+                                </div>
+                            </div>
+                            <% } %>
+                            <div class="mb-0">
+                                <div class="d-flex justify-content-between mb-1">
+                                    <span class="small">Pods</span>
+                                    <span class="small text-muted"><%= pods.length %> / <%= assignment.pod_limit %></span>
+                                </div>
+                                <div class="resource-bar">
+                                    <div class="resource-fill bg-warning" style="width: <%= (pods.length / assignment.pod_limit) * 100 %>%"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recent Events -->
+                <div class="col-md-6 mb-4">
+                    <div class="card">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <span><i class="fas fa-stream me-2"></i>Recent Events</span>
+                            <a href="/kube/client/events" class="btn btn-sm btn-outline-primary">View All</a>
+                        </div>
+                        <div class="card-body">
+                            <% if (events.length === 0) { %>
+                            <p class="text-muted text-center mb-0">No recent events</p>
+                            <% } else { %>
+                            <% events.slice(0, 5).forEach(event => { %>
+                            <div class="event-item event-<%= event.type === 'Warning' ? 'warning' : 'normal' %>">
+                                <div class="small">
+                                    <strong><%= event.reason %></strong>
+                                    <span class="text-muted ms-2"><%= event.involvedObject?.name || '' %></span>
+                                </div>
+                                <div class="small text-muted"><%= event.message %></div>
+                            </div>
+                            <% }); %>
+                            <% } %>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pods Overview -->
+            <div class="card mb-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="fas fa-cubes me-2"></i>Pods</span>
+                    <a href="/kube/client/pods" class="btn btn-sm btn-outline-primary">View All</a>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0" style="font-size: 13px;">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Status</th>
+                                    <th>Ready</th>
+                                    <th>Restarts</th>
+                                    <th>Age</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <% if (pods.length === 0) { %>
+                                <tr>
+                                    <td colspan="5" class="text-center text-muted py-3">No pods running</td>
+                                </tr>
+                                <% } else { %>
+                                <% pods.slice(0, 5).forEach(pod => { %>
+                                <tr>
+                                    <td>
+                                        <a href="/kube/client/pods/<%= pod.metadata.name %>">
+                                            <%= pod.metadata.name %>
+                                        </a>
+                                    </td>
+                                    <td>
+                                        <% const phase = pod.status?.phase || 'Unknown'; %>
+                                        <span class="badge bg-<%= phase === 'Running' ? 'success' : phase === 'Pending' ? 'warning' : 'danger' %>">
+                                            <%= phase %>
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <%
+                                        const containers = pod.status?.containerStatuses || [];
+                                        const ready = containers.filter(c => c.ready).length;
+                                        const total = containers.length;
+                                        %>
+                                        <%= ready %>/<%= total %>
+                                    </td>
+                                    <td>
+                                        <%= containers.reduce((sum, c) => sum + (c.restartCount || 0), 0) %>
+                                    </td>
+                                    <td class="text-muted">
+                                        <%
+                                        const created = new Date(pod.metadata.creationTimestamp);
+                                        const now = new Date();
+                                        const diff = Math.floor((now - created) / 1000 / 60);
+                                        %>
+                                        <%= diff < 60 ? diff + 'm' : Math.floor(diff/60) + 'h' %>
+                                    </td>
+                                </tr>
+                                <% }); %>
+                                <% } %>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Deployments Overview -->
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="fas fa-layer-group me-2"></i>Deployments</span>
+                    <a href="/kube/client/deployments" class="btn btn-sm btn-outline-primary">View All</a>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0" style="font-size: 13px;">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Ready</th>
+                                    <th>Up-to-date</th>
+                                    <th>Available</th>
+                                    <th>Age</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <% if (deployments.length === 0) { %>
+                                <tr>
+                                    <td colspan="5" class="text-center text-muted py-3">No deployments</td>
+                                </tr>
+                                <% } else { %>
+                                <% deployments.slice(0, 5).forEach(dep => { %>
+                                <tr>
+                                    <td><%= dep.metadata.name %></td>
+                                    <td><%= dep.status?.readyReplicas || 0 %>/<%= dep.spec?.replicas || 0 %></td>
+                                    <td><%= dep.status?.updatedReplicas || 0 %></td>
+                                    <td><%= dep.status?.availableReplicas || 0 %></td>
+                                    <td class="text-muted">
+                                        <%
+                                        const depCreated = new Date(dep.metadata.creationTimestamp);
+                                        const depDiff = Math.floor((new Date() - depCreated) / 1000 / 60);
+                                        %>
+                                        <%= depDiff < 60 ? depDiff + 'm' : Math.floor(depDiff/60) + 'h' %>
+                                    </td>
+                                </tr>
+                                <% }); %>
+                                <% } %>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Auto-refresh every 30 seconds
+        setTimeout(() => location.reload(), 30000);
+    </script>
+</body>
+</html>

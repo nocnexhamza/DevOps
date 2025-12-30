@@ -21,11 +21,14 @@ const clientRoutes = require('./routes/client');
 const adminRoutes = require('./routes/admin');
 const apiRoutes = require('./routes/api');
 const monitoringRoutes = require('./routes/monitoring');
+const kubeRoutes = require('./routes/kube');
 
 // Import services
 const { initWebSocketServer } = require('./services/websocketService');
 const monitoringSocketService = require('./services/monitoringSocketService');
+const { initK8sExecServer } = require('./services/k8sExecService');
 const rateLimitService = require('./services/rateLimitService');
+const healthCheckService = require('./services/healthCheckService');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -197,7 +200,7 @@ app.use(async (req, res, next) => {
     if (req.session && req.session.userId && ['admin', 'super_admin', 'support', 'billing', 'sales', 'technical'].includes(req.session.role)) {
         try {
             const db = require('./config/database');
-            const [openTickets] = await db.query("SELECT COUNT(*) as count FROM support_tickets WHERE status = 'open'");
+            const [openTickets] = await db.query("SELECT COUNT(*) as count FROM tickets WHERE status IN ('open', 'in_progress')");
             res.locals.openTickets = openTickets[0]?.count || 0;
         } catch (e) {
             res.locals.openTickets = 0;
@@ -258,6 +261,9 @@ app.use('/admin/monitoring', monitoringRoutes);
 // API routes
 app.use('/api', apiRoutes);
 
+// Kubernetes Management Portal
+app.use('/kube', kubeRoutes);
+
 // ==================== ERROR HANDLING ====================
 
 // CSRF Error Handler
@@ -283,13 +289,42 @@ const server = http.createServer(app);
 // Initialize WebSocket server for SSH terminal
 initWebSocketServer(server);
 
+// Initialize WebSocket server for K8s exec (kubectl exec)
+initK8sExecServer(server);
+
 // Initialize Socket.io for monitoring real-time updates
 const monitoringIO = monitoringSocketService.init(server);
 
 server.listen(PORT, () => {
     console.log(`Server running on http://localhost:${PORT}`);
     console.log(`WebSocket server for SSH terminal enabled`);
+    console.log(`WebSocket server for K8s exec enabled`);
     console.log(`Socket.io monitoring server enabled`);
     console.log(`Environment: ${process.env.NODE_ENV || 'development'}`);
+
+    // Start server health monitoring after a short delay to ensure DB is ready
+    setTimeout(() => {
+        healthCheckService.start();
+        console.log('Server health monitoring started');
+    }, 3000);
+});
+
+// Graceful shutdown
+process.on('SIGTERM', () => {
+    console.log('SIGTERM received, shutting down gracefully...');
+    healthCheckService.stop();
+    server.close(() => {
+        console.log('Server closed');
+        process.exit(0);
+    });
+});
+
+process.on('SIGINT', () => {
+    console.log('SIGINT received, shutting down gracefully...');
+    healthCheckService.stop();
+    server.close(() => {
+        console.log('Server closed');
+        process.exit(0);
+    });
 });
 

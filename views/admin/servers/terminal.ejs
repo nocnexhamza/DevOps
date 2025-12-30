@@ -198,12 +198,12 @@
         // Connect to WebSocket
         function connect() {
             const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-            ws = new WebSocket(`${protocol}//${window.location.host}/ssh`);
+            ws = new WebSocket(`${protocol}//${window.location.host}/ws/terminal/${serverId}`);
 
             ws.onopen = function() {
-                // Send connection info
+                // Send auth message to initiate SSH connection
                 ws.send(JSON.stringify({
-                    type: 'connect',
+                    type: 'auth',
                     serverId: serverId,
                     cols: term.cols,
                     rows: term.rows

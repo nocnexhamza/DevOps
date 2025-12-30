@@ -96,6 +96,19 @@ services:
                 </div>
 
                 <div class="col-lg-4">
+                    <!-- Docker Hub Search -->
+                    <div class="card shadow-sm border-0 mb-3">
+                        <div class="card-header bg-info text-white">
+                            <h6 class="mb-0"><i class="fab fa-docker me-2"></i>Docker Hub</h6>
+                        </div>
+                        <div class="card-body text-center">
+                            <p class="small text-muted mb-3">Search Docker Hub for any container image</p>
+                            <button type="button" class="btn btn-outline-info" onclick="openDockerHubSearch()">
+                                <i class="fas fa-search me-1"></i>Search Docker Hub
+                            </button>
+                        </div>
+                    </div>
+
                     <div class="card shadow-sm border-0">
                         <div class="card-header bg-white">
                             <h6 class="mb-0"><i class="fas fa-layer-group me-2"></i>Available Templates</h6>
@@ -122,8 +135,42 @@ services:
         </div>
     </div>
 
+    <!-- Docker Hub Search Modal -->
+    <div class="modal fade" id="dockerHubModal" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fab fa-docker me-2 text-info"></i>Search Docker Hub</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="input-group mb-4">
+                        <input type="text" class="form-control form-control-lg" id="dockerHubSearch"
+                               placeholder="Search for images (e.g., nginx, redis, mysql...)"
+                               onkeypress="if(event.key==='Enter'){event.preventDefault();searchDockerHub();}">
+                        <button class="btn btn-primary btn-lg" type="button" onclick="searchDockerHub()">
+                            <i class="fas fa-search me-1"></i>Search
+                        </button>
+                    </div>
+                    <div id="dockerHubResults" style="max-height: 400px; overflow-y: auto;">
+                        <div class="text-center py-5 text-muted">
+                            <i class="fab fa-docker fa-4x mb-3"></i>
+                            <p>Search Docker Hub for any container image</p>
+                            <small>Popular: nginx, redis, mysql, postgres, node, python</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
+        let dockerHubModal;
+
         function loadTemplate() {
             const select = document.getElementById('templateSelect');
             const option = select.options[select.selectedIndex];
@@ -138,6 +185,72 @@ services:
             const select = document.getElementById('templateSelect');
             select.value = id;
             loadTemplate();
+        }
+
+        function openDockerHubSearch() {
+            if (!dockerHubModal) {
+                dockerHubModal = new bootstrap.Modal(document.getElementById('dockerHubModal'));
+            }
+            dockerHubModal.show();
+            document.getElementById('dockerHubSearch').focus();
+        }
+
+        async function searchDockerHub() {
+            const query = document.getElementById('dockerHubSearch').value.trim();
+            if (!query) return;
+
+            const resultsDiv = document.getElementById('dockerHubResults');
+            resultsDiv.innerHTML = '<div class="text-center py-4"><div class="spinner-border text-primary"></div><p class="mt-2">Searching Docker Hub...</p></div>';
+
+            try {
+                const response = await fetch('/admin/monitoring/docker-hub/search?q=' + encodeURIComponent(query));
+                const data = await response.json();
+
+                if (data.success && data.results && data.results.length > 0) {
+                    resultsDiv.innerHTML = data.results.map(img => `
+                        <div class="docker-image-card p-3 border rounded mb-2" style="cursor: pointer;" onclick="selectDockerImage('${img.name}')">
+                            <div class="d-flex align-items-center">
+                                <i class="fab fa-docker fa-2x text-info me-3"></i>
+                                <div class="flex-grow-1">
+                                    <h6 class="mb-0">${img.name}</h6>
+                                    <small class="text-muted">${img.description ? img.description.substring(0, 80) + '...' : 'No description'}</small>
+                                    <div class="mt-1">
+                                        <span class="badge bg-secondary"><i class="fas fa-star me-1"></i>${img.star_count || 0}</span>
+                                        <span class="badge bg-info"><i class="fas fa-download me-1"></i>${img.pull_count ? (img.pull_count > 1000000 ? Math.floor(img.pull_count/1000000) + 'M' : img.pull_count > 1000 ? Math.floor(img.pull_count/1000) + 'K' : img.pull_count) : '0'}</span>
+                                        ${img.is_official ? '<span class="badge bg-success">Official</span>' : ''}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `).join('');
+                } else {
+                    resultsDiv.innerHTML = '<div class="text-center py-4 text-muted"><i class="fas fa-search fa-3x mb-3"></i><p>No images found for "' + query + '"</p></div>';
+                }
+            } catch (err) {
+                resultsDiv.innerHTML = '<div class="text-center py-4 text-danger"><i class="fas fa-exclamation-circle fa-3x mb-3"></i><p>Error searching Docker Hub</p></div>';
+            }
+        }
+
+        function selectDockerImage(imageName) {
+            // Close Docker Hub modal
+            dockerHubModal.hide();
+
+            // Generate a basic docker-compose for the selected image
+            const compose = `version: '3.8'
+services:
+  app:
+    image: ${imageName}:latest
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    # Add environment variables if needed
+    # environment:
+    #   - KEY=value
+`;
+            document.getElementById('dockerCompose').value = compose;
+
+            // Clear template selection
+            document.getElementById('templateSelect').value = '';
         }
     </script>
 </body>

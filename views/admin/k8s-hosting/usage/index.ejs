@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Admin Panel</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/admin.css">
+    <style>
+        .card { border: none; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .usage-bar { height: 8px; border-radius: 4px; background: #e9ecef; }
+        .usage-fill { height: 100%; border-radius: 4px; }
+    </style>
+</head>
+<body>
+    <%- include('../../partials/admin-sidebar') %>
+
+    <div class="main-content">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb mb-0" style="font-size: 13px;">
+                        <li class="breadcrumb-item"><a href="/admin/k8s-hosting">K8s Hosting</a></li>
+                        <li class="breadcrumb-item active">Usage Report</li>
+                    </ol>
+                </nav>
+                <h4 class="mb-0"><i class="fas fa-chart-bar me-2"></i><%= pageTitle %></h4>
+            </div>
+            <button class="btn btn-outline-primary btn-sm" onclick="location.reload()">
+                <i class="fas fa-sync-alt me-1"></i>Refresh
+            </button>
+        </div>
+
+        <!-- Summary Stats -->
+        <div class="row mb-4">
+            <div class="col-md-4 mb-3">
+                <div class="card h-100">
+                    <div class="card-body text-center">
+                        <h2 class="text-primary mb-0"><%= usage.length %></h2>
+                        <small class="text-muted">Active Namespaces</small>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4 mb-3">
+                <div class="card h-100">
+                    <div class="card-body text-center">
+                        <h2 class="text-success mb-0">
+                            <%= usage.reduce((sum, u) => sum + (u.deployment_count || 0), 0) %>
+                        </h2>
+                        <small class="text-muted">Running Deployments</small>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4 mb-3">
+                <div class="card h-100">
+                    <div class="card-body text-center">
+                        <h2 class="text-info mb-0">
+                            <%= usage.filter(u => {
+                                if (!u.last_activity_at) return false;
+                                const lastActivity = new Date(u.last_activity_at);
+                                const hourAgo = new Date(Date.now() - 60*60*1000);
+                                return lastActivity > hourAgo;
+                            }).length %>
+                        </h2>
+                        <small class="text-muted">Active Last Hour</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Usage Table -->
+        <div class="card">
+            <div class="card-header">
+                <i class="fas fa-list me-2"></i>Client Resource Usage
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0" style="font-size: 13px;">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Client</th>
+                                <th>Namespace</th>
+                                <th>Tier</th>
+                                <th>CPU Limit</th>
+                                <th>Memory Limit</th>
+                                <th>Deployments</th>
+                                <th>Last Activity</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <% if (usage.length === 0) { %>
+                            <tr>
+                                <td colspan="7" class="text-center py-4 text-muted">
+                                    <i class="fas fa-inbox mb-2" style="font-size: 2rem;"></i>
+                                    <p class="mb-0">No active assignments with usage data</p>
+                                </td>
+                            </tr>
+                            <% } else { %>
+                            <% usage.forEach(u => { %>
+                            <tr>
+                                <td><strong><%= u.client_name %></strong></td>
+                                <td><code><%= u.namespace_name %></code></td>
+                                <td><span class="badge bg-primary"><%= u.tier_name %></span></td>
+                                <td><%= u.cpu_limit %></td>
+                                <td><%= u.memory_limit %></td>
+                                <td>
+                                    <span class="badge bg-<%= u.deployment_count > 0 ? 'success' : 'secondary' %>">
+                                        <%= u.deployment_count %> running
+                                    </span>
+                                </td>
+                                <td class="text-muted">
+                                    <% if (u.last_activity_at) { %>
+                                    <%= new Date(u.last_activity_at).toLocaleString() %>
+                                    <% } else { %>
+                                    Never
+                                    <% } %>
+                                </td>
+                            </tr>
+                            <% }); %>
+                            <% } %>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Info Card -->
+        <div class="card mt-4">
+            <div class="card-body">
+                <div class="row align-items-center">
+                    <div class="col-auto">
+                        <i class="fas fa-info-circle text-info" style="font-size: 2rem;"></i>
+                    </div>
+                    <div class="col">
+                        <h6 class="mb-1">Real-time Metrics</h6>
+                        <p class="text-muted mb-0 small">
+                            For real-time CPU and memory usage, enable metrics-server on your clusters and the data will appear here automatically.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

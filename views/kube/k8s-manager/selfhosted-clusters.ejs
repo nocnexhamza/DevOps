@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Self-Hosted Clusters - Kubernetes Manager</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .clickable-card {
+            transition: all 0.2s ease;
+            border: 2px solid transparent;
+        }
+        .clickable-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            border-color: #0d6efd;
+        }
+    </style>
+</head>
+<body>
+    <%- include('../partials/kube-sidebar') %>
+    <div class="kube-main">
+        <div class="top-bar mb-3">
+            <div>
+                <h4 class="mb-0"><i class="fas fa-server me-2"></i>Self-Hosted Kubernetes</h4>
+                <small class="text-muted">Manage k3s and kubeadm clusters on your own servers</small>
+            </div>
+            <div>
+                <a href="/kube/k8s-manager" class="btn btn-sm btn-outline-secondary me-2">
+                    <i class="fas fa-arrow-left me-1"></i>Back
+                </a>
+                <button class="btn btn-sm btn-outline-info me-2" data-bs-toggle="modal" data-bs-target="#importClusterModal">
+                    <i class="fas fa-file-import me-1"></i>Import Existing
+                </button>
+                <button class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#createClusterModal">
+                    <i class="fas fa-plus me-1"></i>Create Cluster
+                </button>
+            </div>
+        </div>
+
+        <!-- Cluster Types -->
+        <div class="row mb-4">
+            <div class="col-md-4">
+                <div class="content-card text-center clickable-card" id="card-k3s" data-type="k3s" style="cursor: pointer;" title="Click to create k3s cluster">
+                    <i class="fas fa-feather fa-2x text-success mb-2"></i>
+                    <h6>k3s</h6>
+                    <p class="text-muted small mb-0">Lightweight Kubernetes<br>Perfect for edge & IoT</p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="content-card text-center clickable-card" id="card-kubeadm" data-type="kubeadm" style="cursor: pointer;" title="Click to create kubeadm cluster">
+                    <i class="fas fa-dharmachakra fa-2x text-primary mb-2"></i>
+                    <h6>kubeadm</h6>
+                    <p class="text-muted small mb-0">Full Kubernetes<br>Production-ready</p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="content-card text-center clickable-card" id="card-import" data-type="import" style="cursor: pointer;" title="Click to import existing cluster">
+                    <i class="fas fa-plug fa-2x text-info mb-2"></i>
+                    <h6>Import Existing</h6>
+                    <p class="text-muted small mb-0">Connect any cluster<br>via kubeconfig</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Clusters List -->
+        <div class="content-card mb-3">
+            <h5 class="mb-3"><i class="fas fa-list me-2"></i>Your Clusters</h5>
+
+            <% if (clusters.length === 0) { %>
+            <div class="text-center py-5">
+                <i class="fas fa-server text-muted" style="font-size: 3rem;"></i>
+                <p class="text-muted mt-3 mb-0">No self-hosted clusters yet</p>
+                <p class="text-muted"><small>Create a k3s/kubeadm cluster or import an existing one</small></p>
+            </div>
+            <% } else { %>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover mb-0" style="font-size: 11px;">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Cluster Name</th>
+                            <th>Type</th>
+                            <th>Master IP</th>
+                            <th>Nodes</th>
+                            <th>Version</th>
+                            <th>Status</th>
+                            <th>Health</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <% clusters.forEach(cluster => { %>
+                        <tr data-cluster-id="<%= cluster.id %>">
+                            <td><strong><%= cluster.name %></strong></td>
+                            <td>
+                                <% if (cluster.cluster_type === 'kubeadm') { %>
+                                <span class="badge bg-primary">kubeadm</span>
+                                <% } else if (cluster.cluster_type === 'k3s') { %>
+                                <span class="badge bg-success">k3s</span>
+                                <% } else { %>
+                                <span class="badge bg-secondary"><%= cluster.cluster_type %></span>
+                                <% } %>
+                            </td>
+                            <td><code><%= cluster.master_ip || '-' %></code></td>
+                            <td><%= cluster.node_count || 0 %></td>
+                            <td><%= cluster.kubernetes_version || '-' %></td>
+                            <td class="cluster-status">
+                                <% if (cluster.status === 'active') { %>
+                                <span class="badge bg-success">Active</span>
+                                <% } else if (cluster.status === 'installing') { %>
+                                <span class="badge bg-warning"><i class="fas fa-spinner fa-spin me-1"></i>Installing</span>
+                                <% } else if (cluster.status === 'pending') { %>
+                                <span class="badge bg-info">Pending</span>
+                                <% } else if (cluster.status === 'error') { %>
+                                <span class="badge bg-danger" title="<%= cluster.status_message || '' %>">Error</span>
+                                <% } else { %>
+                                <span class="badge bg-secondary"><%= cluster.status %></span>
+                                <% } %>
+                            </td>
+                            <td>
+                                <% if (cluster.health_status === 'healthy') { %>
+                                <span class="text-success"><i class="fas fa-check-circle"></i></span>
+                                <% } else if (cluster.health_status === 'warning') { %>
+                                <span class="text-warning"><i class="fas fa-exclamation-triangle"></i></span>
+                                <% } else { %>
+                                <span class="text-muted"><i class="fas fa-question-circle"></i></span>
+                                <% } %>
+                            </td>
+                            <td class="text-end">
+                                <button class="btn btn-xs btn-outline-primary" onclick="viewCluster(<%= cluster.id %>)" title="View">
+                                    <i class="fas fa-eye"></i>
+                                </button>
+                                <button class="btn btn-xs btn-outline-info" onclick="downloadKubeconfig(<%= cluster.id %>)" title="Download Kubeconfig" <%= cluster.status !== 'active' ? 'disabled' : '' %>>
+                                    <i class="fas fa-download"></i>
+                                </button>
+                                <button class="btn btn-xs btn-outline-success" onclick="openAddNodeModal(<%= cluster.id %>, '<%= cluster.name %>', '<%= cluster.cluster_type %>')" title="Add Node" <%= cluster.status !== 'active' ? 'disabled' : '' %>>
+                                    <i class="fas fa-plus"></i>
+                                </button>
+                                <button class="btn btn-xs btn-outline-danger" onclick="deleteCluster(<%= cluster.id %>, '<%= cluster.name %>')" title="Delete">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </td>
+                        </tr>
+                        <% }); %>
+                    </tbody>
+                </table>
+            </div>
+            <% } %>
+        </div>
+
+        <!-- Quick Start Guide -->
+        <div class="row">
+            <div class="col-md-8">
+                <div class="content-card">
+                    <h5 class="mb-3"><i class="fas fa-rocket me-2"></i>Quick Start Guide</h5>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6><i class="fas fa-1 text-primary me-2"></i>Create Cluster</h6>
+                            <p style="font-size: 11px;">Click "Create Cluster", choose k3s or kubeadm, and enter your server details. Kubernetes will be installed automatically via SSH.</p>
+                        </div>
+                        <div class="col-md-6">
+                            <h6><i class="fas fa-2 text-primary me-2"></i>Add Worker Nodes</h6>
+                            <p style="font-size: 11px;">After the master is ready, add worker nodes to scale your cluster horizontally.</p>
+                        </div>
+                        <div class="col-md-6">
+                            <h6><i class="fas fa-3 text-primary me-2"></i>Deploy Workloads</h6>
+                            <p style="font-size: 11px;">Use the kubeconfig to connect kubectl or deploy from our templates.</p>
+                        </div>
+                        <div class="col-md-6">
+                            <h6><i class="fas fa-4 text-primary me-2"></i>Monitor</h6>
+                            <p style="font-size: 11px;">Track cluster health, resource usage, and running pods from the dashboard.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="content-card">
+                    <h5 class="mb-3"><i class="fas fa-server me-2"></i>Server Requirements</h5>
+                    <ul style="font-size: 11px;" class="mb-0 ps-3">
+                        <li class="mb-2"><strong>OS:</strong> Ubuntu 20.04+, Debian 11+, CentOS 8+</li>
+                        <li class="mb-2"><strong>RAM:</strong> 2GB+ (4GB+ recommended)</li>
+                        <li class="mb-2"><strong>CPU:</strong> 2+ cores</li>
+                        <li class="mb-2"><strong>Disk:</strong> 20GB+ free space</li>
+                        <li class="mb-2"><strong>Network:</strong> Open ports 6443, 10250</li>
+                        <li class="mb-2"><strong>Access:</strong> SSH with root or sudo</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Create Cluster Modal -->
+    <div class="modal fade" id="createClusterModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fas fa-plus me-2"></i>Create Self-Hosted Cluster</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <ul class="nav nav-tabs mb-3" id="createTabs">
+                        <li class="nav-item">
+                            <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#clusterInfo">1. Cluster Info</button>
+                        </li>
+                        <li class="nav-item">
+                            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#serverInfo">2. Server Connection</button>
+                        </li>
+                        <li class="nav-item">
+                            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#options">3. Options</button>
+                        </li>
+                    </ul>
+
+                    <div class="tab-content">
+                        <!-- Cluster Info -->
+                        <div class="tab-pane fade show active" id="clusterInfo">
+                            <div class="mb-3">
+                                <label class="form-label">Cluster Name *</label>
+                                <input type="text" class="form-control form-control-sm" id="clusterName" required placeholder="my-kubernetes-cluster">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Description</label>
+                                <input type="text" class="form-control form-control-sm" id="clusterDesc" placeholder="Production cluster">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Cluster Type *</label>
+                                <select class="form-select form-select-sm" id="clusterType" onchange="toggleClusterTypeOptions()">
+                                    <option value="k3s">k3s (Lightweight - Quick setup)</option>
+                                    <option value="kubeadm">kubeadm (Full Kubernetes - Production)</option>
+                                </select>
+                                <small class="text-muted" id="clusterTypeDesc">Lightweight Kubernetes, perfect for development and edge computing.</small>
+                            </div>
+                        </div>
+
+                        <!-- Server Connection -->
+                        <div class="tab-pane fade" id="serverInfo">
+                            <div class="row">
+                                <div class="col-md-8 mb-3">
+                                    <label class="form-label">Server IP / Hostname *</label>
+                                    <input type="text" class="form-control form-control-sm" id="serverHost" required placeholder="192.168.1.100">
+                                </div>
+                                <div class="col-md-4 mb-3">
+                                    <label class="form-label">SSH Port</label>
+                                    <input type="number" class="form-control form-control-sm" id="serverPort" value="22">
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">SSH Username</label>
+                                <input type="text" class="form-control form-control-sm" id="sshUser" value="root" placeholder="root">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Authentication Method</label>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="authMethod" id="authPassword" value="password" checked>
+                                    <label class="form-check-label" for="authPassword">Password</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="authMethod" id="authKey" value="key">
+                                    <label class="form-check-label" for="authKey">SSH Private Key</label>
+                                </div>
+                            </div>
+                            <div class="mb-3" id="passwordField">
+                                <label class="form-label">Password</label>
+                                <input type="password" class="form-control form-control-sm" id="sshPassword" placeholder="SSH password">
+                            </div>
+                            <div class="mb-3" id="keyField" style="display: none;">
+                                <label class="form-label">SSH Private Key</label>
+                                <textarea class="form-control form-control-sm" id="sshKey" rows="4" placeholder="-----BEGIN RSA PRIVATE KEY-----"></textarea>
+                            </div>
+                            <div class="d-flex gap-2">
+                                <button type="button" class="btn btn-sm btn-outline-info" onclick="testSSH()">
+                                    <i class="fas fa-plug me-1"></i>Test Connection
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-warning" onclick="checkRequirements()">
+                                    <i class="fas fa-clipboard-check me-1"></i>Check Requirements
+                                </button>
+                            </div>
+                            <div id="sshTestResult" class="mt-2"></div>
+                            <div id="serverInfoResult" class="mt-2"></div>
+                        </div>
+
+                        <!-- Options -->
+                        <div class="tab-pane fade" id="options">
+                            <!-- K3s Options -->
+                            <div id="k3sOptions">
+                                <div class="row">
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label">Pod CIDR</label>
+                                        <input type="text" class="form-control form-control-sm" id="podCidr" value="10.42.0.0/16">
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label">Service CIDR</label>
+                                        <input type="text" class="form-control form-control-sm" id="serviceCidr" value="10.43.0.0/16">
+                                    </div>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">Components</label>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="traefikEnabled" checked>
+                                        <label class="form-check-label" for="traefikEnabled">Traefik Ingress Controller</label>
+                                    </div>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="servicelbEnabled" checked>
+                                        <label class="form-check-label" for="servicelbEnabled">ServiceLB (Klipper)</label>
+                                    </div>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="metricsEnabled" checked>
+                                        <label class="form-check-label" for="metricsEnabled">Metrics Server</label>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Kubeadm Options -->
+                            <div id="kubeadmOptions" style="display: none;">
+                                <div class="alert alert-info py-2" style="font-size: 11px;">
+                                    <i class="fas fa-info-circle me-1"></i>
+                                    Kubeadm provides full Kubernetes with customizable components. Installation takes 10-15 minutes.
+                                </div>
+
+                                <div class="row">
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label">Kubernetes Version *</label>
+                                        <select class="form-select form-select-sm" id="k8sVersion">
+                                            <!-- Populated dynamically -->
+                                        </select>
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label">Container Runtime</label>
+                                        <select class="form-select form-select-sm" id="containerRuntime">
+                                            <!-- Populated dynamically -->
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label">CNI Network Plugin *</label>
+                                    <select class="form-select form-select-sm" id="cniPlugin" onchange="updatePodCidrFromCNI()">
+                                        <!-- Populated dynamically -->
+                                    </select>
+                                    <small class="text-muted" id="cniDescription"></small>
+                                </div>
+
+                                <div class="row">
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label">Pod CIDR</label>
+                                        <input type="text" class="form-control form-control-sm" id="kubeadmPodCidr" value="192.168.0.0/16">
+                                        <small class="text-muted">Auto-set based on CNI selection</small>
+                                    </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label">Service CIDR</label>
+                                        <input type="text" class="form-control form-control-sm" id="kubeadmServiceCidr" value="10.96.0.0/12">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-sm btn-success" id="createBtn" onclick="createCluster()">
+                        <i class="fas fa-rocket me-1"></i>Create & Install
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Import Cluster Modal -->
+    <div class="modal fade" id="importClusterModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fas fa-file-import me-2"></i>Import Existing Cluster</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Cluster Name *</label>
+                        <input type="text" class="form-control form-control-sm" id="importName" required placeholder="my-existing-cluster">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Description</label>
+                        <input type="text" class="form-control form-control-sm" id="importDesc" placeholder="Imported production cluster">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Kubeconfig *</label>
+                        <textarea class="form-control form-control-sm" id="importKubeconfig" rows="10" placeholder="Paste your kubeconfig YAML here..."></textarea>
+                        <small class="text-muted">Usually found at ~/.kube/config on your cluster</small>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-sm btn-info" onclick="importCluster()">
+                        <i class="fas fa-file-import me-1"></i>Import
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Node Modal -->
+    <div class="modal fade" id="addNodeModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fas fa-plus me-2"></i>Add Worker Node</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="addNodeClusterId">
+                    <input type="hidden" id="addNodeClusterType">
+
+                    <div class="alert alert-info py-2" style="font-size: 11px;">
+                        <i class="fas fa-info-circle me-1"></i>
+                        Adding worker node to cluster: <strong id="addNodeClusterName"></strong>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Node Name *</label>
+                        <input type="text" class="form-control form-control-sm" id="nodeName" required placeholder="worker-1">
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-8 mb-3">
+                            <label class="form-label">Server IP / Hostname *</label>
+                            <input type="text" class="form-control form-control-sm" id="nodeHost" required placeholder="192.168.1.101">
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">SSH Port</label>
+                            <input type="number" class="form-control form-control-sm" id="nodePort" value="22">
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">SSH Username</label>
+                        <input type="text" class="form-control form-control-sm" id="nodeUser" value="root" placeholder="root">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Authentication Method</label>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="nodeAuthMethod" id="nodeAuthPassword" value="password" checked>
+                            <label class="form-check-label" for="nodeAuthPassword">Password</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="nodeAuthMethod" id="nodeAuthKey" value="key">
+                            <label class="form-check-label" for="nodeAuthKey">SSH Private Key</label>
+                        </div>
+                    </div>
+                    <div class="mb-3" id="nodePasswordField">
+                        <label class="form-label">Password</label>
+                        <input type="password" class="form-control form-control-sm" id="nodePassword" placeholder="SSH password">
+                    </div>
+                    <div class="mb-3" id="nodeKeyField" style="display: none;">
+                        <label class="form-label">SSH Private Key</label>
+                        <textarea class="form-control form-control-sm" id="nodeKey" rows="4" placeholder="-----BEGIN RSA PRIVATE KEY-----"></textarea>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-info" onclick="testNodeSSH()">
+                        <i class="fas fa-plug me-1"></i>Test Connection
+                    </button>
+                    <div id="nodeTestResult" class="mt-2"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-sm btn-success" onclick="addWorkerNode()">
+                        <i class="fas fa-plus me-1"></i>Add Node
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        // Store kubeadm options globally
+        let kubeadmOptions = { versions: [], cniPlugins: [], containerRuntimes: [] };
+
+        // Initialize Socket.io for real-time progress updates
+        const socket = io();
+
+        // Listen for installation progress updates
+        socket.on('k8s:install:progress', (data) => {
+            updateClusterProgress(data.clusterId, data.progress, data.currentStep, data.status);
+        });
+
+        socket.on('k8s:install:complete', (data) => {
+            handleInstallComplete(data.clusterId, data.success, data.message);
+        });
+
+        function updateClusterProgress(clusterId, progress, step, status) {
+            // Find the cluster row and update the status cell
+            const statusCell = document.querySelector(`[data-cluster-id="${clusterId}"] .cluster-status`);
+            if (statusCell) {
+                statusCell.innerHTML = `
+                    <div class="d-flex align-items-center">
+                        <div class="spinner-border spinner-border-sm text-warning me-2" role="status"></div>
+                        <div>
+                            <span class="badge bg-warning">Installing ${progress}%</span>
+                            <div class="small text-muted" style="font-size: 9px;">${step}</div>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        function handleInstallComplete(clusterId, success, message) {
+            // Reload the page to show updated status
+            setTimeout(() => {
+                location.reload();
+            }, 1000);
+        }
+
+        // Load kubeadm options on page load
+        document.addEventListener('DOMContentLoaded', async () => {
+            try {
+                const response = await fetch('/kube/k8s-manager/selfhosted/kubeadm-options');
+                const result = await response.json();
+                if (result.success) {
+                    kubeadmOptions = result.data;
+                    populateKubeadmOptions();
+                }
+            } catch (error) {
+                console.error('Failed to load kubeadm options:', error);
+            }
+
+            // Add click handlers for cluster type cards
+            document.getElementById('card-k3s').addEventListener('click', () => {
+                openCreateModal('k3s');
+            });
+            document.getElementById('card-kubeadm').addEventListener('click', () => {
+                openCreateModal('kubeadm');
+            });
+            document.getElementById('card-import').addEventListener('click', () => {
+                openImportModal();
+            });
+        });
+
+        function populateKubeadmOptions() {
+            // Populate Kubernetes versions
+            const versionSelect = document.getElementById('k8sVersion');
+            versionSelect.innerHTML = kubeadmOptions.versions.map(v =>
+                `<option value="${v.version}" ${v.isStable ? 'selected' : ''}>${v.label}</option>`
+            ).join('');
+
+            // Populate CNI plugins
+            const cniSelect = document.getElementById('cniPlugin');
+            cniSelect.innerHTML = kubeadmOptions.cniPlugins.map(c =>
+                `<option value="${c.id}" data-cidr="${c.defaultPodCidr}" data-desc="${c.description}">${c.name}</option>`
+            ).join('');
+
+            // Populate container runtimes
+            const runtimeSelect = document.getElementById('containerRuntime');
+            runtimeSelect.innerHTML = kubeadmOptions.containerRuntimes.map(r =>
+                `<option value="${r.id}" ${r.isDefault ? 'selected' : ''}>${r.name} - ${r.description}</option>`
+            ).join('');
+
+            // Set initial CNI description
+            updatePodCidrFromCNI();
+        }
+
+        function updatePodCidrFromCNI() {
+            const cniSelect = document.getElementById('cniPlugin');
+            const selected = cniSelect.options[cniSelect.selectedIndex];
+            if (selected) {
+                document.getElementById('kubeadmPodCidr').value = selected.dataset.cidr || '192.168.0.0/16';
+                document.getElementById('cniDescription').textContent = selected.dataset.desc || '';
+            }
+        }
+
+        // Toggle auth method fields
+        document.querySelectorAll('input[name="authMethod"]').forEach(radio => {
+            radio.addEventListener('change', function() {
+                document.getElementById('passwordField').style.display = this.value === 'password' ? 'block' : 'none';
+                document.getElementById('keyField').style.display = this.value === 'key' ? 'block' : 'none';
+            });
+        });
+
+        // Toggle node auth method fields
+        document.querySelectorAll('input[name="nodeAuthMethod"]').forEach(radio => {
+            radio.addEventListener('change', function() {
+                document.getElementById('nodePasswordField').style.display = this.value === 'password' ? 'block' : 'none';
+                document.getElementById('nodeKeyField').style.display = this.value === 'key' ? 'block' : 'none';
+            });
+        });
+
+        // Toggle cluster type options
+        function toggleClusterTypeOptions() {
+            const clusterType = document.getElementById('clusterType').value;
+            const k3sOptions = document.getElementById('k3sOptions');
+            const kubeadmOpts = document.getElementById('kubeadmOptions');
+            const descElem = document.getElementById('clusterTypeDesc');
+
+            console.log('Toggling cluster type to:', clusterType);
+
+            if (clusterType === 'kubeadm') {
+                k3sOptions.style.display = 'none';
+                kubeadmOpts.style.display = 'block';
+                descElem.textContent = 'Full Kubernetes with customizable CNI, runtime, and version selection.';
+            } else {
+                k3sOptions.style.display = 'block';
+                kubeadmOpts.style.display = 'none';
+                descElem.textContent = 'Lightweight Kubernetes, perfect for development and edge computing.';
+            }
+        }
+
+        // Also bind the change event via addEventListener for reliability
+        document.getElementById('clusterType').addEventListener('change', toggleClusterTypeOptions);
+
+        // Open create modal with pre-selected cluster type
+        function openCreateModal(type) {
+            const modal = new bootstrap.Modal(document.getElementById('createClusterModal'));
+            modal.show();
+
+            // Set the cluster type and trigger the toggle
+            setTimeout(() => {
+                document.getElementById('clusterType').value = type;
+                toggleClusterTypeOptions();
+            }, 100);
+        }
+
+        // Open import modal
+        function openImportModal() {
+            const modal = new bootstrap.Modal(document.getElementById('importClusterModal'));
+            modal.show();
+        }
+
+        function getSSHConfig() {
+            const authMethod = document.querySelector('input[name="authMethod"]:checked').value;
+            return {
+                host: document.getElementById('serverHost').value,
+                port: parseInt(document.getElementById('serverPort').value) || 22,
+                username: document.getElementById('sshUser').value || 'root',
+                password: authMethod === 'password' ? document.getElementById('sshPassword').value : null,
+                privateKey: authMethod === 'key' ? document.getElementById('sshKey').value : null
+            };
+        }
+
+        async function testSSH() {
+            const data = getSSHConfig();
+            const resultDiv = document.getElementById('sshTestResult');
+            resultDiv.innerHTML = '<span class="text-info"><i class="fas fa-spinner fa-spin me-1"></i>Testing connection...</span>';
+
+            try {
+                const response = await fetch('/kube/k8s-manager/selfhosted/test-ssh', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await response.json();
+
+                if (result.success) {
+                    resultDiv.innerHTML = `<span class="text-success"><i class="fas fa-check me-1"></i>Connected successfully! Hostname: ${result.hostname || 'unknown'}</span>`;
+                } else {
+                    resultDiv.innerHTML = `<span class="text-danger"><i class="fas fa-times me-1"></i>${result.error}</span>`;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<span class="text-danger"><i class="fas fa-times me-1"></i>Error: ${error.message}</span>`;
+            }
+        }
+
+        async function checkRequirements() {
+            const data = getSSHConfig();
+            const resultDiv = document.getElementById('serverInfoResult');
+            resultDiv.innerHTML = '<span class="text-info"><i class="fas fa-spinner fa-spin me-1"></i>Checking server requirements...</span>';
+
+            try {
+                const response = await fetch('/kube/k8s-manager/selfhosted/check-requirements', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await response.json();
+
+                if (result.success) {
+                    const info = result.data;
+                    let html = '<div class="card mt-2"><div class="card-body py-2" style="font-size: 11px;">';
+                    html += `<div class="row">
+                        <div class="col-6"><strong>OS:</strong> ${info.os}</div>
+                        <div class="col-6"><strong>Kernel:</strong> ${info.kernel}</div>
+                        <div class="col-6"><strong>CPU:</strong> ${info.cpuCores} cores</div>
+                        <div class="col-6"><strong>RAM:</strong> ${info.totalMemory}</div>
+                        <div class="col-6"><strong>Disk:</strong> ${info.availableDisk} available</div>
+                        <div class="col-6"><strong>IP:</strong> ${info.ipAddress}</div>
+                    </div>`;
+
+                    if (info.meetsRequirements) {
+                        html += '<div class="text-success mt-2"><i class="fas fa-check-circle me-1"></i>Server meets all requirements</div>';
+                    } else {
+                        html += '<div class="text-warning mt-2"><i class="fas fa-exclamation-triangle me-1"></i>Issues: ' + info.issues.join(', ') + '</div>';
+                    }
+
+                    html += '</div></div>';
+                    resultDiv.innerHTML = html;
+                } else {
+                    resultDiv.innerHTML = `<span class="text-danger"><i class="fas fa-times me-1"></i>${result.error}</span>`;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<span class="text-danger"><i class="fas fa-times me-1"></i>Error: ${error.message}</span>`;
+            }
+        }
+
+        async function createCluster() {
+            const clusterType = document.getElementById('clusterType').value;
+            const authMethod = document.querySelector('input[name="authMethod"]:checked').value;
+
+            // Create cluster data
+            const clusterData = {
+                name: document.getElementById('clusterName').value,
+                description: document.getElementById('clusterDesc').value,
+                clusterType: clusterType,
+                masterIp: document.getElementById('serverHost').value
+            };
+
+            // Add type-specific options
+            if (clusterType === 'kubeadm') {
+                clusterData.kubernetesVersion = document.getElementById('k8sVersion').value;
+                clusterData.podCidr = document.getElementById('kubeadmPodCidr').value;
+                clusterData.serviceCidr = document.getElementById('kubeadmServiceCidr').value;
+            } else {
+                clusterData.podCidr = document.getElementById('podCidr').value;
+                clusterData.serviceCidr = document.getElementById('serviceCidr').value;
+                clusterData.traefikEnabled = document.getElementById('traefikEnabled').checked;
+                clusterData.servicelbEnabled = document.getElementById('servicelbEnabled').checked;
+            }
+
+            if (!clusterData.name || !clusterData.masterIp) {
+                alert('Please fill in required fields');
+                return;
+            }
+
+            const createBtn = document.getElementById('createBtn');
+            createBtn.disabled = true;
+            createBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Creating...';
+
+            try {
+                // Create cluster record
+                const createResponse = await fetch('/kube/k8s-manager/selfhosted/create', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(clusterData)
+                });
+                const createResult = await createResponse.json();
+
+                if (!createResult.success) {
+                    throw new Error(createResult.error);
+                }
+
+                // Prepare installation data
+                const installData = {
+                    clusterId: createResult.id,
+                    host: document.getElementById('serverHost').value,
+                    port: parseInt(document.getElementById('serverPort').value) || 22,
+                    username: document.getElementById('sshUser').value || 'root',
+                    password: authMethod === 'password' ? document.getElementById('sshPassword').value : null,
+                    privateKey: authMethod === 'key' ? document.getElementById('sshKey').value : null
+                };
+
+                // Call appropriate installation endpoint
+                let installUrl;
+                if (clusterType === 'kubeadm') {
+                    installUrl = '/kube/k8s-manager/selfhosted/install-kubeadm-master';
+                    installData.kubernetesVersion = document.getElementById('k8sVersion').value;
+                    installData.containerRuntime = document.getElementById('containerRuntime').value;
+                    installData.cniPlugin = document.getElementById('cniPlugin').value;
+                    installData.podCidr = document.getElementById('kubeadmPodCidr').value;
+                    installData.serviceCidr = document.getElementById('kubeadmServiceCidr').value;
+                } else {
+                    installUrl = '/kube/k8s-manager/selfhosted/install-master';
+                    installData.options = {
+                        disableTraefik: !document.getElementById('traefikEnabled').checked,
+                        disableServiceLB: !document.getElementById('servicelbEnabled').checked
+                    };
+                }
+
+                const installResponse = await fetch(installUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(installData)
+                });
+                const installResult = await installResponse.json();
+
+                if (installResult.success) {
+                    const timeEstimate = clusterType === 'kubeadm' ? '10-15 minutes' : 'a few minutes';
+                    alert(`Cluster creation started! Installation will take ${timeEstimate}.`);
+                    location.reload();
+                } else {
+                    alert('Error starting installation: ' + installResult.error);
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            } finally {
+                createBtn.disabled = false;
+                createBtn.innerHTML = '<i class="fas fa-rocket me-1"></i>Create & Install';
+            }
+        }
+
+        async function importCluster() {
+            const data = {
+                name: document.getElementById('importName').value,
+                description: document.getElementById('importDesc').value,
+                kubeconfig: document.getElementById('importKubeconfig').value
+            };
+
+            if (!data.name || !data.kubeconfig) {
+                alert('Please fill in required fields');
+                return;
+            }
+
+            try {
+                const response = await fetch('/kube/k8s-manager/selfhosted/import', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await response.json();
+
+                if (result.success) {
+                    alert('Cluster imported successfully!');
+                    location.reload();
+                } else {
+                    alert('Error: ' + result.error);
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+
+        async function downloadKubeconfig(clusterId) {
+            try {
+                const response = await fetch(`/kube/k8s-manager/selfhosted/${clusterId}/kubeconfig`);
+                const result = await response.json();
+
+                if (result.success && result.kubeconfig) {
+                    const blob = new Blob([result.kubeconfig], { type: 'text/yaml' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'kubeconfig.yaml';
+                    a.click();
+                } else {
+                    alert('Error: ' + (result.error || 'Kubeconfig not available'));
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+
+        async function deleteCluster(id, name) {
+            if (!confirm(`Delete cluster "${name}"? This will NOT uninstall Kubernetes from the server.`)) return;
+
+            try {
+                const response = await fetch(`/kube/k8s-manager/selfhosted/${id}`, { method: 'DELETE' });
+                const result = await response.json();
+                if (result.success) {
+                    location.reload();
+                } else {
+                    alert('Error: ' + result.error);
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+
+        function viewCluster(id) {
+            window.location.href = `/kube/k8s-manager/selfhosted/${id}/view`;
+        }
+
+        function openAddNodeModal(clusterId, clusterName, clusterType) {
+            document.getElementById('addNodeClusterId').value = clusterId;
+            document.getElementById('addNodeClusterName').textContent = clusterName;
+            document.getElementById('addNodeClusterType').value = clusterType;
+            new bootstrap.Modal(document.getElementById('addNodeModal')).show();
+        }
+
+        function getNodeSSHConfig() {
+            const authMethod = document.querySelector('input[name="nodeAuthMethod"]:checked').value;
+            return {
+                host: document.getElementById('nodeHost').value,
+                port: parseInt(document.getElementById('nodePort').value) || 22,
+                username: document.getElementById('nodeUser').value || 'root',
+                password: authMethod === 'password' ? document.getElementById('nodePassword').value : null,
+                privateKey: authMethod === 'key' ? document.getElementById('nodeKey').value : null
+            };
+        }
+
+        async function testNodeSSH() {
+            const data = getNodeSSHConfig();
+            const resultDiv = document.getElementById('nodeTestResult');
+            resultDiv.innerHTML = '<span class="text-info"><i class="fas fa-spinner fa-spin me-1"></i>Testing connection...</span>';
+
+            try {
+                const response = await fetch('/kube/k8s-manager/selfhosted/test-ssh', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await response.json();
+
+                if (result.success) {
+                    resultDiv.innerHTML = `<span class="text-success"><i class="fas fa-check me-1"></i>Connected! Hostname: ${result.hostname || 'unknown'}</span>`;
+                } else {
+                    resultDiv.innerHTML = `<span class="text-danger"><i class="fas fa-times me-1"></i>${result.error}</span>`;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<span class="text-danger"><i class="fas fa-times me-1"></i>Error: ${error.message}</span>`;
+            }
+        }
+
+        async function addWorkerNode() {
+            const clusterId = document.getElementById('addNodeClusterId').value;
+            const clusterType = document.getElementById('addNodeClusterType').value;
+            const nodeName = document.getElementById('nodeName').value;
+            const sshConfig = getNodeSSHConfig();
+
+            if (!nodeName || !sshConfig.host) {
+                alert('Please fill in required fields');
+                return;
+            }
+
+            try {
+                // First add the node record
+                const addResponse = await fetch(`/kube/k8s-manager/selfhosted/${clusterId}/add-node`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        nodeName: nodeName,
+                        role: 'worker',
+                        ipAddress: sshConfig.host,
+                        sshPort: sshConfig.port,
+                        sshUser: sshConfig.username
+                    })
+                });
+                const addResult = await addResponse.json();
+
+                if (!addResult.success) {
+                    throw new Error(addResult.error);
+                }
+
+                // Then start installation
+                const installUrl = clusterType === 'kubeadm'
+                    ? '/kube/k8s-manager/selfhosted/install-kubeadm-worker'
+                    : '/kube/k8s-manager/selfhosted/join-node';
+
+                const installData = {
+                    clusterId: clusterId,
+                    nodeId: addResult.id,
+                    ...sshConfig
+                };
+
+                const installResponse = await fetch(installUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(installData)
+                });
+                const installResult = await installResponse.json();
+
+                if (installResult.success) {
+                    alert('Worker node addition started! This may take several minutes.');
+                    location.reload();
+                } else {
+                    alert('Error: ' + installResult.error);
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+    </script>
+</body>
+</html>

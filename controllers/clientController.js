@@ -124,14 +124,16 @@ const clientController = {
                 [userId]
             );
 
-            // Ticket statistics
+            // Ticket statistics (using new tickets table)
+            const [userInfo] = await db.query('SELECT email FROM users WHERE id = ?', [userId]);
+            const userEmail = userInfo[0]?.email;
             const [totalTickets] = await db.query(
-                'SELECT COUNT(*) as count FROM support_tickets WHERE user_id = ?',
-                [userId]
+                'SELECT COUNT(*) as count FROM tickets WHERE user_id = ? OR from_email = ?',
+                [userId, userEmail]
             );
             const [openTickets] = await db.query(
-                'SELECT COUNT(*) as count FROM support_tickets WHERE user_id = ? AND status = "open"',
-                [userId]
+                'SELECT COUNT(*) as count FROM tickets WHERE (user_id = ? OR from_email = ?) AND status IN ("open", "in_progress")',
+                [userId, userEmail]
             );
 
             // Active services
@@ -506,41 +508,73 @@ const clientController = {
         }
     },
 
-    // Tickets
+    // Tickets - List all client tickets
     tickets: async (req, res) => {
         try {
             const userId = req.session.userId;
-            const [tickets] = await db.query(
-                'SELECT * FROM support_tickets WHERE user_id = ? ORDER BY created_at DESC',
-                [userId]
-            );
+            const { status } = req.query;
+
+            // Get user info for email matching
+            const [users] = await db.query('SELECT email, full_name FROM users WHERE id = ?', [userId]);
+            const userEmail = users[0]?.email;
+
+            let query = `
+                SELECT t.*, d.name as department_name, d.slug as department_slug,
+                       (SELECT COUNT(*) FROM ticket_messages WHERE ticket_id = t.id) as message_count
+                FROM tickets t
+                LEFT JOIN departments d ON t.department_id = d.id
+                WHERE (t.user_id = ? OR t.from_email = ?)
+            `;
+            const params = [userId, userEmail];
+
+            if (status && status !== 'all') {
+                query += ' AND t.status = ?';
+                params.push(status);
+            }
+
+            query += ' ORDER BY t.updated_at DESC';
+
+            const [tickets] = await db.query(query, params);
+
+            // Get counts
+            const [counts] = await db.query(`
+                SELECT
+                    COUNT(*) as total,
+                    SUM(CASE WHEN status = 'open' THEN 1 ELSE 0 END) as open,
+                    SUM(CASE WHEN status = 'in_progress' THEN 1 ELSE 0 END) as in_progress,
+                    SUM(CASE WHEN status = 'awaiting_reply' THEN 1 ELSE 0 END) as awaiting_reply,
+                    SUM(CASE WHEN status IN ('resolved', 'closed') THEN 1 ELSE 0 END) as closed
+                FROM tickets
+                WHERE user_id = ? OR from_email = ?
+            `, [userId, userEmail]);
 
             res.render('client/tickets', {
                 pageTitle: 'Support Tickets',
-                tickets
+                tickets,
+                counts: counts[0],
+                filter: status || 'all'
             });
         } catch (error) {
-            console.error(error);
+            console.error('Client tickets error:', error);
             req.flash('error', 'Error loading tickets');
             res.redirect('/client/dashboard');
         }
     },
 
-    // New ticket
+    // New ticket form
     ticketNew: async (req, res) => {
         try {
-            const userId = req.session.userId;
-            const [projects] = await db.query(
-                'SELECT id, project_name FROM projects WHERE user_id = ?',
-                [userId]
+            // Get active departments
+            const [departments] = await db.query(
+                'SELECT id, name, description FROM departments WHERE is_active = TRUE ORDER BY name'
             );
 
             res.render('client/ticket-new', {
                 pageTitle: 'New Support Ticket',
-                projects
+                departments
             });
         } catch (error) {
-            console.error(error);
+            console.error('Client ticket new error:', error);
             req.flash('error', 'Error loading form');
             res.redirect('/client/tickets');
         }
@@ -550,24 +584,41 @@ const clientController = {
     ticketCreate: async (req, res) => {
         try {
             const userId = req.session.userId;
-            const { subject, description, priority, category, project_id } = req.body;
+            const { department_id, subject, message, priority } = req.body;
+
+            // Get user info
+            const [users] = await db.query('SELECT email, full_name FROM users WHERE id = ?', [userId]);
+            const user = users[0];
 
             // Generate ticket number
-            const ticketNumber = 'TKT-' + Date.now();
+            const ticketNumber = 'TKT-' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).substring(2, 5).toUpperCase();
 
-            await db.query(
-                `INSERT INTO support_tickets
-                 (user_id, project_id, ticket_number, subject, description, priority, category, status)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, 'open')`,
-                [userId, project_id || null, ticketNumber, subject, description, priority, category]
-            );
+            // Create ticket
+            const [result] = await db.query(`
+                INSERT INTO tickets (ticket_number, department_id, user_id, subject, status, priority, from_email, from_name)
+                VALUES (?, ?, ?, ?, 'open', ?, ?, ?)
+            `, [ticketNumber, department_id, userId, subject, priority || 'medium', user.email, user.full_name]);
+
+            const ticketId = result.insertId;
+
+            // Add first message
+            await db.query(`
+                INSERT INTO ticket_messages (ticket_id, sender_type, sender_id, sender_email, sender_name, message)
+                VALUES (?, 'customer', ?, ?, ?, ?)
+            `, [ticketId, userId, user.email, user.full_name, message]);
+
+            // Update department ticket count
+            await db.query(`
+                UPDATE departments SET ticket_count = COALESCE(ticket_count, 0) + 1, open_ticket_count = COALESCE(open_ticket_count, 0) + 1
+                WHERE id = ?
+            `, [department_id]);
 
             await logActivity(userId, 'ticket_create', `Support ticket ${ticketNumber} created`, req.ip, req.get('user-agent'));
 
-            req.flash('success', 'Support ticket created successfully');
-            res.redirect('/client/tickets');
+            req.flash('success', `Ticket ${ticketNumber} created successfully. We'll respond as soon as possible.`);
+            res.redirect('/client/tickets/' + ticketId);
         } catch (error) {
-            console.error(error);
+            console.error('Client ticket create error:', error);
             req.flash('error', 'Error creating ticket');
             res.redirect('/client/tickets/new');
         }
@@ -579,33 +630,37 @@ const clientController = {
             const userId = req.session.userId;
             const ticketId = req.params.id;
 
-            const [tickets] = await db.query(
-                'SELECT * FROM support_tickets WHERE id = ? AND user_id = ?',
-                [ticketId, userId]
-            );
+            // Get user email for matching
+            const [users] = await db.query('SELECT email FROM users WHERE id = ?', [userId]);
+            const userEmail = users[0]?.email;
+
+            // Get ticket (verify ownership by user_id or email)
+            const [tickets] = await db.query(`
+                SELECT t.*, d.name as department_name, d.email as department_email
+                FROM tickets t
+                LEFT JOIN departments d ON t.department_id = d.id
+                WHERE t.id = ? AND (t.user_id = ? OR t.from_email = ?)
+            `, [ticketId, userId, userEmail]);
 
             if (tickets.length === 0) {
                 req.flash('error', 'Ticket not found');
                 return res.redirect('/client/tickets');
             }
 
-            // Get ticket replies
-            const [replies] = await db.query(
-                `SELECT r.*, u.full_name
-                 FROM ticket_replies r
-                 LEFT JOIN users u ON r.user_id = u.id
-                 WHERE r.ticket_id = ?
-                 ORDER BY r.created_at ASC`,
-                [ticketId]
-            );
+            // Get ticket messages
+            const [messages] = await db.query(`
+                SELECT * FROM ticket_messages
+                WHERE ticket_id = ?
+                ORDER BY created_at ASC
+            `, [ticketId]);
 
             res.render('client/ticket-detail', {
-                pageTitle: 'Ticket Details',
+                pageTitle: `Ticket #${tickets[0].ticket_number}`,
                 ticket: tickets[0],
-                replies
+                messages
             });
         } catch (error) {
-            console.error(error);
+            console.error('Client ticket detail error:', error);
             req.flash('error', 'Error loading ticket');
             res.redirect('/client/tickets');
         }
@@ -618,36 +673,39 @@ const clientController = {
             const ticketId = req.params.id;
             const { message } = req.body;
 
+            // Get user info
+            const [users] = await db.query('SELECT email, full_name FROM users WHERE id = ?', [userId]);
+            const user = users[0];
+
             // Verify ticket ownership
-            const [tickets] = await db.query(
-                'SELECT * FROM support_tickets WHERE id = ? AND user_id = ?',
-                [ticketId, userId]
-            );
+            const [tickets] = await db.query(`
+                SELECT * FROM tickets WHERE id = ? AND (user_id = ? OR from_email = ?)
+            `, [ticketId, userId, user.email]);
 
             if (tickets.length === 0) {
                 req.flash('error', 'Ticket not found');
                 return res.redirect('/client/tickets');
             }
 
-            // Add reply
-            await db.query(
-                'INSERT INTO ticket_replies (ticket_id, user_id, message) VALUES (?, ?, ?)',
-                [ticketId, userId, message]
-            );
+            // Add reply message
+            await db.query(`
+                INSERT INTO ticket_messages (ticket_id, sender_type, sender_id, sender_email, sender_name, message)
+                VALUES (?, 'customer', ?, ?, ?, ?)
+            `, [ticketId, userId, user.email, user.full_name, message]);
 
-            // Update ticket status to open if it was closed
-            await db.query(
-                'UPDATE support_tickets SET status = ? WHERE id = ?',
-                ['open', ticketId]
-            );
+            // Update ticket status to awaiting_reply (waiting for admin response)
+            await db.query(`
+                UPDATE tickets SET status = 'open', updated_at = NOW(), last_reply_at = NOW()
+                WHERE id = ?
+            `, [ticketId]);
 
             await logActivity(userId, 'ticket_reply', `Replied to ticket #${tickets[0].ticket_number}`, req.ip, req.get('user-agent'));
 
-            req.flash('success', 'Reply added successfully');
+            req.flash('success', 'Reply sent successfully');
             res.redirect('/client/tickets/' + ticketId);
         } catch (error) {
-            console.error(error);
-            req.flash('error', 'Error adding reply');
+            console.error('Client ticket reply error:', error);
+            req.flash('error', 'Error sending reply');
             res.redirect('/client/tickets/' + req.params.id);
         }
     },
@@ -1530,6 +1588,54 @@ const clientController = {
             console.error('Metrics error:', error);
             req.flash('error', 'Error loading metrics');
             res.redirect('/client/monitoring');
+        }
+    },
+
+    // Docker Hub search API
+    dockerHubSearch: async (req, res) => {
+        try {
+            const query = req.query.q || '';
+            if (!query.trim()) {
+                return res.json({ success: false, error: 'Search query required' });
+            }
+
+            const https = require('https');
+
+            // Search Docker Hub API
+            const searchUrl = `https://hub.docker.com/v2/search/repositories/?query=${encodeURIComponent(query)}&page_size=20`;
+
+            const response = await new Promise((resolve, reject) => {
+                https.get(searchUrl, {
+                    headers: {
+                        'User-Agent': 'Code0Space-Client/1.0'
+                    }
+                }, (resp) => {
+                    let data = '';
+                    resp.on('data', chunk => data += chunk);
+                    resp.on('end', () => {
+                        try {
+                            resolve(JSON.parse(data));
+                        } catch (e) {
+                            reject(new Error('Invalid JSON response'));
+                        }
+                    });
+                }).on('error', reject);
+            });
+
+            // Transform the results
+            const results = (response.results || []).map(img => ({
+                name: img.repo_name || img.name,
+                description: img.short_description || img.description || '',
+                star_count: img.star_count || 0,
+                pull_count: img.pull_count || 0,
+                is_official: img.is_official || false,
+                is_automated: img.is_automated || false
+            }));
+
+            res.json({ success: true, results });
+        } catch (error) {
+            console.error('Docker Hub search error:', error);
+            res.json({ success: false, error: 'Failed to search Docker Hub' });
         }
     }
 };

@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Kubernetes</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { font-family: 'Inter', sans-serif; background: #f8f9fa; }
+        .k8s-layout { display: flex; }
+        .k8s-content { flex: 1; padding: 20px; margin-left: 200px; }
+        .card { border: none; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .backup-card { transition: all 0.2s; }
+        .backup-card:hover { box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        .backup-status { font-size: 11px; }
+        @media (max-width: 768px) { .k8s-content { margin-left: 0; } }
+    </style>
+</head>
+<body>
+    <div class="k8s-layout">
+        <%- include('../partials/k8s-sidebar', { currentK8sPage: 'backups', assignment }) %>
+
+        <div class="k8s-content">
+            <% if (typeof success !== 'undefined' && success.length > 0) { %>
+                <div class="alert alert-success alert-dismissible fade show"><%= success %><button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+            <% } %>
+            <% if (typeof error !== 'undefined' && error.length > 0) { %>
+                <div class="alert alert-danger alert-dismissible fade show"><%= error %><button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+            <% } %>
+
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div>
+                    <h4 class="mb-0"><i class="fas fa-cloud-upload-alt me-2"></i><%= pageTitle %></h4>
+                    <small class="text-muted">Backup and restore your namespace resources</small>
+                </div>
+                <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createBackupModal">
+                    <i class="fas fa-plus me-1"></i>Create Backup
+                </button>
+            </div>
+
+            <!-- Backup Schedule Card -->
+            <div class="card mb-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="fas fa-clock me-2"></i>Scheduled Backups</span>
+                    <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#scheduleModal">
+                        <i class="fas fa-cog"></i>
+                    </button>
+                </div>
+                <div class="card-body">
+                    <% if (schedule) { %>
+                        <div class="d-flex align-items-center">
+                            <span class="badge bg-<%= schedule.is_active ? 'success' : 'secondary' %> me-3">
+                                <%= schedule.is_active ? 'Active' : 'Disabled' %>
+                            </span>
+                            <div>
+                                <strong><%= schedule.schedule_type.charAt(0).toUpperCase() + schedule.schedule_type.slice(1) %></strong>
+                                at <%= schedule.schedule_time %>
+                                <% if (schedule.schedule_day) { %>
+                                    (Day <%= schedule.schedule_day %>)
+                                <% } %>
+                                <br>
+                                <small class="text-muted">Retention: <%= schedule.retention_count %> backups</small>
+                            </div>
+                        </div>
+                    <% } else { %>
+                        <p class="text-muted mb-0">No scheduled backups configured. Click the gear icon to set up automatic backups.</p>
+                    <% } %>
+                </div>
+            </div>
+
+            <!-- Backups List -->
+            <div class="card">
+                <div class="card-header">
+                    <i class="fas fa-archive me-2"></i>Backup History
+                </div>
+                <div class="card-body p-0">
+                    <% if (backups.length === 0) { %>
+                        <div class="text-center py-5">
+                            <i class="fas fa-cloud-upload-alt fa-3x text-muted mb-3"></i>
+                            <p class="text-muted">No backups yet. Create your first backup to protect your namespace.</p>
+                        </div>
+                    <% } else { %>
+                        <div class="table-responsive">
+                            <table class="table table-hover mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Name</th>
+                                        <th>Type</th>
+                                        <th>Resources</th>
+                                        <th>Size</th>
+                                        <th>Status</th>
+                                        <th>Created</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <% backups.forEach(backup => { %>
+                                        <% const counts = JSON.parse(backup.resources_count || '{}'); %>
+                                        <tr>
+                                            <td>
+                                                <a href="/client/kubernetes/backups/<%= backup.id %>" class="text-decoration-none fw-medium">
+                                                    <%= backup.name %>
+                                                </a>
+                                                <% if (backup.description) { %>
+                                                    <br><small class="text-muted"><%= backup.description.substring(0, 50) %></small>
+                                                <% } %>
+                                            </td>
+                                            <td>
+                                                <span class="badge bg-<%= backup.backup_type === 'scheduled' ? 'info' : backup.backup_type === 'pre_update' ? 'warning' : 'primary' %>">
+                                                    <%= backup.backup_type %>
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <small>
+                                                    <% if (counts.deployments) { %><span class="me-2">D:<%= counts.deployments %></span><% } %>
+                                                    <% if (counts.services) { %><span class="me-2">S:<%= counts.services %></span><% } %>
+                                                    <% if (counts.configmaps) { %><span class="me-2">CM:<%= counts.configmaps %></span><% } %>
+                                                    <% if (counts.secrets) { %><span class="me-2">Sec:<%= counts.secrets %></span><% } %>
+                                                    <% if (counts.pvcs) { %><span>PVC:<%= counts.pvcs %></span><% } %>
+                                                </small>
+                                            </td>
+                                            <td><%= formatSize(backup.size_bytes) %></td>
+                                            <td>
+                                                <span class="badge bg-<%= backup.status === 'completed' ? 'success' : backup.status === 'failed' ? 'danger' : 'warning' %>">
+                                                    <%= backup.status %>
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <small><%= new Date(backup.created_at).toLocaleString() %></small>
+                                                <% if (backup.created_by_name) { %>
+                                                    <br><small class="text-muted">by <%= backup.created_by_name %></small>
+                                                <% } %>
+                                            </td>
+                                            <td>
+                                                <div class="btn-group btn-group-sm">
+                                                    <a href="/client/kubernetes/backups/<%= backup.id %>" class="btn btn-outline-primary" title="View">
+                                                        <i class="fas fa-eye"></i>
+                                                    </a>
+                                                    <% if (backup.status === 'completed') { %>
+                                                        <a href="/client/kubernetes/backups/<%= backup.id %>/download" class="btn btn-outline-secondary" title="Download YAML">
+                                                            <i class="fas fa-download"></i>
+                                                        </a>
+                                                        <button class="btn btn-outline-success" onclick="restoreBackup(<%= backup.id %>)" title="Restore">
+                                                            <i class="fas fa-undo"></i>
+                                                        </button>
+                                                    <% } %>
+                                                    <button class="btn btn-outline-danger" onclick="deleteBackup(<%= backup.id %>)" title="Delete">
+                                                        <i class="fas fa-trash"></i>
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    <% }); %>
+                                </tbody>
+                            </table>
+                        </div>
+                    <% } %>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Create Backup Modal -->
+    <div class="modal fade" id="createBackupModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form action="/client/kubernetes/backups/create" method="POST">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <div class="modal-header">
+                        <h5 class="modal-title"><i class="fas fa-cloud-upload-alt me-2"></i>Create Backup</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label">Backup Name *</label>
+                            <input type="text" name="name" class="form-control" required placeholder="e.g., pre-release-backup">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Description</label>
+                            <textarea name="description" class="form-control" rows="2" placeholder="Optional description..."></textarea>
+                        </div>
+                        <div class="alert alert-info mb-0">
+                            <small><i class="fas fa-info-circle me-1"></i>This will backup all deployments, services, configmaps, secrets, and PVCs in your namespace.</small>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary"><i class="fas fa-cloud-upload-alt me-1"></i>Create Backup</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Schedule Modal -->
+    <div class="modal fade" id="scheduleModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form action="/client/kubernetes/backups/schedule" method="POST">
+                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                    <div class="modal-header">
+                        <h5 class="modal-title"><i class="fas fa-clock me-2"></i>Backup Schedule</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label">Schedule Type</label>
+                            <select name="type" class="form-select">
+                                <option value="daily" <%= schedule?.schedule_type === 'daily' ? 'selected' : '' %>>Daily</option>
+                                <option value="weekly" <%= schedule?.schedule_type === 'weekly' ? 'selected' : '' %>>Weekly</option>
+                                <option value="monthly" <%= schedule?.schedule_type === 'monthly' ? 'selected' : '' %>>Monthly</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Time (24h format)</label>
+                            <input type="time" name="time" class="form-control" value="<%= schedule?.schedule_time?.substring(0,5) || '02:00' %>">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Retention (keep last N backups)</label>
+                            <input type="number" name="retention" class="form-control" min="1" max="30" value="<%= schedule?.retention_count || 7 %>">
+                        </div>
+                        <div class="form-check">
+                            <input type="checkbox" name="active" value="true" class="form-check-input" id="scheduleActive" <%= !schedule || schedule.is_active ? 'checked' : '' %>>
+                            <label class="form-check-label" for="scheduleActive">Enable scheduled backups</label>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Save Schedule</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function restoreBackup(id) {
+            if (confirm('Are you sure you want to restore from this backup? This will recreate all resources.')) {
+                fetch(`/client/kubernetes/backups/${id}/restore`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': '<%= csrfToken %>'
+                    }
+                })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.success) {
+                        alert('Restore completed successfully!');
+                        location.reload();
+                    } else {
+                        alert('Restore failed: ' + data.error);
+                    }
+                })
+                .catch(err => alert('Error: ' + err.message));
+            }
+        }
+
+        function deleteBackup(id) {
+            if (confirm('Are you sure you want to delete this backup?')) {
+                fetch(`/client/kubernetes/backups/${id}`, {
+                    method: 'DELETE',
+                    headers: {
+                        'X-CSRF-Token': '<%= csrfToken %>'
+                    }
+                })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.success) {
+                        location.reload();
+                    } else {
+                        alert('Delete failed: ' + data.error);
+                    }
+                })
+                .catch(err => alert('Error: ' + err.message));
+            }
+        }
+    </script>
+</body>
+</html>

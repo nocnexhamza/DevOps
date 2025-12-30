@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Events - Kubernetes Manager</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <%- include('../partials/kube-sidebar') %>
+    <div class="kube-main">
+        <div class="top-bar mb-3">
+            <div>
+                <h4 class="mb-0"><i class="fas fa-stream me-2"></i>Cluster Events</h4>
+                <small class="text-muted">Real-time cluster activity feed</small>
+            </div>
+            <div class="d-flex gap-2">
+                <select class="form-select form-select-sm" style="width: auto;">
+                    <option value="">All Namespaces</option>
+                </select>
+                <select class="form-select form-select-sm" style="width: auto;">
+                    <option value="">All Types</option>
+                    <option value="Normal">Normal</option>
+                    <option value="Warning">Warning</option>
+                </select>
+                <select class="form-select form-select-sm" style="width: auto;">
+                    <option value="">All Kinds</option>
+                    <option value="Pod">Pod</option>
+                    <option value="Deployment">Deployment</option>
+                    <option value="Node">Node</option>
+                    <option value="Service">Service</option>
+                </select>
+                <button class="btn btn-sm btn-outline-primary"><i class="fas fa-sync me-1"></i>Refresh</button>
+            </div>
+        </div>
+
+        <!-- Event Stats -->
+        <div class="row mb-3">
+            <div class="col-md-4">
+                <div class="content-card">
+                    <div class="d-flex align-items-center">
+                        <i class="fas fa-check-circle text-success me-3" style="font-size: 2rem;"></i>
+                        <div>
+                            <h4 class="mb-0" id="normalCount">0</h4>
+                            <small class="text-muted">Normal Events</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="content-card">
+                    <div class="d-flex align-items-center">
+                        <i class="fas fa-exclamation-triangle text-warning me-3" style="font-size: 2rem;"></i>
+                        <div>
+                            <h4 class="mb-0" id="warningCount">0</h4>
+                            <small class="text-muted">Warning Events</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="content-card">
+                    <div class="d-flex align-items-center">
+                        <i class="fas fa-clock text-info me-3" style="font-size: 2rem;"></i>
+                        <div>
+                            <h4 class="mb-0">Last 1h</h4>
+                            <small class="text-muted">Time Window</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Events Table -->
+        <div class="content-card">
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th style="width: 100px;">Time</th>
+                            <th style="width: 80px;">Type</th>
+                            <th>Reason</th>
+                            <th>Object</th>
+                            <th>Message</th>
+                            <th style="width: 60px;">Count</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <% if (typeof events !== 'undefined' && events.length > 0) { %>
+                            <% events.forEach(event => { %>
+                            <tr>
+                                <td style="font-size: 10px;">
+                                    <span class="text-muted"><%= event.time %></span>
+                                </td>
+                                <td>
+                                    <span class="badge bg-<%= event.type === 'Warning' ? 'warning' : 'success' %>">
+                                        <%= event.type %>
+                                    </span>
+                                </td>
+                                <td>
+                                    <span class="badge bg-secondary"><%= event.reason %></span>
+                                </td>
+                                <td>
+                                    <i class="fas fa-<%= event.kind === 'Pod' ? 'cube' : event.kind === 'Node' ? 'server' : event.kind === 'Deployment' ? 'rocket' : 'cog' %> me-1 text-primary"></i>
+                                    <code style="font-size: 10px;"><%= event.kind %>/<%= event.name %></code>
+                                    <% if (event.namespace) { %>
+                                        <br><small class="text-muted"><%= event.namespace %></small>
+                                    <% } %>
+                                </td>
+                                <td style="font-size: 11px; max-width: 400px;"><%= event.message %></td>
+                                <td>
+                                    <% if (event.count > 1) { %>
+                                        <span class="badge bg-info"><%= event.count %></span>
+                                    <% } else { %>
+                                        <span class="text-muted">1</span>
+                                    <% } %>
+                                </td>
+                            </tr>
+                            <% }); %>
+                        <% } else { %>
+                        <tr>
+                            <td colspan="6" class="text-center py-4 text-muted">
+                                <i class="fas fa-stream fa-2x mb-2 opacity-50"></i>
+                                <p class="mb-0">No events found. Connect a cluster to view events.</p>
+                            </td>
+                        </tr>
+                        <% } %>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Event Reasons Reference -->
+        <div class="content-card mt-3">
+            <h5 class="mb-3"><i class="fas fa-book me-2"></i>Common Event Reasons</h5>
+            <div class="row" style="font-size: 11px;">
+                <div class="col-md-3">
+                    <strong>Pod Events</strong>
+                    <ul class="ps-3 mb-2">
+                        <li><code>Scheduled</code> - Pod assigned to node</li>
+                        <li><code>Pulled</code> - Image pulled</li>
+                        <li><code>Started</code> - Container started</li>
+                        <li><code>Killing</code> - Container being killed</li>
+                    </ul>
+                </div>
+                <div class="col-md-3">
+                    <strong>Warning Events</strong>
+                    <ul class="ps-3 mb-2">
+                        <li><code>BackOff</code> - Restart backoff</li>
+                        <li><code>Failed</code> - Container failed</li>
+                        <li><code>FailedMount</code> - Volume mount failed</li>
+                        <li><code>Unhealthy</code> - Probe failed</li>
+                    </ul>
+                </div>
+                <div class="col-md-3">
+                    <strong>Node Events</strong>
+                    <ul class="ps-3 mb-2">
+                        <li><code>NodeReady</code> - Node became ready</li>
+                        <li><code>NodeNotReady</code> - Node unhealthy</li>
+                        <li><code>EvictionThreshold</code> - Resources low</li>
+                    </ul>
+                </div>
+                <div class="col-md-3">
+                    <strong>Scaling Events</strong>
+                    <ul class="ps-3 mb-2">
+                        <li><code>ScalingReplicaSet</code> - Replicas changed</li>
+                        <li><code>SuccessfulCreate</code> - Resource created</li>
+                        <li><code>SuccessfulDelete</code> - Resource deleted</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

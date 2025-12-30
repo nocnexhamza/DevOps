@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Kubernetes Manager</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <%- include('../partials/kube-sidebar') %>
+    <div class="kube-main">
+        <div class="top-bar mb-3">
+            <div>
+                <h4 class="mb-0"><i class="fab fa-docker me-2"></i>Container Registries</h4>
+                <small class="text-muted">Manage Docker Hub, Harbor, GCR, and other container registries</small>
+            </div>
+            <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#addRegistryModal">
+                <i class="fas fa-plus me-1"></i>Add Registry
+            </button>
+        </div>
+
+        <!-- Stats Row -->
+        <div class="row mb-3">
+            <div class="col-md-3">
+                <div class="content-card text-center">
+                    <div class="stat-value"><%= registries.length %></div>
+                    <div class="stat-label">Registries</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="content-card text-center">
+                    <div class="stat-value text-success"><%= registries.filter(r => r.status === 'connected').length %></div>
+                    <div class="stat-label">Connected</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="content-card text-center">
+                    <div class="stat-value text-warning"><%= registries.filter(r => r.status === 'disconnected').length %></div>
+                    <div class="stat-label">Disconnected</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="content-card text-center">
+                    <div class="stat-value text-danger"><%= registries.filter(r => r.status === 'error').length %></div>
+                    <div class="stat-label">Errors</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Registries Table -->
+        <div class="content-card mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="mb-0"><i class="fas fa-list me-2"></i>Configured Registries</h5>
+                <button class="btn btn-sm btn-outline-secondary" onclick="refreshAll()">
+                    <i class="fas fa-sync-alt me-1"></i>Refresh All
+                </button>
+            </div>
+
+            <% if (registries.length === 0) { %>
+            <div class="text-center py-5">
+                <i class="fab fa-docker text-muted" style="font-size: 3rem;"></i>
+                <p class="text-muted mt-3 mb-0">No container registries configured</p>
+                <p class="text-muted"><small>Add a registry to start pulling images</small></p>
+            </div>
+            <% } else { %>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover mb-0" style="font-size: 11px;">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Name</th>
+                            <th>Type</th>
+                            <th>URL</th>
+                            <th>Username</th>
+                            <th>Status</th>
+                            <th>Last Check</th>
+                            <th>Images</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <% registries.forEach(function(registry) { %>
+                        <tr>
+                            <td>
+                                <strong><%= registry.name %></strong>
+                                <% if (registry.is_default) { %>
+                                <span class="badge bg-primary ms-1">Default</span>
+                                <% } %>
+                            </td>
+                            <td><%= getRegistryTypeLabel(registry.type) %></td>
+                            <td class="text-muted"><%= registry.url || '-' %></td>
+                            <td><%= registry.username || '-' %></td>
+                            <td>
+                                <% if (registry.status === 'connected') { %>
+                                <span class="badge bg-success"><i class="fas fa-check me-1"></i>Connected</span>
+                                <% } else if (registry.status === 'error') { %>
+                                <span class="badge bg-danger" title="<%= registry.error_message %>"><i class="fas fa-times me-1"></i>Error</span>
+                                <% } else { %>
+                                <span class="badge bg-secondary"><i class="fas fa-minus me-1"></i>Disconnected</span>
+                                <% } %>
+                            </td>
+                            <td class="text-muted">
+                                <% if (registry.last_check) { %>
+                                <%= new Date(registry.last_check).toLocaleString() %>
+                                <% } else { %>
+                                Never
+                                <% } %>
+                            </td>
+                            <td><%= registry.images_count || 0 %></td>
+                            <td class="text-end">
+                                <button class="btn btn-xs btn-outline-primary" onclick="browseRegistry(<%= registry.id %>)" title="Browse">
+                                    <i class="fas fa-folder-open"></i>
+                                </button>
+                                <button class="btn btn-xs btn-outline-secondary" onclick="refreshRegistry(<%= registry.id %>)" title="Refresh">
+                                    <i class="fas fa-sync-alt"></i>
+                                </button>
+                                <% if (!registry.is_default) { %>
+                                <button class="btn btn-xs btn-outline-info" onclick="setDefault(<%= registry.id %>)" title="Set Default">
+                                    <i class="fas fa-star"></i>
+                                </button>
+                                <% } %>
+                                <button class="btn btn-xs btn-outline-danger" onclick="deleteRegistry(<%= registry.id %>, '<%= registry.name %>')" title="Delete">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </td>
+                        </tr>
+                        <% }); %>
+                    </tbody>
+                </table>
+            </div>
+            <% } %>
+        </div>
+
+        <!-- Supported Registries Info -->
+        <div class="row">
+            <div class="col-md-8">
+                <div class="content-card">
+                    <h5 class="mb-3"><i class="fas fa-info-circle me-2"></i>Supported Registry Types</h5>
+                    <div class="row">
+                        <div class="col-6 col-md-3 mb-3">
+                            <div class="text-center p-2 border rounded">
+                                <i class="fab fa-docker fa-2x text-primary mb-2"></i>
+                                <div style="font-size: 11px;"><strong>Docker Hub</strong></div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3 mb-3">
+                            <div class="text-center p-2 border rounded">
+                                <i class="fas fa-ship fa-2x text-info mb-2"></i>
+                                <div style="font-size: 11px;"><strong>Harbor</strong></div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3 mb-3">
+                            <div class="text-center p-2 border rounded">
+                                <i class="fab fa-google fa-2x text-danger mb-2"></i>
+                                <div style="font-size: 11px;"><strong>GCR</strong></div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3 mb-3">
+                            <div class="text-center p-2 border rounded">
+                                <i class="fab fa-aws fa-2x text-warning mb-2"></i>
+                                <div style="font-size: 11px;"><strong>ECR</strong></div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3 mb-3">
+                            <div class="text-center p-2 border rounded">
+                                <i class="fab fa-microsoft fa-2x text-info mb-2"></i>
+                                <div style="font-size: 11px;"><strong>ACR</strong></div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3 mb-3">
+                            <div class="text-center p-2 border rounded">
+                                <i class="fab fa-gitlab fa-2x text-warning mb-2"></i>
+                                <div style="font-size: 11px;"><strong>GitLab</strong></div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3 mb-3">
+                            <div class="text-center p-2 border rounded">
+                                <i class="fab fa-github fa-2x text-dark mb-2"></i>
+                                <div style="font-size: 11px;"><strong>GHCR</strong></div>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3 mb-3">
+                            <div class="text-center p-2 border rounded">
+                                <i class="fas fa-cog fa-2x text-secondary mb-2"></i>
+                                <div style="font-size: 11px;"><strong>Custom</strong></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="content-card">
+                    <h5 class="mb-3"><i class="fas fa-lightbulb me-2"></i>Quick Tips</h5>
+                    <ul style="font-size: 11px;" class="mb-0 ps-3">
+                        <li class="mb-2">Docker Hub requires username and password or access token</li>
+                        <li class="mb-2">Harbor needs the full URL including protocol</li>
+                        <li class="mb-2">GCR uses JSON service account key</li>
+                        <li class="mb-2">GHCR uses personal access tokens</li>
+                        <li class="mb-2">Set a default registry for deployments</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Registry Modal -->
+    <div class="modal fade" id="addRegistryModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fab fa-docker me-2"></i>Add Container Registry</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="registryForm">
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Registry Name *</label>
+                                <input type="text" class="form-control form-control-sm" id="regName" required placeholder="My Docker Hub">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Registry Type *</label>
+                                <select class="form-select form-select-sm" id="regType" required onchange="toggleRegistryFields()">
+                                    <option value="">Select type...</option>
+                                    <option value="dockerhub">Docker Hub</option>
+                                    <option value="harbor">Harbor</option>
+                                    <option value="gcr">Google Container Registry (GCR)</option>
+                                    <option value="ecr">AWS Elastic Container Registry (ECR)</option>
+                                    <option value="acr">Azure Container Registry (ACR)</option>
+                                    <option value="gitlab">GitLab Registry</option>
+                                    <option value="ghcr">GitHub Container Registry (GHCR)</option>
+                                    <option value="custom">Custom Registry</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- URL Field (not for Docker Hub) -->
+                        <div class="mb-3" id="urlField" style="display: none;">
+                            <label class="form-label">Registry URL *</label>
+                            <input type="url" class="form-control form-control-sm" id="regUrl" placeholder="https://registry.example.com">
+                        </div>
+
+                        <!-- Username/Password (Docker Hub, Harbor, Custom) -->
+                        <div id="credentialsFields" style="display: none;">
+                            <div class="row mb-3">
+                                <div class="col-md-6">
+                                    <label class="form-label">Username *</label>
+                                    <input type="text" class="form-control form-control-sm" id="regUsername" placeholder="Username">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Password / Access Token *</label>
+                                    <input type="password" class="form-control form-control-sm" id="regPassword" placeholder="Password or token">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Docker Hub specific -->
+                        <div class="mb-3" id="dockerhubFields" style="display: none;">
+                            <label class="form-label">Namespace (Optional)</label>
+                            <input type="text" class="form-control form-control-sm" id="regNamespace" placeholder="Organization or username namespace">
+                            <small class="text-muted">Leave empty to use your username as namespace</small>
+                        </div>
+
+                        <!-- Harbor specific -->
+                        <div class="mb-3" id="harborFields" style="display: none;">
+                            <label class="form-label">Project (Optional)</label>
+                            <input type="text" class="form-control form-control-sm" id="regProject" placeholder="Harbor project name">
+                        </div>
+
+                        <!-- AWS ECR specific -->
+                        <div id="ecrFields" style="display: none;">
+                            <div class="row mb-3">
+                                <div class="col-md-6">
+                                    <label class="form-label">AWS Region *</label>
+                                    <select class="form-select form-select-sm" id="regAwsRegion">
+                                        <option value="us-east-1">US East (N. Virginia)</option>
+                                        <option value="us-west-2">US West (Oregon)</option>
+                                        <option value="eu-west-1">EU (Ireland)</option>
+                                        <option value="ap-northeast-1">Asia Pacific (Tokyo)</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">AWS Account ID *</label>
+                                    <input type="text" class="form-control form-control-sm" id="regAwsAccount" placeholder="123456789012">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Token-based auth (GCR, GHCR, GitLab) -->
+                        <div class="mb-3" id="tokenField" style="display: none;">
+                            <label class="form-label">Access Token / Service Account Key *</label>
+                            <textarea class="form-control form-control-sm" id="regToken" rows="3" placeholder="Paste your token or JSON key here"></textarea>
+                        </div>
+
+                        <div id="testResult" class="alert" style="display: none;"></div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-sm btn-outline-info" onclick="testConnection()">
+                        <i class="fas fa-plug me-1"></i>Test Connection
+                    </button>
+                    <button type="button" class="btn btn-sm btn-primary" onclick="saveRegistry()">
+                        <i class="fas fa-save me-1"></i>Save Registry
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Browse Registry Modal -->
+    <div class="modal fade" id="browseModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fas fa-folder-open me-2"></i>Browse Registry</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="browseContent">
+                        <div class="text-center py-4">
+                            <div class="spinner-border text-primary" role="status"></div>
+                            <p class="mt-2">Loading repositories...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function toggleRegistryFields() {
+            const type = document.getElementById('regType').value;
+
+            // Hide all optional fields first
+            document.getElementById('urlField').style.display = 'none';
+            document.getElementById('credentialsFields').style.display = 'none';
+            document.getElementById('dockerhubFields').style.display = 'none';
+            document.getElementById('harborFields').style.display = 'none';
+            document.getElementById('ecrFields').style.display = 'none';
+            document.getElementById('tokenField').style.display = 'none';
+
+            switch (type) {
+                case 'dockerhub':
+                    document.getElementById('credentialsFields').style.display = 'block';
+                    document.getElementById('dockerhubFields').style.display = 'block';
+                    break;
+                case 'harbor':
+                case 'custom':
+                    document.getElementById('urlField').style.display = 'block';
+                    document.getElementById('credentialsFields').style.display = 'block';
+                    if (type === 'harbor') {
+                        document.getElementById('harborFields').style.display = 'block';
+                    }
+                    break;
+                case 'ecr':
+                    document.getElementById('ecrFields').style.display = 'block';
+                    document.getElementById('tokenField').style.display = 'block';
+                    break;
+                case 'gcr':
+                case 'ghcr':
+                case 'gitlab':
+                case 'acr':
+                    if (type === 'gitlab') {
+                        document.getElementById('urlField').style.display = 'block';
+                    }
+                    document.getElementById('tokenField').style.display = 'block';
+                    break;
+            }
+        }
+
+        function getFormData() {
+            const type = document.getElementById('regType').value;
+            const data = {
+                name: document.getElementById('regName').value,
+                type: type,
+                url: document.getElementById('regUrl').value,
+                username: document.getElementById('regUsername').value,
+                password: document.getElementById('regPassword').value,
+                access_token: document.getElementById('regToken').value,
+                dockerhub_namespace: document.getElementById('regNamespace').value,
+                harbor_project: document.getElementById('regProject').value,
+                aws_region: document.getElementById('regAwsRegion').value,
+                aws_account_id: document.getElementById('regAwsAccount').value
+            };
+            return data;
+        }
+
+        async function testConnection() {
+            const data = getFormData();
+            const resultDiv = document.getElementById('testResult');
+
+            resultDiv.className = 'alert alert-info';
+            resultDiv.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Testing connection...';
+            resultDiv.style.display = 'block';
+
+            try {
+                const response = await fetch('/kube/integrations/registry/test', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await response.json();
+
+                if (result.success) {
+                    resultDiv.className = 'alert alert-success';
+                    resultDiv.innerHTML = '<i class="fas fa-check me-2"></i>' + (result.message || 'Connection successful!');
+                } else {
+                    resultDiv.className = 'alert alert-danger';
+                    resultDiv.innerHTML = '<i class="fas fa-times me-2"></i>' + (result.error || 'Connection failed');
+                }
+            } catch (error) {
+                resultDiv.className = 'alert alert-danger';
+                resultDiv.innerHTML = '<i class="fas fa-times me-2"></i>Error: ' + error.message;
+            }
+        }
+
+        async function saveRegistry() {
+            const data = getFormData();
+
+            if (!data.name || !data.type) {
+                alert('Please fill in required fields');
+                return;
+            }
+
+            try {
+                const response = await fetch('/kube/integrations/registry/add', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await response.json();
+
+                if (result.success) {
+                    alert('Registry added successfully!');
+                    location.reload();
+                } else {
+                    alert('Error: ' + (result.error || 'Failed to add registry'));
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+
+        async function refreshRegistry(id) {
+            try {
+                const response = await fetch(`/kube/integrations/registry/${id}/refresh`, { method: 'POST' });
+                const result = await response.json();
+
+                if (result.success) {
+                    alert('Registry connection verified!');
+                    location.reload();
+                } else {
+                    alert('Connection failed: ' + (result.error || 'Unknown error'));
+                    location.reload();
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+
+        function refreshAll() {
+            alert('Refreshing all registries...');
+            // Would loop through and refresh each
+        }
+
+        async function setDefault(id) {
+            if (!confirm('Set this registry as the default?')) return;
+
+            try {
+                const response = await fetch(`/kube/integrations/registry/${id}/default`, { method: 'POST' });
+                const result = await response.json();
+
+                if (result.success) {
+                    location.reload();
+                } else {
+                    alert('Error: ' + (result.error || 'Failed to set default'));
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+
+        async function deleteRegistry(id, name) {
+            if (!confirm(`Delete registry "${name}"? This action cannot be undone.`)) return;
+
+            try {
+                const response = await fetch(`/kube/integrations/registry/${id}`, { method: 'DELETE' });
+                const result = await response.json();
+
+                if (result.success) {
+                    alert('Registry deleted');
+                    location.reload();
+                } else {
+                    alert('Error: ' + (result.error || 'Failed to delete'));
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+
+        async function browseRegistry(id) {
+            const modal = new bootstrap.Modal(document.getElementById('browseModal'));
+            modal.show();
+
+            try {
+                const response = await fetch(`/kube/integrations/registry/${id}/repositories`);
+                const result = await response.json();
+
+                if (result.success) {
+                    let html = '<div class="table-responsive"><table class="table table-sm" style="font-size: 11px;"><thead><tr><th>Repository</th><th>Type</th><th>Pull Count</th><th>Updated</th></tr></thead><tbody>';
+
+                    const items = result.data.repositories || result.data.projects || [];
+
+                    if (items.length === 0) {
+                        html = '<p class="text-center text-muted">No repositories found</p>';
+                    } else {
+                        items.forEach(item => {
+                            html += `<tr>
+                                <td><strong>${item.name || item.fullName}</strong></td>
+                                <td>${item.isPrivate ? '<span class="badge bg-warning">Private</span>' : '<span class="badge bg-success">Public</span>'}</td>
+                                <td>${item.pullCount || item.repoCount || '-'}</td>
+                                <td>${item.lastUpdated ? new Date(item.lastUpdated).toLocaleDateString() : '-'}</td>
+                            </tr>`;
+                        });
+                        html += '</tbody></table></div>';
+                    }
+
+                    document.getElementById('browseContent').innerHTML = html;
+                } else {
+                    document.getElementById('browseContent').innerHTML = `<div class="alert alert-danger">${result.error || 'Failed to load repositories'}</div>`;
+                }
+            } catch (error) {
+                document.getElementById('browseContent').innerHTML = `<div class="alert alert-danger">Error: ${error.message}</div>`;
+            }
+        }
+
+        function getRegistryTypeLabel(type) {
+            const labels = {
+                'dockerhub': 'Docker Hub',
+                'harbor': 'Harbor',
+                'gcr': 'GCR',
+                'ecr': 'ECR',
+                'acr': 'ACR',
+                'gitlab': 'GitLab',
+                'ghcr': 'GHCR',
+                'custom': 'Custom'
+            };
+            return labels[type] || type;
+        }
+    </script>
+</body>
+</html>
+<%
+function getRegistryTypeLabel(type) {
+    const labels = {
+        'dockerhub': 'Docker Hub',
+        'harbor': 'Harbor',
+        'gcr': 'GCR',
+        'ecr': 'ECR',
+        'acr': 'ACR',
+        'gitlab': 'GitLab',
+        'ghcr': 'GHCR',
+        'custom': 'Custom'
+    };
+    return labels[type] || type;
+}
+%>

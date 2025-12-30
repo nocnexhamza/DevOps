@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kubernetes Manager - Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <%- include('../partials/kube-sidebar') %>
+    <div class="kube-main">
+        <div class="top-bar mb-3">
+            <div>
+                <h4 class="mb-0"><i class="fas fa-dharmachakra me-2"></i>Kubernetes Manager</h4>
+                <small class="text-muted">Manage AWS EKS and Self-Hosted Kubernetes Clusters</small>
+            </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <a href="/kube/k8s-manager/eks" class="text-decoration-none">
+                    <div class="content-card text-center hover-card">
+                        <i class="fab fa-aws fa-3x text-warning mb-3"></i>
+                        <h5>AWS EKS</h5>
+                        <p class="text-muted small mb-0">Managed Kubernetes on AWS</p>
+                        <span class="badge bg-warning mt-2">Paid Service</span>
+                    </div>
+                </a>
+            </div>
+            <div class="col-md-3">
+                <a href="/kube/k8s-manager/selfhosted" class="text-decoration-none">
+                    <div class="content-card text-center hover-card">
+                        <i class="fas fa-server fa-3x text-success mb-3"></i>
+                        <h5>Self-Hosted K8s</h5>
+                        <p class="text-muted small mb-0">k3s / kubeadm on your servers</p>
+                        <span class="badge bg-success mt-2">Free</span>
+                    </div>
+                </a>
+            </div>
+            <div class="col-md-3">
+                <a href="/kube/k8s-manager/aws-credentials" class="text-decoration-none">
+                    <div class="content-card text-center hover-card">
+                        <i class="fas fa-key fa-3x text-info mb-3"></i>
+                        <h5>AWS Credentials</h5>
+                        <p class="text-muted small mb-0">Manage AWS access keys</p>
+                        <span class="badge bg-secondary mt-2"><%= awsCredentials.length %> configured</span>
+                    </div>
+                </a>
+            </div>
+            <div class="col-md-3">
+                <a href="/kube/integrations/registry" class="text-decoration-none">
+                    <div class="content-card text-center hover-card">
+                        <i class="fab fa-docker fa-3x text-primary mb-3"></i>
+                        <h5>Container Registry</h5>
+                        <p class="text-muted small mb-0">Docker Hub, Harbor, ECR</p>
+                    </div>
+                </a>
+            </div>
+        </div>
+
+        <!-- Stats Overview -->
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="content-card">
+                    <div class="d-flex align-items-center">
+                        <div class="stat-icon bg-warning-soft me-3">
+                            <i class="fab fa-aws text-warning"></i>
+                        </div>
+                        <div>
+                            <div class="stat-value"><%= eksClusters.length %></div>
+                            <div class="stat-label">EKS Clusters</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="content-card">
+                    <div class="d-flex align-items-center">
+                        <div class="stat-icon bg-success-soft me-3">
+                            <i class="fas fa-server text-success"></i>
+                        </div>
+                        <div>
+                            <div class="stat-value"><%= selfhostedClusters.length %></div>
+                            <div class="stat-label">Self-Hosted Clusters</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="content-card">
+                    <div class="d-flex align-items-center">
+                        <div class="stat-icon bg-primary-soft me-3">
+                            <i class="fas fa-cubes text-primary"></i>
+                        </div>
+                        <div>
+                            <div class="stat-value"><%= eksClusters.length + selfhostedClusters.length %></div>
+                            <div class="stat-label">Total Clusters</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="content-card">
+                    <div class="d-flex align-items-center">
+                        <div class="stat-icon bg-info-soft me-3">
+                            <i class="fas fa-key text-info"></i>
+                        </div>
+                        <div>
+                            <div class="stat-value"><%= awsCredentials.length %></div>
+                            <div class="stat-label">AWS Accounts</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <!-- EKS Clusters -->
+            <div class="col-md-6">
+                <div class="content-card mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h5 class="mb-0"><i class="fab fa-aws me-2 text-warning"></i>AWS EKS Clusters</h5>
+                        <a href="/kube/k8s-manager/eks" class="btn btn-sm btn-outline-warning">
+                            <i class="fas fa-plus me-1"></i>Create EKS
+                        </a>
+                    </div>
+                    <% if (eksClusters.length === 0) { %>
+                    <div class="text-center py-4">
+                        <i class="fab fa-aws text-muted" style="font-size: 2rem;"></i>
+                        <p class="text-muted mt-2 mb-0">No EKS clusters yet</p>
+                        <small class="text-muted">Create an EKS cluster to get started</small>
+                    </div>
+                    <% } else { %>
+                    <div class="table-responsive">
+                        <table class="table table-sm mb-0" style="font-size: 11px;">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Cluster</th>
+                                    <th>Region</th>
+                                    <th>Version</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <% eksClusters.slice(0, 5).forEach(cluster => { %>
+                                <tr>
+                                    <td><strong><%= cluster.cluster_name %></strong></td>
+                                    <td><%= cluster.region %></td>
+                                    <td><%= cluster.kubernetes_version || '-' %></td>
+                                    <td>
+                                        <% if (cluster.status === 'ACTIVE') { %>
+                                        <span class="badge bg-success">Active</span>
+                                        <% } else if (cluster.status === 'CREATING') { %>
+                                        <span class="badge bg-warning">Creating</span>
+                                        <% } else { %>
+                                        <span class="badge bg-secondary"><%= cluster.status %></span>
+                                        <% } %>
+                                    </td>
+                                </tr>
+                                <% }); %>
+                            </tbody>
+                        </table>
+                    </div>
+                    <% } %>
+                </div>
+            </div>
+
+            <!-- Self-Hosted Clusters -->
+            <div class="col-md-6">
+                <div class="content-card mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h5 class="mb-0"><i class="fas fa-server me-2 text-success"></i>Self-Hosted Clusters</h5>
+                        <a href="/kube/k8s-manager/selfhosted" class="btn btn-sm btn-outline-success">
+                            <i class="fas fa-plus me-1"></i>Create Cluster
+                        </a>
+                    </div>
+                    <% if (selfhostedClusters.length === 0) { %>
+                    <div class="text-center py-4">
+                        <i class="fas fa-server text-muted" style="font-size: 2rem;"></i>
+                        <p class="text-muted mt-2 mb-0">No self-hosted clusters yet</p>
+                        <small class="text-muted">Install k3s on your servers</small>
+                    </div>
+                    <% } else { %>
+                    <div class="table-responsive">
+                        <table class="table table-sm mb-0" style="font-size: 11px;">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Cluster</th>
+                                    <th>Type</th>
+                                    <th>Nodes</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <% selfhostedClusters.slice(0, 5).forEach(cluster => { %>
+                                <tr>
+                                    <td><strong><%= cluster.name %></strong></td>
+                                    <td><span class="badge bg-secondary"><%= cluster.cluster_type %></span></td>
+                                    <td><%= cluster.node_count || 0 %></td>
+                                    <td>
+                                        <% if (cluster.status === 'active') { %>
+                                        <span class="badge bg-success">Active</span>
+                                        <% } else if (cluster.status === 'installing') { %>
+                                        <span class="badge bg-warning">Installing</span>
+                                        <% } else { %>
+                                        <span class="badge bg-secondary"><%= cluster.status %></span>
+                                        <% } %>
+                                    </td>
+                                </tr>
+                                <% }); %>
+                            </tbody>
+                        </table>
+                    </div>
+                    <% } %>
+                </div>
+            </div>
+        </div>
+
+        <!-- Comparison -->
+        <div class="content-card">
+            <h5 class="mb-3"><i class="fas fa-balance-scale me-2"></i>EKS vs Self-Hosted Comparison</h5>
+            <div class="table-responsive">
+                <table class="table table-sm" style="font-size: 11px;">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Feature</th>
+                            <th><i class="fab fa-aws me-1"></i>AWS EKS</th>
+                            <th><i class="fas fa-server me-1"></i>Self-Hosted (k3s)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Cost</strong></td>
+                            <td><span class="text-warning">$0.10/hr per cluster + EC2 costs</span></td>
+                            <td><span class="text-success">Free (your server costs only)</span></td>
+                        </tr>
+                        <tr>
+                            <td><strong>Setup Time</strong></td>
+                            <td>10-15 minutes</td>
+                            <td>2-5 minutes</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Management</strong></td>
+                            <td>AWS managed control plane</td>
+                            <td>Self-managed</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Scaling</strong></td>
+                            <td>Auto-scaling with node groups</td>
+                            <td>Manual node addition</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Best For</strong></td>
+                            <td>Production, enterprise workloads</td>
+                            <td>Development, edge, small clusters</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Requirements</strong></td>
+                            <td>AWS Account + IAM permissions</td>
+                            <td>Any Linux server with SSH</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <style>
+        .hover-card { transition: transform 0.2s, box-shadow 0.2s; }
+        .hover-card:hover { transform: translateY(-3px); box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        .stat-icon { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.25rem; }
+        .bg-warning-soft { background: rgba(255, 193, 7, 0.15); }
+        .bg-success-soft { background: rgba(25, 135, 84, 0.15); }
+        .bg-primary-soft { background: rgba(13, 110, 253, 0.15); }
+        .bg-info-soft { background: rgba(13, 202, 240, 0.15); }
+    </style>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

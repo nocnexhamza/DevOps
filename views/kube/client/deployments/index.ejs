@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Kubernetes</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { font-family: 'Inter', sans-serif; background: #f8f9fa; }
+        .k8s-layout { display: flex; }
+        .k8s-content { flex: 1; padding: 20px; margin-left: 200px; }
+        .card { border: none; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .table { font-size: 13px; }
+        .btn-xs { font-size: 11px; padding: 2px 8px; }
+        @media (max-width: 768px) { .k8s-content { margin-left: 0; } }
+    </style>
+</head>
+<body>
+    <div class="k8s-layout">
+        <%- include('../partials/k8s-sidebar', { currentK8sPage: 'deployments', assignment }) %>
+
+        <div class="k8s-content">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div>
+                    <h4 class="mb-0"><i class="fas fa-layer-group me-2"></i><%= pageTitle %></h4>
+                    <small class="text-muted">Manage your deployments</small>
+                </div>
+                <div>
+                    <a href="/kube/client/deploy" class="btn btn-primary btn-sm">
+                        <i class="fas fa-plus me-1"></i>New Deployment
+                    </a>
+                    <button class="btn btn-outline-primary btn-sm ms-1" onclick="location.reload()">
+                        <i class="fas fa-sync-alt"></i>
+                    </button>
+                </div>
+            </div>
+
+            <% if (error) { %>
+            <div class="alert alert-danger">
+                <i class="fas fa-exclamation-circle me-2"></i><%= error %>
+            </div>
+            <% } %>
+
+            <div class="card">
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Ready</th>
+                                    <th>Up-to-date</th>
+                                    <th>Available</th>
+                                    <th>Strategy</th>
+                                    <th>Age</th>
+                                    <th class="text-end">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <% if (deployments.length === 0) { %>
+                                <tr>
+                                    <td colspan="7" class="text-center py-4 text-muted">
+                                        <i class="fas fa-inbox mb-2" style="font-size: 2rem;"></i>
+                                        <p class="mb-0">No deployments found</p>
+                                        <a href="/kube/client/deploy" class="btn btn-primary btn-sm mt-2">Create Deployment</a>
+                                    </td>
+                                </tr>
+                                <% } else { %>
+                                <% deployments.forEach(dep => { %>
+                                <tr>
+                                    <td>
+                                        <strong><%= dep.metadata.name %></strong>
+                                        <br>
+                                        <small class="text-muted">
+                                            <% if (dep.spec?.template?.spec?.containers) { %>
+                                            <%= dep.spec.template.spec.containers.map(c => c.image.split('/').pop().split(':')[0]).join(', ') %>
+                                            <% } %>
+                                        </small>
+                                    </td>
+                                    <td>
+                                        <%
+                                        const ready = dep.status?.readyReplicas || 0;
+                                        const desired = dep.spec?.replicas || 0;
+                                        const isHealthy = ready === desired && desired > 0;
+                                        %>
+                                        <span class="<%= isHealthy ? 'text-success' : 'text-warning' %>">
+                                            <strong><%= ready %></strong>/<%= desired %>
+                                        </span>
+                                    </td>
+                                    <td><%= dep.status?.updatedReplicas || 0 %></td>
+                                    <td><%= dep.status?.availableReplicas || 0 %></td>
+                                    <td>
+                                        <small class="text-muted">
+                                            <%= dep.spec?.strategy?.type || 'RollingUpdate' %>
+                                        </small>
+                                    </td>
+                                    <td>
+                                        <%
+                                        const created = new Date(dep.metadata.creationTimestamp);
+                                        const now = new Date();
+                                        const diffMin = Math.floor((now - created) / 1000 / 60);
+                                        const diffHr = Math.floor(diffMin / 60);
+                                        const diffDay = Math.floor(diffHr / 24);
+                                        let age = diffMin + 'm';
+                                        if (diffDay > 0) age = diffDay + 'd';
+                                        else if (diffHr > 0) age = diffHr + 'h';
+                                        %>
+                                        <small class="text-muted"><%= age %></small>
+                                    </td>
+                                    <td class="text-end">
+                                        <button class="btn btn-xs btn-outline-primary" onclick="showScaleModal('<%= dep.metadata.name %>', <%= dep.spec?.replicas || 1 %>)" title="Scale">
+                                            <i class="fas fa-expand-arrows-alt"></i>
+                                        </button>
+                                        <button class="btn btn-xs btn-outline-warning" onclick="restartDeployment('<%= dep.metadata.name %>')" title="Restart">
+                                            <i class="fas fa-redo"></i>
+                                        </button>
+                                        <button class="btn btn-xs btn-outline-danger" onclick="deleteDeployment('<%= dep.metadata.name %>')" title="Delete">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                                <% }); %>
+                                <% } %>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scale Modal -->
+    <div class="modal fade" id="scaleModal" tabindex="-1">
+        <div class="modal-dialog modal-sm">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Scale Deployment</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-2">Deployment: <strong id="scaleDepName"></strong></p>
+                    <label class="form-label">Replicas</label>
+                    <input type="number" id="scaleReplicas" class="form-control" min="0" max="<%= assignment.pod_limit %>">
+                    <small class="text-muted">Max: <%= assignment.pod_limit %> pods</small>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-primary btn-sm" onclick="scaleDeployment()">Scale</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let currentDeployment = '';
+        const scaleModal = new bootstrap.Modal(document.getElementById('scaleModal'));
+
+        function showScaleModal(name, currentReplicas) {
+            currentDeployment = name;
+            document.getElementById('scaleDepName').textContent = name;
+            document.getElementById('scaleReplicas').value = currentReplicas;
+            scaleModal.show();
+        }
+
+        async function scaleDeployment() {
+            const replicas = parseInt(document.getElementById('scaleReplicas').value);
+
+            try {
+                const response = await fetch(`/kube/client/deployments/${currentDeployment}/scale`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ replicas })
+                });
+                const result = await response.json();
+
+                if (result.success) {
+                    scaleModal.hide();
+                    alert('Deployment scaled successfully');
+                    location.reload();
+                } else {
+                    alert('Error: ' + result.error);
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+
+        async function restartDeployment(name) {
+            if (!confirm(`Restart deployment "${name}"? This will trigger a rolling update.`)) return;
+
+            // Scale to 0 then back (simple restart)
+            try {
+                await fetch(`/kube/client/deployments/${name}/scale`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ replicas: 0 })
+                });
+
+                setTimeout(async () => {
+                    await fetch(`/kube/client/deployments/${name}/scale`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ replicas: 1 })
+                    });
+                    location.reload();
+                }, 2000);
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+
+        async function deleteDeployment(name) {
+            if (!confirm(`Delete deployment "${name}"? This will delete all associated pods.`)) return;
+
+            try {
+                const response = await fetch(`/kube/client/deployments/${name}/delete`, { method: 'POST' });
+                const result = await response.json();
+
+                if (result.success) {
+                    alert('Deployment deleted successfully');
+                    location.reload();
+                } else {
+                    alert('Error: ' + result.error);
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+
+        // Auto-refresh
+        setTimeout(() => location.reload(), 30000);
+    </script>
+</body>
+</html>

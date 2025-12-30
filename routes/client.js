@@ -4,6 +4,9 @@ const clientController = require('../controllers/clientController');
 const { isAuthenticated, redirectIfAuthenticated } = require('../middleware/auth');
 const { authLimiter } = require('../middleware/rateLimiter');
 
+// Import K8s routes
+const clientK8sRoutes = require('./clientK8s');
+
 // Root client route - redirect to dashboard or login
 router.get('/', (req, res) => {
     if (req.session && req.session.userId) {
@@ -85,6 +88,10 @@ router.get('/monitoring/deploy', isAuthenticated, clientController.monitoringDep
 router.post('/monitoring/deploy', isAuthenticated, clientController.monitoringDeployCreate);
 router.get('/monitoring/deployments', isAuthenticated, clientController.monitoringDeployments);
 router.get('/monitoring/metrics', isAuthenticated, clientController.monitoringMetrics);
+router.get('/monitoring/docker-hub/search', isAuthenticated, clientController.dockerHubSearch);
+
+// Kubernetes hosting routes
+router.use('/kubernetes', isAuthenticated, clientK8sRoutes);
 
 module.exports = router;
 

@@ -136,9 +136,17 @@
                                     <span class="status-badge" style="background: rgba(0,102,255,0.3);">
                                         <i class="fas fa-spinner me-1"></i>In Progress
                                     </span>
-                                <% } else if (ticket.status === 'closed') { %>
+                                <% } else if (ticket.status === 'awaiting_reply') { %>
+                                    <span class="status-badge" style="background: rgba(23,162,184,0.3);">
+                                        <i class="fas fa-hourglass-half me-1"></i>Awaiting Reply
+                                    </span>
+                                <% } else if (ticket.status === 'resolved') { %>
                                     <span class="status-badge" style="background: rgba(40,167,69,0.3);">
-                                        <i class="fas fa-check-circle me-1"></i>Closed
+                                        <i class="fas fa-check me-1"></i>Resolved
+                                    </span>
+                                <% } else if (ticket.status === 'closed') { %>
+                                    <span class="status-badge" style="background: rgba(108,117,125,0.3);">
+                                        <i class="fas fa-lock me-1"></i>Closed
                                     </span>
                                 <% } else { %>
                                     <span class="status-badge" style="background: rgba(255,255,255,0.2);">
@@ -150,19 +158,22 @@
                     </div>
 
                     <div class="ticket-body">
+                        <% const firstMessage = messages && messages.length > 0 ? messages[0] : null; %>
+                        <% const replies = messages ? messages.slice(1) : []; %>
+
                         <!-- Original Message -->
                         <div class="info-card">
                             <div class="d-flex align-items-start">
-                                <img src="https://ui-avatars.com/api/?name=<%= user.name %>&background=0066ff&color=fff"
+                                <img src="https://ui-avatars.com/api/?name=<%= firstMessage ? firstMessage.sender_name : ticket.from_name %>&background=0066ff&color=fff"
                                      class="message-avatar" alt="Avatar">
                                 <div class="flex-grow-1">
                                     <div class="d-flex justify-content-between align-items-center mb-2">
-                                        <strong><%= user.name %></strong>
+                                        <strong><%= firstMessage ? firstMessage.sender_name : ticket.from_name %></strong>
                                         <small class="text-muted">
                                             <%= new Date(ticket.created_at).toLocaleString() %>
                                         </small>
                                     </div>
-                                    <p class="mb-0" style="white-space: pre-wrap;"><%= ticket.message %></p>
+                                    <p class="mb-0" style="white-space: pre-wrap;"><%= firstMessage ? firstMessage.message : '' %></p>
                                 </div>
                             </div>
                         </div>
@@ -170,27 +181,28 @@
                         <!-- Replies -->
                         <% if (replies && replies.length > 0) { %>
                             <h6 class="mb-3 text-muted">
-                                <i class="fas fa-comments me-2"></i>Conversation (<%= replies.length %> replies)
+                                <i class="fas fa-comments me-2"></i>Conversation (<%= replies.length %> <%= replies.length === 1 ? 'reply' : 'replies' %>)
                             </h6>
                             <div class="message-container">
-                                <% replies.forEach(reply => { %>
-                                    <div class="message <%= reply.is_staff ? 'message-staff' : 'message-client' %>">
-                                        <% if (reply.is_staff) { %>
-                                            <img src="https://ui-avatars.com/api/?name=Support&background=1a1a2e&color=fff"
+                                <% replies.forEach(msg => { %>
+                                    <% const isStaff = msg.sender_type === 'staff' || msg.sender_type === 'admin'; %>
+                                    <div class="message <%= isStaff ? 'message-staff' : 'message-client' %>">
+                                        <% if (isStaff) { %>
+                                            <img src="https://ui-avatars.com/api/?name=<%= msg.sender_name || 'Support' %>&background=1a1a2e&color=fff"
                                                  class="message-avatar" alt="Support">
                                         <% } %>
                                         <div class="message-bubble">
                                             <div class="fw-bold mb-1">
-                                                <%= reply.is_staff ? (reply.full_name || 'Support Team') : user.name %>
+                                                <%= isStaff ? (msg.sender_name || 'Support Team') : msg.sender_name %>
                                             </div>
-                                            <p class="mb-0" style="white-space: pre-wrap;"><%= reply.message %></p>
+                                            <p class="mb-0" style="white-space: pre-wrap;"><%= msg.message %></p>
                                             <div class="message-meta">
                                                 <i class="fas fa-clock me-1"></i>
-                                                <%= new Date(reply.created_at).toLocaleString() %>
+                                                <%= new Date(msg.created_at).toLocaleString() %>
                                             </div>
                                         </div>
-                                        <% if (!reply.is_staff) { %>
-                                            <img src="https://ui-avatars.com/api/?name=<%= user.name %>&background=0066ff&color=fff"
+                                        <% if (!isStaff) { %>
+                                            <img src="https://ui-avatars.com/api/?name=<%= msg.sender_name %>&background=0066ff&color=fff"
                                                  class="message-avatar" alt="Avatar">
                                         <% } %>
                                     </div>
@@ -251,9 +263,17 @@
                                     <span class="status-badge" style="background: rgba(0,102,255,0.1); color: #0066ff;">
                                         <i class="fas fa-spinner me-1"></i>In Progress
                                     </span>
-                                <% } else if (ticket.status === 'closed') { %>
+                                <% } else if (ticket.status === 'awaiting_reply') { %>
+                                    <span class="status-badge" style="background: rgba(23,162,184,0.1); color: #17a2b8;">
+                                        <i class="fas fa-hourglass-half me-1"></i>Awaiting Reply
+                                    </span>
+                                <% } else if (ticket.status === 'resolved') { %>
                                     <span class="status-badge" style="background: rgba(40,167,69,0.1); color: #28a745;">
-                                        <i class="fas fa-check-circle me-1"></i>Closed
+                                        <i class="fas fa-check me-1"></i>Resolved
+                                    </span>
+                                <% } else if (ticket.status === 'closed') { %>
+                                    <span class="status-badge" style="background: rgba(108,117,125,0.1); color: #6c757d;">
+                                        <i class="fas fa-lock me-1"></i>Closed
                                     </span>
                                 <% } else { %>
                                     <span class="status-badge" style="background: rgba(108,117,125,0.1); color: #6c757d;">
@@ -266,7 +286,11 @@
                         <div class="mb-3">
                             <div class="info-label">Priority</div>
                             <div class="info-value">
-                                <% if (ticket.priority === 'high') { %>
+                                <% if (ticket.priority === 'urgent') { %>
+                                    <span class="priority-badge" style="background: rgba(220,53,69,0.2); color: #dc3545;">
+                                        <i class="fas fa-exclamation me-1"></i>Urgent
+                                    </span>
+                                <% } else if (ticket.priority === 'high') { %>
                                     <span class="priority-badge" style="background: rgba(220,53,69,0.1); color: #dc3545;">
                                         <i class="fas fa-arrow-up me-1"></i>High
                                     </span>
@@ -282,10 +306,10 @@
                             </div>
                         </div>
 
-                        <% if (ticket.department) { %>
+                        <% if (ticket.department_name) { %>
                             <div class="mb-3">
                                 <div class="info-label">Department</div>
-                                <div class="info-value"><%= ticket.department %></div>
+                                <div class="info-value"><%= ticket.department_name %></div>
                             </div>
                         <% } %>
 

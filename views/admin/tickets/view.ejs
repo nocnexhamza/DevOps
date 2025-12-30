@@ -13,13 +13,14 @@
         .info-item { background: #f8f9fa; padding: 12px 15px; border-radius: 8px; }
         .info-label { font-size: 11px; color: #666; text-transform: uppercase; }
         .info-value { font-weight: 600; color: var(--primary); }
-        .conversation { max-height: 500px; overflow-y: auto; }
+        .conversation { max-height: 600px; overflow-y: auto; padding: 10px; }
         .message { margin-bottom: 20px; }
-        .message-client { padding-left: 0; }
+        .message-client { padding-right: 50px; }
         .message-staff { padding-left: 50px; }
         .message-bubble { padding: 15px 20px; border-radius: 15px; position: relative; }
         .message-client .message-bubble { background: #f0f2f5; border-bottom-left-radius: 5px; }
         .message-staff .message-bubble { background: linear-gradient(135deg, var(--accent), var(--highlight)); color: white; border-bottom-right-radius: 5px; }
+        .message-internal .message-bubble { background: #fff3cd; border: 1px dashed #ffc107; color: #856404; }
         .message-meta { font-size: 12px; color: #888; margin-top: 5px; }
         .message-staff .message-meta { color: rgba(255,255,255,0.7); }
         .status-badge { padding: 5px 15px; border-radius: 20px; font-size: 12px; font-weight: 600; }
@@ -29,10 +30,15 @@
         .priority-low { background: rgba(108,117,125,0.1); color: #6c757d; }
         .status-open { background: rgba(40,167,69,0.1); color: #28a745; }
         .status-in_progress { background: rgba(0,123,255,0.1); color: #007bff; }
+        .status-awaiting_reply { background: rgba(255,193,7,0.1); color: #ffc107; }
+        .status-resolved { background: rgba(23,162,184,0.1); color: #17a2b8; }
         .status-closed { background: rgba(108,117,125,0.1); color: #6c757d; }
         .reply-form { background: #f8f9fa; border-radius: 15px; padding: 20px; }
-        .original-message { background: #fff3cd; border-left: 4px solid #ffc107; padding: 15px; border-radius: 0 10px 10px 0; margin-bottom: 20px; }
-        @media (max-width: 768px) { .message-staff { padding-left: 0; } }
+        .dept-badge { padding: 3px 10px; border-radius: 15px; font-size: 11px; font-weight: 500; background: #e3f2fd; color: #1565c0; }
+        @media (max-width: 768px) {
+            .message-staff { padding-left: 0; }
+            .message-client { padding-right: 0; }
+        }
     </style>
 </head>
 <body>
@@ -51,22 +57,24 @@
             </div>
             <div class="d-flex gap-2">
                 <button class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#statusModal">
-                    <i class="fas fa-cog me-2"></i>Update Status
+                    <i class="fas fa-cog me-2"></i>Update
                 </button>
-                <a href="/admin/clients/<%= ticket.user_id %>" class="btn btn-outline-primary">
-                    <i class="fas fa-user me-2"></i>View Client
-                </a>
+                <% if (ticket.user_id) { %>
+                    <a href="/admin/clients/<%= ticket.user_id %>" class="btn btn-outline-primary">
+                        <i class="fas fa-user me-2"></i>View Client
+                    </a>
+                <% } %>
             </div>
         </div>
 
-        <% if (success && success.length > 0) { %>
+        <% if (typeof success !== 'undefined' && success && success.length > 0) { %>
             <div class="alert alert-success alert-dismissible fade show">
                 <i class="fas fa-check-circle me-2"></i><%= success %>
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
         <% } %>
 
-        <% if (error && error.length > 0) { %>
+        <% if (typeof error !== 'undefined' && error && error.length > 0) { %>
             <div class="alert alert-danger alert-dismissible fade show">
                 <i class="fas fa-exclamation-circle me-2"></i><%= error %>
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
@@ -84,12 +92,22 @@
                             <div class="info-value"><%= ticket.ticket_number %></div>
                         </div>
                         <div class="info-item">
+                            <div class="info-label">Department</div>
+                            <div class="info-value">
+                                <span class="dept-badge"><%= ticket.department_name || 'General' %></span>
+                            </div>
+                        </div>
+                        <div class="info-item">
                             <div class="info-label">Status</div>
                             <div class="info-value">
                                 <% if (ticket.status === 'open') { %>
                                     <span class="status-badge status-open">Open</span>
                                 <% } else if (ticket.status === 'in_progress') { %>
                                     <span class="status-badge status-in_progress">In Progress</span>
+                                <% } else if (ticket.status === 'awaiting_reply') { %>
+                                    <span class="status-badge status-awaiting_reply">Awaiting Reply</span>
+                                <% } else if (ticket.status === 'resolved') { %>
+                                    <span class="status-badge status-resolved">Resolved</span>
                                 <% } else { %>
                                     <span class="status-badge status-closed">Closed</span>
                                 <% } %>
@@ -110,24 +128,31 @@
                             </div>
                         </div>
                         <div class="info-item">
-                            <div class="info-label">Category</div>
-                            <div class="info-value"><%= ticket.category || 'General' %></div>
+                            <div class="info-label">Assigned To</div>
+                            <div class="info-value"><%= ticket.assigned_name || 'Unassigned' %></div>
                         </div>
                         <div class="info-item">
                             <div class="info-label">Created</div>
                             <div class="info-value"><%= new Date(ticket.created_at).toLocaleString() %></div>
                         </div>
                         <div class="info-item">
-                            <div class="info-label">Last Updated</div>
-                            <div class="info-value"><%= ticket.updated_at ? new Date(ticket.updated_at).toLocaleString() : 'N/A' %></div>
+                            <div class="info-label">Last Reply</div>
+                            <div class="info-value"><%= ticket.last_reply_at ? new Date(ticket.last_reply_at).toLocaleString() : 'N/A' %></div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-label">Source</div>
+                            <div class="info-value"><%= ticket.source === 'email' ? 'Email' : 'Web Portal' %></div>
                         </div>
                     </div>
 
                     <hr class="my-4">
 
-                    <h6 class="mb-3"><i class="fas fa-user me-2"></i>Client Information</h6>
-                    <p class="mb-1"><strong><%= ticket.client_name || 'Unknown' %></strong></p>
-                    <p class="mb-0 text-muted"><%= ticket.client_email || 'No email' %></p>
+                    <h6 class="mb-3"><i class="fas fa-user me-2"></i>Contact Information</h6>
+                    <p class="mb-1"><strong><%= ticket.from_name || ticket.client_name || 'Unknown' %></strong></p>
+                    <p class="mb-0 text-muted"><%= ticket.from_email %></p>
+                    <% if (ticket.client_email && ticket.client_email !== ticket.from_email) { %>
+                        <p class="mb-0 text-muted small">Client: <%= ticket.client_email %></p>
+                    <% } %>
                 </div>
             </div>
 
@@ -136,36 +161,40 @@
                 <div class="card-custom">
                     <div class="ticket-header">
                         <h4 class="mb-2"><%= ticket.subject %></h4>
-                        <small class="text-muted">Opened by <%= ticket.client_name %> on <%= new Date(ticket.created_at).toLocaleDateString() %></small>
+                        <small class="text-muted">
+                            <% if (ticket.source === 'email') { %>
+                                <i class="fas fa-envelope me-1"></i>Received via email
+                            <% } else { %>
+                                <i class="fas fa-globe me-1"></i>Submitted via web
+                            <% } %>
+                            on <%= new Date(ticket.created_at).toLocaleDateString() %>
+                        </small>
                     </div>
 
-                    <!-- Original Message -->
-                    <div class="original-message">
-                        <h6 class="mb-2"><i class="fas fa-envelope-open me-2"></i>Original Message</h6>
-                        <p class="mb-0"><%= ticket.description %></p>
-                    </div>
-
-                    <!-- Replies -->
-                    <div class="conversation mb-4">
-                        <% if (replies && replies.length > 0) { %>
-                            <% replies.forEach(reply => { %>
-                                <div class="message <%= reply.is_staff ? 'message-staff' : 'message-client' %>">
+                    <!-- Messages -->
+                    <div class="conversation mb-4" id="conversationBox">
+                        <% if (messages && messages.length > 0) { %>
+                            <% messages.forEach(msg => { %>
+                                <div class="message <%= msg.sender_type === 'admin' ? 'message-staff' : 'message-client' %> <%= msg.is_internal_note ? 'message-internal' : '' %>">
                                     <div class="message-bubble">
-                                        <p class="mb-0"><%= reply.message %></p>
+                                        <% if (msg.is_internal_note) { %>
+                                            <small class="text-muted d-block mb-1"><i class="fas fa-lock me-1"></i>Internal Note</small>
+                                        <% } %>
+                                        <div style="white-space: pre-wrap;"><%= msg.message %></div>
                                     </div>
                                     <div class="message-meta">
-                                        <strong><%= reply.full_name || 'Unknown' %></strong>
-                                        <% if (reply.is_staff) { %>
+                                        <strong><%= msg.sender_name || 'Unknown' %></strong>
+                                        <% if (msg.sender_type === 'admin') { %>
                                             <span class="badge bg-primary ms-1">Staff</span>
                                         <% } %>
-                                        - <%= new Date(reply.created_at).toLocaleString() %>
+                                        - <%= new Date(msg.created_at).toLocaleString() %>
                                     </div>
                                 </div>
                             <% }); %>
                         <% } else { %>
                             <div class="text-center py-4 text-muted">
                                 <i class="fas fa-comments fa-2x mb-2"></i>
-                                <p>No replies yet. Be the first to respond!</p>
+                                <p>No messages yet. Be the first to respond!</p>
                             </div>
                         <% } %>
                     </div>
@@ -175,18 +204,15 @@
                         <div class="reply-form">
                             <h5 class="mb-3"><i class="fas fa-reply me-2"></i>Send Reply</h5>
                             <form action="/admin/tickets/<%= ticket.id %>/reply" method="POST">
-                                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                                 <div class="mb-3">
                                     <textarea name="message" class="form-control" rows="4" placeholder="Type your reply here..." required></textarea>
                                 </div>
-                                <div class="d-flex justify-content-between align-items-center">
-                                    <div class="d-flex gap-2 align-items-center">
-                                        <label class="form-label mb-0 me-2">Update status:</label>
-                                        <select name="status" class="form-select form-select-sm" style="width: auto;">
-                                            <option value="">Keep current</option>
-                                            <option value="in_progress" <%= ticket.status === 'in_progress' ? 'selected' : '' %>>In Progress</option>
-                                            <option value="closed">Close Ticket</option>
-                                        </select>
+                                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="is_internal" id="internalNote">
+                                        <label class="form-check-label" for="internalNote">
+                                            <i class="fas fa-lock me-1"></i>Internal note (not sent to customer)
+                                        </label>
                                     </div>
                                     <button type="submit" class="btn btn-gradient">
                                         <i class="fas fa-paper-plane me-2"></i>Send Reply
@@ -196,7 +222,10 @@
                         </div>
                     <% } else { %>
                         <div class="alert alert-secondary text-center">
-                            <i class="fas fa-lock me-2"></i>This ticket is closed. Reopen it to send a reply.
+                            <i class="fas fa-lock me-2"></i>This ticket is closed.
+                            <button class="btn btn-sm btn-outline-primary ms-2" data-bs-toggle="modal" data-bs-target="#statusModal">
+                                Reopen Ticket
+                            </button>
                         </div>
                     <% } %>
                 </div>
@@ -212,14 +241,15 @@
                     <h5 class="modal-title">Update Ticket</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
-                <form action="/admin/tickets/<%= ticket.id %>/status" method="POST">
-                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <form action="/admin/tickets/<%= ticket.id %>/update" method="POST">
                     <div class="modal-body">
                         <div class="mb-3">
                             <label class="form-label">Status</label>
                             <select name="status" class="form-select">
                                 <option value="open" <%= ticket.status === 'open' ? 'selected' : '' %>>Open</option>
                                 <option value="in_progress" <%= ticket.status === 'in_progress' ? 'selected' : '' %>>In Progress</option>
+                                <option value="awaiting_reply" <%= ticket.status === 'awaiting_reply' ? 'selected' : '' %>>Awaiting Reply</option>
+                                <option value="resolved" <%= ticket.status === 'resolved' ? 'selected' : '' %>>Resolved</option>
                                 <option value="closed" <%= ticket.status === 'closed' ? 'selected' : '' %>>Closed</option>
                             </select>
                         </div>
@@ -230,6 +260,23 @@
                                 <option value="medium" <%= ticket.priority === 'medium' ? 'selected' : '' %>>Medium</option>
                                 <option value="high" <%= ticket.priority === 'high' ? 'selected' : '' %>>High</option>
                                 <option value="urgent" <%= ticket.priority === 'urgent' ? 'selected' : '' %>>Urgent</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Assign To</label>
+                            <select name="assigned_to" class="form-select">
+                                <option value="">Unassigned</option>
+                                <% admins.forEach(admin => { %>
+                                    <option value="<%= admin.id %>" <%= ticket.assigned_to == admin.id ? 'selected' : '' %>><%= admin.name %></option>
+                                <% }); %>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Department</label>
+                            <select name="department_id" class="form-select">
+                                <% departments.forEach(dept => { %>
+                                    <option value="<%= dept.id %>" <%= ticket.department_id == dept.id ? 'selected' : '' %>><%= dept.name %></option>
+                                <% }); %>
                             </select>
                         </div>
                     </div>
@@ -245,7 +292,7 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         // Scroll to bottom of conversation
-        const conversation = document.querySelector('.conversation');
+        const conversation = document.getElementById('conversationBox');
         if (conversation) {
             conversation.scrollTop = conversation.scrollHeight;
         }

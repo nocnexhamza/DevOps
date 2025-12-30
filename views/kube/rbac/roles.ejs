@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Roles & Bindings - Kubernetes Manager</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <%- include('../partials/kube-sidebar') %>
+    <div class="kube-main">
+        <div class="top-bar mb-3">
+            <div>
+                <h4 class="mb-0"><i class="fas fa-user-shield me-2"></i>Roles & Bindings</h4>
+                <small class="text-muted">Role-Based Access Control (RBAC)</small>
+            </div>
+            <div class="d-flex gap-2">
+                <select class="form-select form-select-sm" style="width: auto;">
+                    <option value="">All Namespaces</option>
+                </select>
+                <button class="btn btn-sm btn-primary"><i class="fas fa-plus me-1"></i>Create Role</button>
+            </div>
+        </div>
+
+        <!-- Tabs for different RBAC resources -->
+        <ul class="nav nav-tabs mb-3">
+            <li class="nav-item">
+                <a class="nav-link active" href="#roles" data-bs-toggle="tab">Roles</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" href="#clusterroles" data-bs-toggle="tab">ClusterRoles</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" href="#rolebindings" data-bs-toggle="tab">RoleBindings</a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" href="#clusterrolebindings" data-bs-toggle="tab">ClusterRoleBindings</a>
+            </li>
+        </ul>
+
+        <div class="tab-content">
+            <!-- Roles Tab -->
+            <div class="tab-pane fade show active" id="roles">
+                <div class="content-card">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Namespace</th>
+                                    <th>Rules</th>
+                                    <th>Age</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <% if (typeof roles !== 'undefined' && roles.length > 0) { %>
+                                    <% roles.forEach(role => { %>
+                                    <tr>
+                                        <td>
+                                            <i class="fas fa-user-shield me-1 text-primary"></i>
+                                            <%= role.name %>
+                                        </td>
+                                        <td><span class="badge bg-secondary"><%= role.namespace %></span></td>
+                                        <td><span class="badge bg-info"><%= role.ruleCount %> rules</span></td>
+                                        <td><%= role.age %></td>
+                                        <td>
+                                            <div class="btn-group btn-group-sm">
+                                                <button class="btn btn-outline-primary" title="View Rules"><i class="fas fa-eye"></i></button>
+                                                <button class="btn btn-outline-secondary" title="Edit"><i class="fas fa-edit"></i></button>
+                                                <button class="btn btn-outline-danger" title="Delete"><i class="fas fa-trash"></i></button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    <% }); %>
+                                <% } else { %>
+                                <tr>
+                                    <td colspan="5" class="text-center py-4 text-muted">
+                                        <i class="fas fa-user-shield fa-2x mb-2 opacity-50"></i>
+                                        <p class="mb-0">No Roles found. Connect a cluster to view.</p>
+                                    </td>
+                                </tr>
+                                <% } %>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ClusterRoles Tab -->
+            <div class="tab-pane fade" id="clusterroles">
+                <div class="content-card">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Rules</th>
+                                    <th>Aggregation</th>
+                                    <th>Age</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <% if (typeof clusterRoles !== 'undefined' && clusterRoles.length > 0) { %>
+                                    <% clusterRoles.forEach(cr => { %>
+                                    <tr>
+                                        <td>
+                                            <i class="fas fa-globe me-1 text-warning"></i>
+                                            <%= cr.name %>
+                                            <% if (cr.isSystem) { %>
+                                                <span class="badge bg-danger ms-1">system</span>
+                                            <% } %>
+                                        </td>
+                                        <td><span class="badge bg-info"><%= cr.ruleCount %> rules</span></td>
+                                        <td>
+                                            <% if (cr.aggregation) { %>
+                                                <span class="badge bg-success">Aggregated</span>
+                                            <% } else { %>
+                                                <span class="text-muted">-</span>
+                                            <% } %>
+                                        </td>
+                                        <td><%= cr.age %></td>
+                                        <td>
+                                            <div class="btn-group btn-group-sm">
+                                                <button class="btn btn-outline-primary" title="View Rules"><i class="fas fa-eye"></i></button>
+                                                <button class="btn btn-outline-secondary" title="Edit"><i class="fas fa-edit"></i></button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    <% }); %>
+                                <% } else { %>
+                                <tr>
+                                    <td colspan="5" class="text-center py-4 text-muted">
+                                        <i class="fas fa-globe fa-2x mb-2 opacity-50"></i>
+                                        <p class="mb-0">No ClusterRoles found.</p>
+                                    </td>
+                                </tr>
+                                <% } %>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RoleBindings Tab -->
+            <div class="tab-pane fade" id="rolebindings">
+                <div class="content-card">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Namespace</th>
+                                    <th>Role</th>
+                                    <th>Subjects</th>
+                                    <th>Age</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <% if (typeof roleBindings !== 'undefined' && roleBindings.length > 0) { %>
+                                    <% roleBindings.forEach(rb => { %>
+                                    <tr>
+                                        <td>
+                                            <i class="fas fa-link me-1 text-info"></i>
+                                            <%= rb.name %>
+                                        </td>
+                                        <td><span class="badge bg-secondary"><%= rb.namespace %></span></td>
+                                        <td><code><%= rb.roleName %></code></td>
+                                        <td><span class="badge bg-primary"><%= rb.subjectCount %> subjects</span></td>
+                                        <td><%= rb.age %></td>
+                                        <td>
+                                            <div class="btn-group btn-group-sm">
+                                                <button class="btn btn-outline-primary" title="View"><i class="fas fa-eye"></i></button>
+                                                <button class="btn btn-outline-danger" title="Delete"><i class="fas fa-trash"></i></button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    <% }); %>
+                                <% } else { %>
+                                <tr>
+                                    <td colspan="6" class="text-center py-4 text-muted">
+                                        <i class="fas fa-link fa-2x mb-2 opacity-50"></i>
+                                        <p class="mb-0">No RoleBindings found.</p>
+                                    </td>
+                                </tr>
+                                <% } %>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ClusterRoleBindings Tab -->
+            <div class="tab-pane fade" id="clusterrolebindings">
+                <div class="content-card">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Name</th>
+                                    <th>ClusterRole</th>
+                                    <th>Subjects</th>
+                                    <th>Age</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <% if (typeof clusterRoleBindings !== 'undefined' && clusterRoleBindings.length > 0) { %>
+                                    <% clusterRoleBindings.forEach(crb => { %>
+                                    <tr>
+                                        <td>
+                                            <i class="fas fa-globe-americas me-1 text-success"></i>
+                                            <%= crb.name %>
+                                        </td>
+                                        <td><code><%= crb.clusterRoleName %></code></td>
+                                        <td><span class="badge bg-primary"><%= crb.subjectCount %> subjects</span></td>
+                                        <td><%= crb.age %></td>
+                                        <td>
+                                            <div class="btn-group btn-group-sm">
+                                                <button class="btn btn-outline-primary" title="View"><i class="fas fa-eye"></i></button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    <% }); %>
+                                <% } else { %>
+                                <tr>
+                                    <td colspan="5" class="text-center py-4 text-muted">
+                                        <i class="fas fa-globe-americas fa-2x mb-2 opacity-50"></i>
+                                        <p class="mb-0">No ClusterRoleBindings found.</p>
+                                    </td>
+                                </tr>
+                                <% } %>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- RBAC Overview -->
+        <div class="row mt-3">
+            <div class="col-md-6">
+                <div class="content-card">
+                    <h6><i class="fas fa-info-circle text-info me-2"></i>RBAC Concepts</h6>
+                    <ul style="font-size: 11px;" class="mb-0 ps-3">
+                        <li><strong>Role:</strong> Namespace-scoped permissions</li>
+                        <li><strong>ClusterRole:</strong> Cluster-wide permissions</li>
+                        <li><strong>RoleBinding:</strong> Grants Role to users in namespace</li>
+                        <li><strong>ClusterRoleBinding:</strong> Grants ClusterRole cluster-wide</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="content-card">
+                    <h6><i class="fas fa-lightbulb text-warning me-2"></i>Best Practices</h6>
+                    <ul style="font-size: 11px;" class="mb-0 ps-3">
+                        <li>Follow principle of least privilege</li>
+                        <li>Use Roles instead of ClusterRoles when possible</li>
+                        <li>Audit bindings regularly</li>
+                        <li>Use groups instead of individual users</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

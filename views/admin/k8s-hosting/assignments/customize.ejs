@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Admin Panel</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/admin.css">
+    <style>
+        .card { border: none; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .form-label { font-weight: 500; font-size: 13px; }
+        .current-value { font-size: 11px; color: #6c757d; }
+    </style>
+</head>
+<body>
+    <%- include('../../partials/admin-sidebar') %>
+
+    <div class="main-content">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h4 class="mb-0"><i class="fas fa-sliders-h me-2"></i><%= pageTitle %></h4>
+                <small class="text-muted">Customize resource quotas for <%= assignment.client_name %></small>
+            </div>
+            <a href="/admin/k8s-hosting/assignments" class="btn btn-outline-secondary btn-sm">
+                <i class="fas fa-arrow-left me-1"></i>Back
+            </a>
+        </div>
+
+        <div class="row">
+            <div class="col-md-8">
+                <form action="/admin/k8s-hosting/assignments/<%= assignment.id %>/customize" method="POST">
+                    <div class="card mb-4">
+                        <div class="card-header"><i class="fas fa-tachometer-alt me-2"></i>Resource Quotas</div>
+                        <div class="card-body">
+                            <p class="text-muted small">Override the default tier quotas. Leave blank to use tier defaults.</p>
+
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">CPU Limit</label>
+                                    <input type="text" class="form-control" name="cpu"
+                                           value="<%= assignment.custom_quotas ? JSON.parse(assignment.custom_quotas).cpu || '' : '' %>"
+                                           placeholder="<%= assignment.cpu_limit %>">
+                                    <span class="current-value">Tier default: <%= assignment.cpu_limit %></span>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Memory Limit</label>
+                                    <input type="text" class="form-control" name="memory"
+                                           value="<%= assignment.custom_quotas ? JSON.parse(assignment.custom_quotas).memory || '' : '' %>"
+                                           placeholder="<%= assignment.memory_limit %>">
+                                    <span class="current-value">Tier default: <%= assignment.memory_limit %></span>
+                                </div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Storage Limit</label>
+                                    <input type="text" class="form-control" name="storage"
+                                           value="<%= assignment.custom_quotas ? JSON.parse(assignment.custom_quotas).storage || '' : '' %>"
+                                           placeholder="<%= assignment.storage_limit %>">
+                                    <span class="current-value">Tier default: <%= assignment.storage_limit %></span>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Pod Limit</label>
+                                    <input type="number" class="form-control" name="pods"
+                                           value="<%= assignment.custom_quotas ? JSON.parse(assignment.custom_quotas).pods || '' : '' %>"
+                                           placeholder="<%= assignment.pod_limit %>">
+                                    <span class="current-value">Tier default: <%= assignment.pod_limit %></span>
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Service Limit</label>
+                                <input type="number" class="form-control" name="services"
+                                       value="<%= assignment.custom_quotas ? JSON.parse(assignment.custom_quotas).services || '' : '' %>"
+                                       placeholder="<%= assignment.service_limit %>">
+                                <span class="current-value">Tier default: <%= assignment.service_limit %></span>
+                            </div>
+                        </div>
+                        <div class="card-footer">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-save me-1"></i>Save Changes
+                            </button>
+                            <a href="/admin/k8s-hosting/assignments" class="btn btn-outline-secondary ms-2">Cancel</a>
+                        </div>
+                    </div>
+                </form>
+            </div>
+
+            <div class="col-md-4">
+                <div class="card">
+                    <div class="card-header"><i class="fas fa-info-circle me-2"></i>Assignment Info</div>
+                    <div class="card-body">
+                        <table class="table table-sm table-borderless" style="font-size: 13px;">
+                            <tr>
+                                <td class="text-muted">Client:</td>
+                                <td><strong><%= assignment.client_name %></strong></td>
+                            </tr>
+                            <tr>
+                                <td class="text-muted">Tier:</td>
+                                <td><%= assignment.name %></td>
+                            </tr>
+                            <tr>
+                                <td class="text-muted">Namespace:</td>
+                                <td><code><%= assignment.namespace_name || 'N/A' %></code></td>
+                            </tr>
+                            <tr>
+                                <td class="text-muted">Status:</td>
+                                <td>
+                                    <span class="badge bg-<%= assignment.status === 'active' ? 'success' : 'warning' %>">
+                                        <%= assignment.status %>
+                                    </span>
+                                </td>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="card mt-3">
+                    <div class="card-header"><i class="fas fa-exclamation-triangle me-2 text-warning"></i>Note</div>
+                    <div class="card-body">
+                        <p class="text-muted small mb-0">
+                            After updating quotas, you need to re-provision the namespace to apply changes to the Kubernetes cluster.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

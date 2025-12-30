@@ -191,7 +191,7 @@
 
                             <div class="auth-method <%= !server || server.auth_method === 'password' ? 'active' : '' %>" id="password-auth">
                                 <div class="mb-3">
-                                    <label class="form-label">Password <%= server ? '' : '<span class="text-danger">*</span>' %></label>
+                                    <label class="form-label">Password <% if (!server) { %><span class="text-danger">*</span><% } %></label>
                                     <input type="password" name="password" class="form-control" placeholder="<%= server ? 'Leave blank to keep current password' : 'Enter SSH password' %>" <%= !server ? 'required' : '' %>>
                                     <% if (server) { %>
                                         <small class="text-muted">Leave blank to keep current password</small>
@@ -201,9 +201,23 @@
 
                             <div class="auth-method <%= server && server.auth_method === 'ssh_key' ? 'active' : '' %>" id="ssh_key-auth">
                                 <div class="mb-3">
-                                    <label class="form-label">Private SSH Key <%= server ? '' : '<span class="text-danger">*</span>' %></label>
-                                    <textarea name="ssh_key" class="form-control" rows="6" placeholder="-----BEGIN RSA PRIVATE KEY-----&#10;...&#10;-----END RSA PRIVATE KEY-----"><%= server && server.auth_method === 'ssh_key' ? '(key stored securely)' : '' %></textarea>
-                                    <small class="text-muted">Paste your private key here. It will be encrypted before storage.</small>
+                                    <label class="form-label">Private SSH Key <% if (!server) { %><span class="text-danger">*</span><% } %></label>
+
+                                    <!-- File Upload Option -->
+                                    <div class="mb-2">
+                                        <label class="btn btn-outline-primary btn-sm">
+                                            <i class="fas fa-upload me-1"></i> Upload Key File
+                                            <input type="file" id="keyFileInput" accept=".pem,.key,.ppk,*" style="display: none;">
+                                        </label>
+                                        <span id="keyFileName" class="ms-2 text-muted small"></span>
+                                    </div>
+
+                                    <small class="text-muted d-block mb-2">Or paste your private key below:</small>
+                                    <textarea name="ssh_key" id="sshKeyTextarea" class="form-control" rows="6" placeholder="-----BEGIN RSA PRIVATE KEY-----&#10;...&#10;-----END RSA PRIVATE KEY-----"><%= server && server.auth_method === 'ssh_key' ? '' : '' %></textarea>
+                                    <small class="text-muted">Your private key will be encrypted before storage.</small>
+                                    <% if (server && server.auth_method === 'ssh_key') { %>
+                                        <small class="text-success d-block mt-1"><i class="fas fa-check-circle me-1"></i>SSH key is already stored. Leave blank to keep current key.</small>
+                                    <% } %>
                                 </div>
                             </div>
                         </div>
@@ -279,6 +293,29 @@
                 sshKeyInput.setAttribute('required', '');
                 <% } %>
             }
+        }
+
+        // Handle SSH key file upload
+        const keyFileInput = document.getElementById('keyFileInput');
+        const keyFileName = document.getElementById('keyFileName');
+        const sshKeyTextarea = document.getElementById('sshKeyTextarea');
+
+        if (keyFileInput) {
+            keyFileInput.addEventListener('change', function(e) {
+                const file = e.target.files[0];
+                if (file) {
+                    keyFileName.textContent = file.name;
+
+                    const reader = new FileReader();
+                    reader.onload = function(event) {
+                        sshKeyTextarea.value = event.target.result;
+                    };
+                    reader.onerror = function() {
+                        alert('Error reading file. Please try again or paste the key manually.');
+                    };
+                    reader.readAsText(file);
+                }
+            });
         }
     </script>
 </body>

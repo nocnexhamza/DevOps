@@ -1,7 +1,24 @@
 const db = require('../config/database');
 const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
 const { logActivity } = require('../services/activityLogService');
 const upload = require('../config/upload');
+
+// Encryption helper for SSH credentials
+const encryptCredential = (text) => {
+    if (!text) return null;
+    try {
+        const cipher = crypto.createCipheriv('aes-256-cbc',
+            crypto.scryptSync(process.env.SESSION_SECRET || 'default-secret-key', 'salt', 32),
+            Buffer.alloc(16, 0));
+        let encrypted = cipher.update(text, 'utf8', 'hex');
+        encrypted += cipher.final('hex');
+        return encrypted;
+    } catch (e) {
+        console.error('Encryption error:', e);
+        return null;
+    }
+};
 
 // Admin Controller - All methods extracted from server.js
 // Complete implementation of all admin panel functionality
@@ -2409,6 +2426,7 @@ const adminController = {
             const { client_id, server_type, status, search } = req.query;
             let query = `
                 SELECT cs.*, u.full_name as client_name, u.email as client_email,
+                       cs.health_status, cs.last_health_check, cs.avg_response_time,
                        (SELECT COUNT(*) FROM server_connection_logs WHERE server_id = cs.id) as connection_count,
                        (SELECT created_at FROM server_connection_logs WHERE server_id = cs.id ORDER BY created_at DESC LIMIT 1) as last_connection
                 FROM client_servers cs
@@ -2566,13 +2584,17 @@ const adminController = {
                 private_key, auth_type, server_type, os_type, status, notes
             } = req.body;
 
+            // Encrypt credentials before storing
+            const encryptedPassword = password ? encryptCredential(password) : null;
+            const encryptedKey = private_key ? encryptCredential(private_key) : null;
+
             await db.query(`
                 INSERT INTO client_servers
                 (user_id, name, hostname, port, username, password_encrypted, ssh_key, auth_method, server_type, os_type, status, notes, created_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
             `, [
                 user_id, name, hostname, port || 22, username,
-                password || null, private_key || null, auth_type || 'password',
+                encryptedPassword, encryptedKey, auth_type || 'password',
                 server_type || 'vps', os_type || null, status || 'active', notes || null
             ]);
 
@@ -2637,24 +2659,26 @@ const adminController = {
             `;
             let params = [user_id, name, hostname, port || 22, username, auth_type, server_type, os_type, status, notes];
 
-            // Only update password if provided
+            // Only update password if provided (encrypt before storing)
             if (password && password.trim()) {
+                const encryptedPassword = encryptCredential(password);
                 updateQuery = `
                     UPDATE client_servers SET
                         user_id = ?, name = ?, hostname = ?, port = ?, username = ?, password_encrypted = ?,
                         auth_method = ?, server_type = ?, os_type = ?, status = ?, notes = ?, updated_at = NOW()
                 `;
-                params = [user_id, name, hostname, port || 22, username, password, auth_type, server_type, os_type, status, notes];
+                params = [user_id, name, hostname, port || 22, username, encryptedPassword, auth_type, server_type, os_type, status, notes];
             }
 
-            // Only update private key if provided
+            // Only update private key if provided (encrypt before storing)
             if (private_key && private_key.trim()) {
+                const encryptedKey = encryptCredential(private_key);
                 updateQuery = `
                     UPDATE client_servers SET
                         user_id = ?, name = ?, hostname = ?, port = ?, username = ?, ssh_key = ?,
                         auth_method = ?, server_type = ?, os_type = ?, status = ?, notes = ?, updated_at = NOW()
                 `;
-                params = [user_id, name, hostname, port || 22, username, private_key, auth_type, server_type, os_type, status, notes];
+                params = [user_id, name, hostname, port || 22, username, encryptedKey, auth_type, server_type, os_type, status, notes];
             }
 
             updateQuery += ' WHERE id = ?';
@@ -2724,6 +2748,151 @@ const adminController = {
             console.error(error);
             req.flash('error', 'Error deleting server');
             res.redirect('/admin/servers');
+        }
+    },
+
+    // SSH Activity Logs - View all SSH sessions and commands
+    sshActivityLogs: async (req, res) => {
+        try {
+            const page = parseInt(req.query.page) || 1;
+            const limit = 20;
+            const offset = (page - 1) * limit;
+
+            // Build filter conditions
+            const filters = {
+                server_id: req.query.server_id || '',
+                user_id: req.query.user_id || '',
+                status: req.query.status || '',
+                date_range: req.query.date_range || 'week'
+            };
+
+            let whereConditions = [];
+            let params = [];
+
+            if (filters.server_id) {
+                whereConditions.push('s.server_id = ?');
+                params.push(filters.server_id);
+            }
+            if (filters.user_id) {
+                whereConditions.push('s.user_id = ?');
+                params.push(filters.user_id);
+            }
+            if (filters.status) {
+                whereConditions.push('s.status = ?');
+                params.push(filters.status);
+            }
+
+            // Date range filter
+            let dateFilter = '';
+            switch (filters.date_range) {
+                case 'today':
+                    dateFilter = 'AND s.started_at >= CURDATE()';
+                    break;
+                case 'week':
+                    dateFilter = 'AND s.started_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)';
+                    break;
+                case 'month':
+                    dateFilter = 'AND s.started_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)';
+                    break;
+                case 'all':
+                    dateFilter = '';
+                    break;
+                default:
+                    dateFilter = 'AND s.started_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)';
+            }
+
+            const whereClause = whereConditions.length > 0
+                ? 'WHERE ' + whereConditions.join(' AND ') + ' ' + dateFilter
+                : (dateFilter ? 'WHERE 1=1 ' + dateFilter : '');
+
+            // Get sessions with server and user names
+            const [sessions] = await db.query(`
+                SELECT s.*,
+                       cs.name as server_name,
+                       u.full_name as user_name
+                FROM ssh_sessions s
+                LEFT JOIN client_servers cs ON s.server_id = cs.id
+                LEFT JOIN users u ON s.user_id = u.id
+                ${whereClause}
+                ORDER BY s.started_at DESC
+                LIMIT ? OFFSET ?
+            `, [...params, limit, offset]);
+
+            // Get total count for pagination
+            const [countResult] = await db.query(`
+                SELECT COUNT(*) as total FROM ssh_sessions s ${whereClause}
+            `, params);
+            const totalSessions = countResult[0].total;
+            const totalPages = Math.ceil(totalSessions / limit);
+
+            // Get stats
+            const [statsResult] = await db.query(`
+                SELECT
+                    COUNT(*) as totalSessions,
+                    SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) as activeSessions,
+                    SUM(command_count) as totalCommands,
+                    COUNT(DISTINCT user_id) as uniqueUsers
+                FROM ssh_sessions
+            `);
+            const stats = statsResult[0];
+
+            // Get all servers for filter dropdown
+            const [servers] = await db.query('SELECT id, name FROM client_servers ORDER BY name');
+
+            // Get all users who have sessions for filter dropdown
+            const [users] = await db.query(`
+                SELECT DISTINCT u.id, u.full_name as name
+                FROM ssh_sessions s
+                JOIN users u ON s.user_id = u.id
+                ORDER BY u.full_name
+            `);
+
+            // Build query string for pagination (excluding page)
+            const queryParams = [];
+            if (filters.server_id) queryParams.push(`server_id=${filters.server_id}`);
+            if (filters.user_id) queryParams.push(`user_id=${filters.user_id}`);
+            if (filters.status) queryParams.push(`status=${filters.status}`);
+            if (filters.date_range) queryParams.push(`date_range=${filters.date_range}`);
+            const queryString = queryParams.join('&');
+
+            res.render('admin/servers/activity-logs', {
+                pageTitle: 'SSH Activity Logs',
+                activePage: 'ssh-activity',
+                sessions,
+                stats,
+                servers,
+                users,
+                filters,
+                pagination: {
+                    currentPage: page,
+                    totalPages,
+                    totalSessions
+                },
+                queryString
+            });
+        } catch (error) {
+            console.error('SSH Activity Logs Error:', error);
+            req.flash('error', 'Error loading SSH activity logs');
+            res.redirect('/admin/servers');
+        }
+    },
+
+    // SSH Session Commands - Get commands for a specific session (JSON API)
+    sshSessionCommands: async (req, res) => {
+        try {
+            const sessionId = req.params.sessionId;
+
+            const [commands] = await db.query(`
+                SELECT command, executed_at
+                FROM ssh_command_logs
+                WHERE session_id = ?
+                ORDER BY executed_at ASC
+            `, [sessionId]);
+
+            res.json({ success: true, commands });
+        } catch (error) {
+            console.error('SSH Session Commands Error:', error);
+            res.json({ success: false, error: 'Failed to load commands' });
         }
     }
 };

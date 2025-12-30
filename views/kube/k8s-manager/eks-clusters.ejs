@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EKS Clusters - Kubernetes Manager</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <%- include('../partials/kube-sidebar') %>
+    <div class="kube-main">
+        <div class="top-bar mb-3">
+            <div>
+                <h4 class="mb-0"><i class="fab fa-aws me-2 text-warning"></i>AWS EKS Clusters</h4>
+                <small class="text-muted">Manage Elastic Kubernetes Service clusters</small>
+            </div>
+            <div>
+                <a href="/kube/k8s-manager" class="btn btn-sm btn-outline-secondary me-2">
+                    <i class="fas fa-arrow-left me-1"></i>Back
+                </a>
+                <% if (credentials.length > 0) { %>
+                <button class="btn btn-sm btn-outline-info me-2" onclick="syncClusters()">
+                    <i class="fas fa-sync-alt me-1"></i>Sync from AWS
+                </button>
+                <button class="btn btn-sm btn-warning" data-bs-toggle="modal" data-bs-target="#createEKSModal">
+                    <i class="fas fa-plus me-1"></i>Create EKS Cluster
+                </button>
+                <% } %>
+            </div>
+        </div>
+
+        <% if (credentials.length === 0) { %>
+        <!-- No Credentials Warning -->
+        <div class="content-card text-center py-5">
+            <i class="fas fa-key text-warning" style="font-size: 3rem;"></i>
+            <h5 class="mt-3">AWS Credentials Required</h5>
+            <p class="text-muted">Add your AWS credentials to manage EKS clusters</p>
+            <a href="/kube/k8s-manager/aws-credentials" class="btn btn-warning">
+                <i class="fas fa-plus me-1"></i>Add AWS Credentials
+            </a>
+        </div>
+        <% } else { %>
+
+        <!-- Sync Controls -->
+        <div class="content-card mb-3">
+            <div class="row align-items-center">
+                <div class="col-md-4">
+                    <label class="form-label mb-1">AWS Account</label>
+                    <select class="form-select form-select-sm" id="syncCredential">
+                        <% credentials.forEach(cred => { %>
+                        <option value="<%= cred.id %>"><%= cred.name %> (<%= cred.account_id || 'Unknown' %>)</option>
+                        <% }); %>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label mb-1">Region</label>
+                    <select class="form-select form-select-sm" id="syncRegion">
+                        <% regions.forEach(region => { %>
+                        <option value="<%= region.code %>"><%= region.name %></option>
+                        <% }); %>
+                    </select>
+                </div>
+                <div class="col-md-4 text-end">
+                    <label class="form-label mb-1">&nbsp;</label>
+                    <button class="btn btn-sm btn-info d-block w-100" onclick="syncClusters()">
+                        <i class="fas fa-sync-alt me-1"></i>Sync Clusters
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Clusters List -->
+        <div class="content-card mb-3">
+            <h5 class="mb-3"><i class="fas fa-list me-2"></i>EKS Clusters</h5>
+
+            <% if (clusters.length === 0) { %>
+            <div class="text-center py-5">
+                <i class="fab fa-aws text-muted" style="font-size: 3rem;"></i>
+                <p class="text-muted mt-3 mb-0">No EKS clusters found</p>
+                <p class="text-muted"><small>Create a new cluster or sync from AWS</small></p>
+            </div>
+            <% } else { %>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover mb-0" style="font-size: 11px;">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Cluster Name</th>
+                            <th>Region</th>
+                            <th>Version</th>
+                            <th>Status</th>
+                            <th>Endpoint</th>
+                            <th>Created</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <% clusters.forEach(cluster => { %>
+                        <tr>
+                            <td>
+                                <strong><%= cluster.cluster_name %></strong>
+                                <% if (cluster.managed_by_panel) { %>
+                                <span class="badge bg-info ms-1">Managed</span>
+                                <% } %>
+                            </td>
+                            <td><%= cluster.region %></td>
+                            <td><%= cluster.kubernetes_version || '-' %></td>
+                            <td>
+                                <% if (cluster.status === 'ACTIVE') { %>
+                                <span class="badge bg-success"><i class="fas fa-check me-1"></i>Active</span>
+                                <% } else if (cluster.status === 'CREATING') { %>
+                                <span class="badge bg-warning"><i class="fas fa-spinner fa-spin me-1"></i>Creating</span>
+                                <% } else if (cluster.status === 'DELETING') { %>
+                                <span class="badge bg-danger"><i class="fas fa-spinner fa-spin me-1"></i>Deleting</span>
+                                <% } else { %>
+                                <span class="badge bg-secondary"><%= cluster.status %></span>
+                                <% } %>
+                            </td>
+                            <td>
+                                <% if (cluster.endpoint) { %>
+                                <code style="font-size: 9px;"><%= cluster.endpoint.substring(0, 40) %>...</code>
+                                <% } else { %>
+                                -
+                                <% } %>
+                            </td>
+                            <td class="text-muted">
+                                <% if (cluster.created_at_aws) { %>
+                                <%= new Date(cluster.created_at_aws).toLocaleDateString() %>
+                                <% } else { %>
+                                -
+                                <% } %>
+                            </td>
+                            <td class="text-end">
+                                <a href="/kube/k8s-manager/eks/<%= cluster.id %>/nodegroups" class="btn btn-xs btn-outline-primary" title="Node Groups">
+                                    <i class="fas fa-server"></i>
+                                </a>
+                                <button class="btn btn-xs btn-outline-info" onclick="viewCluster('<%= cluster.cluster_name %>', '<%= cluster.region %>', <%= cluster.aws_credential_id %>)" title="Details">
+                                    <i class="fas fa-eye"></i>
+                                </button>
+                                <button class="btn btn-xs btn-outline-danger" onclick="deleteCluster('<%= cluster.cluster_name %>', '<%= cluster.region %>', <%= cluster.aws_credential_id %>)" title="Delete">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </td>
+                        </tr>
+                        <% }); %>
+                    </tbody>
+                </table>
+            </div>
+            <% } %>
+        </div>
+
+        <!-- Pricing Info -->
+        <div class="row">
+            <div class="col-md-8">
+                <div class="content-card border-warning">
+                    <h5 class="mb-3"><i class="fas fa-dollar-sign me-2 text-warning"></i>EKS Pricing</h5>
+                    <div class="row" style="font-size: 11px;">
+                        <div class="col-md-6">
+                            <h6>Control Plane</h6>
+                            <p class="mb-2"><strong>$0.10/hour</strong> per cluster (~$72/month)</p>
+                            <p class="text-muted mb-0">AWS manages the Kubernetes control plane including etcd, API server, scheduler, and controller manager.</p>
+                        </div>
+                        <div class="col-md-6">
+                            <h6>Worker Nodes (EC2)</h6>
+                            <table class="table table-sm mb-0">
+                                <tr><td>t3.medium</td><td>~$30/month</td></tr>
+                                <tr><td>t3.large</td><td>~$60/month</td></tr>
+                                <tr><td>m5.large</td><td>~$70/month</td></tr>
+                                <tr><td>m5.xlarge</td><td>~$140/month</td></tr>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="content-card">
+                    <h5 class="mb-3"><i class="fas fa-lightbulb me-2"></i>Tips</h5>
+                    <ul style="font-size: 11px;" class="mb-0 ps-3">
+                        <li class="mb-2">Use Spot instances for non-critical workloads</li>
+                        <li class="mb-2">Enable cluster autoscaler</li>
+                        <li class="mb-2">Use Fargate for serverless pods</li>
+                        <li class="mb-2">Monitor with CloudWatch</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        <% } %>
+    </div>
+
+    <!-- Create EKS Modal -->
+    <div class="modal fade" id="createEKSModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fab fa-aws me-2"></i>Create EKS Cluster</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-warning" style="font-size: 11px;">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        <strong>Note:</strong> Creating an EKS cluster will incur AWS charges (~$0.10/hour for control plane + EC2 costs for nodes).
+                    </div>
+
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label">AWS Account *</label>
+                            <select class="form-select form-select-sm" id="eksCredential" onchange="loadVPCs()">
+                                <% credentials.forEach(cred => { %>
+                                <option value="<%= cred.id %>"><%= cred.name %></option>
+                                <% }); %>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Region *</label>
+                            <select class="form-select form-select-sm" id="eksRegion" onchange="loadVPCs()">
+                                <% regions.forEach(region => { %>
+                                <option value="<%= region.code %>"><%= region.name %></option>
+                                <% }); %>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Cluster Name *</label>
+                            <input type="text" class="form-control form-control-sm" id="eksName" required placeholder="my-eks-cluster">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Kubernetes Version</label>
+                            <select class="form-select form-select-sm" id="eksVersion">
+                                <% versions.forEach(v => { %>
+                                <option value="<%= v.version %>" <%= v.is_default ? 'selected' : '' %>><%= v.version %> <%= v.is_default ? '(Default)' : '' %></option>
+                                <% }); %>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">VPC *</label>
+                        <select class="form-select form-select-sm" id="eksVpc" onchange="loadSubnets()">
+                            <option value="">Loading VPCs...</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Subnets * (Select at least 2 in different AZs)</label>
+                        <select class="form-select form-select-sm" id="eksSubnets" multiple size="4">
+                            <option value="">Select a VPC first...</option>
+                        </select>
+                        <small class="text-muted">Hold Ctrl/Cmd to select multiple</small>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">EKS Cluster Role ARN *</label>
+                        <input type="text" class="form-control form-control-sm" id="eksRoleArn" placeholder="arn:aws:iam::123456789:role/eksClusterRole">
+                        <small class="text-muted">IAM role with AmazonEKSClusterPolicy attached</small>
+                    </div>
+
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="eksPublicAccess" checked>
+                                <label class="form-check-label" for="eksPublicAccess">Public Endpoint Access</label>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="eksPrivateAccess">
+                                <label class="form-check-label" for="eksPrivateAccess">Private Endpoint Access</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-sm btn-warning" onclick="createEKSCluster()">
+                        <i class="fas fa-rocket me-1"></i>Create Cluster
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        async function syncClusters() {
+            const credentialId = document.getElementById('syncCredential').value;
+            const region = document.getElementById('syncRegion').value;
+
+            try {
+                const response = await fetch('/kube/k8s-manager/eks/sync', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ credentialId, region })
+                });
+                const result = await response.json();
+
+                if (result.success) {
+                    alert(`Synced ${result.data?.length || 0} clusters from AWS`);
+                    location.reload();
+                } else {
+                    alert('Error: ' + result.error);
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+
+        async function loadVPCs() {
+            const credentialId = document.getElementById('eksCredential').value;
+            const region = document.getElementById('eksRegion').value;
+
+            const vpcSelect = document.getElementById('eksVpc');
+            vpcSelect.innerHTML = '<option value="">Loading...</option>';
+
+            try {
+                const response = await fetch(`/kube/k8s-manager/eks/vpcs?credentialId=${credentialId}&region=${region}`);
+                const result = await response.json();
+
+                if (result.success) {
+                    vpcSelect.innerHTML = '<option value="">Select a VPC...</option>';
+                    result.data.forEach(vpc => {
+                        vpcSelect.innerHTML += `<option value="${vpc.vpcId}">${vpc.name} (${vpc.vpcId}) - ${vpc.cidrBlock}</option>`;
+                    });
+                } else {
+                    vpcSelect.innerHTML = '<option value="">Error loading VPCs</option>';
+                }
+            } catch (error) {
+                vpcSelect.innerHTML = '<option value="">Error loading VPCs</option>';
+            }
+        }
+
+        async function loadSubnets() {
+            const credentialId = document.getElementById('eksCredential').value;
+            const region = document.getElementById('eksRegion').value;
+            const vpcId = document.getElementById('eksVpc').value;
+
+            const subnetSelect = document.getElementById('eksSubnets');
+            subnetSelect.innerHTML = '<option value="">Loading...</option>';
+
+            if (!vpcId) return;
+
+            try {
+                const response = await fetch(`/kube/k8s-manager/eks/subnets?credentialId=${credentialId}&region=${region}&vpcId=${vpcId}`);
+                const result = await response.json();
+
+                if (result.success) {
+                    subnetSelect.innerHTML = '';
+                    result.data.forEach(subnet => {
+                        subnetSelect.innerHTML += `<option value="${subnet.subnetId}">${subnet.name} (${subnet.subnetId}) - ${subnet.availabilityZone}</option>`;
+                    });
+                } else {
+                    subnetSelect.innerHTML = '<option value="">Error loading subnets</option>';
+                }
+            } catch (error) {
+                subnetSelect.innerHTML = '<option value="">Error loading subnets</option>';
+            }
+        }
+
+        async function createEKSCluster() {
+            const subnetSelect = document.getElementById('eksSubnets');
+            const selectedSubnets = Array.from(subnetSelect.selectedOptions).map(opt => opt.value);
+
+            if (selectedSubnets.length < 2) {
+                alert('Please select at least 2 subnets in different availability zones');
+                return;
+            }
+
+            const data = {
+                credentialId: document.getElementById('eksCredential').value,
+                region: document.getElementById('eksRegion').value,
+                name: document.getElementById('eksName').value,
+                version: document.getElementById('eksVersion').value,
+                roleArn: document.getElementById('eksRoleArn').value,
+                subnetIds: selectedSubnets,
+                endpointPublicAccess: document.getElementById('eksPublicAccess').checked,
+                endpointPrivateAccess: document.getElementById('eksPrivateAccess').checked
+            };
+
+            if (!data.name || !data.roleArn) {
+                alert('Please fill in required fields');
+                return;
+            }
+
+            try {
+                const response = await fetch('/kube/k8s-manager/eks/create', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await response.json();
+
+                if (result.success) {
+                    alert('EKS cluster creation initiated! This will take 10-15 minutes.');
+                    location.reload();
+                } else {
+                    alert('Error: ' + result.error);
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+
+        async function deleteCluster(clusterName, region, credentialId) {
+            if (!confirm(`Delete EKS cluster "${clusterName}"?\n\nThis will:\n- Delete the control plane\n- NOT delete node groups (delete them first)\n- NOT delete associated resources (VPC, IAM, etc.)\n\nThis action cannot be undone!`)) return;
+
+            try {
+                const response = await fetch('/kube/k8s-manager/eks/delete', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ credentialId, region, clusterName })
+                });
+                const result = await response.json();
+
+                if (result.success) {
+                    alert('Cluster deletion initiated');
+                    location.reload();
+                } else {
+                    alert('Error: ' + result.error);
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+
+        function viewCluster(clusterName, region, credentialId) {
+            alert('Cluster details view - Coming soon!');
+        }
+
+        // Load VPCs on page load if credentials exist
+        <% if (credentials.length > 0) { %>
+        document.addEventListener('DOMContentLoaded', loadVPCs);
+        <% } %>
+    </script>
+</body>
+</html>

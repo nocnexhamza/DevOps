@@ -1,0 +1,556 @@
+<div class="sidebar" id="kubeSidebar">
+    <div class="sidebar-header">
+        <h4 class="mb-0"><i class="fas fa-dharmachakra me-2"></i>Code0.space</h4>
+        <small>Kubernetes Manager</small>
+    </div>
+    <div class="sidebar-menu" id="sidebarMenu">
+        <!-- Dashboard -->
+        <a href="/kube/dashboard" class="menu-item <%= currentPage === 'dashboard' ? 'active' : '' %>">
+            <i class="fas fa-th-large"></i>
+            <span>Dashboard</span>
+        </a>
+
+        <div class="menu-section">K8s Manager</div>
+
+        <a href="/kube/k8s-manager" class="menu-item <%= currentPage === 'k8s-manager' ? 'active' : '' %>">
+            <i class="fas fa-dharmachakra"></i>
+            <span>Overview</span>
+        </a>
+        <a href="/kube/k8s-manager/eks" class="menu-item <%= currentPage === 'eks-clusters' ? 'active' : '' %>">
+            <i class="fab fa-aws"></i>
+            <span>AWS EKS</span>
+        </a>
+        <a href="/kube/k8s-manager/selfhosted" class="menu-item <%= currentPage === 'selfhosted-clusters' ? 'active' : '' %>">
+            <i class="fas fa-server"></i>
+            <span>Self-Hosted (k3s/k8s)</span>
+        </a>
+        <a href="/kube/k8s-manager/aws-credentials" class="menu-item <%= currentPage === 'aws-credentials' ? 'active' : '' %>">
+            <i class="fas fa-key"></i>
+            <span>AWS Credentials</span>
+        </a>
+
+        <div class="menu-section">Clusters</div>
+
+        <a href="/kube/clusters" class="menu-item <%= currentPage === 'clusters' ? 'active' : '' %>">
+            <i class="fas fa-server"></i>
+            <span>All Clusters</span>
+            <% if (typeof clusterCount !== 'undefined' && clusterCount > 0) { %>
+                <span class="menu-badge"><%= clusterCount %></span>
+            <% } %>
+        </a>
+        <a href="/kube/clusters/add" class="menu-item <%= currentPage === 'clusters-add' ? 'active' : '' %>">
+            <i class="fas fa-plus-circle"></i>
+            <span>Add Cluster</span>
+        </a>
+
+        <div class="menu-section">Workloads</div>
+
+        <a href="/kube/deployments" class="menu-item <%= currentPage === 'deployments' ? 'active' : '' %>">
+            <i class="fas fa-rocket"></i>
+            <span>Deployments</span>
+        </a>
+        <a href="/kube/pods" class="menu-item <%= currentPage === 'pods' ? 'active' : '' %>">
+            <i class="fas fa-cube"></i>
+            <span>Pods</span>
+        </a>
+        <a href="/kube/statefulsets" class="menu-item <%= currentPage === 'statefulsets' ? 'active' : '' %>">
+            <i class="fas fa-database"></i>
+            <span>StatefulSets</span>
+        </a>
+        <a href="/kube/daemonsets" class="menu-item <%= currentPage === 'daemonsets' ? 'active' : '' %>">
+            <i class="fas fa-clone"></i>
+            <span>DaemonSets</span>
+        </a>
+        <a href="/kube/jobs" class="menu-item <%= currentPage === 'jobs' ? 'active' : '' %>">
+            <i class="fas fa-tasks"></i>
+            <span>Jobs & CronJobs</span>
+        </a>
+
+        <div class="menu-section">Networking</div>
+
+        <a href="/kube/services" class="menu-item <%= currentPage === 'services' ? 'active' : '' %>">
+            <i class="fas fa-network-wired"></i>
+            <span>Services</span>
+        </a>
+        <a href="/kube/ingress" class="menu-item <%= currentPage === 'ingress' ? 'active' : '' %>">
+            <i class="fas fa-door-open"></i>
+            <span>Ingress</span>
+        </a>
+        <a href="/kube/network-policies" class="menu-item <%= currentPage === 'network-policies' ? 'active' : '' %>">
+            <i class="fas fa-shield-alt"></i>
+            <span>Network Policies</span>
+        </a>
+
+        <div class="menu-section">Storage</div>
+
+        <a href="/kube/volumes" class="menu-item <%= currentPage === 'volumes' ? 'active' : '' %>">
+            <i class="fas fa-hdd"></i>
+            <span>Persistent Volumes</span>
+        </a>
+        <a href="/kube/storage-classes" class="menu-item <%= currentPage === 'storage-classes' ? 'active' : '' %>">
+            <i class="fas fa-layer-group"></i>
+            <span>Storage Classes</span>
+        </a>
+
+        <div class="menu-section">Configuration</div>
+
+        <a href="/kube/configmaps" class="menu-item <%= currentPage === 'configmaps' ? 'active' : '' %>">
+            <i class="fas fa-file-code"></i>
+            <span>ConfigMaps</span>
+        </a>
+        <a href="/kube/secrets" class="menu-item <%= currentPage === 'secrets' ? 'active' : '' %>">
+            <i class="fas fa-key"></i>
+            <span>Secrets</span>
+        </a>
+        <a href="/kube/namespaces" class="menu-item <%= currentPage === 'namespaces' ? 'active' : '' %>">
+            <i class="fas fa-folder"></i>
+            <span>Namespaces</span>
+        </a>
+
+        <div class="menu-section">Access Control</div>
+
+        <a href="/kube/rbac/roles" class="menu-item <%= currentPage === 'roles' ? 'active' : '' %>">
+            <i class="fas fa-user-shield"></i>
+            <span>Roles & Bindings</span>
+        </a>
+        <a href="/kube/rbac/service-accounts" class="menu-item <%= currentPage === 'service-accounts' ? 'active' : '' %>">
+            <i class="fas fa-id-badge"></i>
+            <span>Service Accounts</span>
+        </a>
+
+        <div class="menu-section">Monitoring</div>
+
+        <a href="/kube/monitoring/metrics" class="menu-item <%= currentPage === 'metrics' ? 'active' : '' %>">
+            <i class="fas fa-chart-area"></i>
+            <span>Metrics</span>
+        </a>
+        <a href="/kube/monitoring/logs" class="menu-item <%= currentPage === 'logs' ? 'active' : '' %>">
+            <i class="fas fa-scroll"></i>
+            <span>Logs</span>
+        </a>
+        <a href="/kube/monitoring/alerts" class="menu-item <%= currentPage === 'alerts' ? 'active' : '' %>">
+            <i class="fas fa-bell"></i>
+            <span>Alerts</span>
+            <% if (typeof alertCount !== 'undefined' && alertCount > 0) { %>
+                <span class="menu-badge"><%= alertCount %></span>
+            <% } %>
+        </a>
+        <a href="/kube/monitoring/events" class="menu-item <%= currentPage === 'events' ? 'active' : '' %>">
+            <i class="fas fa-stream"></i>
+            <span>Events</span>
+        </a>
+
+        <div class="menu-section">Helm</div>
+
+        <a href="/kube/helm/charts" class="menu-item <%= currentPage === 'helm-charts' ? 'active' : '' %>">
+            <i class="fas fa-box-open"></i>
+            <span>Charts</span>
+        </a>
+        <a href="/kube/helm/releases" class="menu-item <%= currentPage === 'helm-releases' ? 'active' : '' %>">
+            <i class="fas fa-clipboard-list"></i>
+            <span>Releases</span>
+        </a>
+        <a href="/kube/helm/repositories" class="menu-item <%= currentPage === 'helm-repos' ? 'active' : '' %>">
+            <i class="fas fa-archive"></i>
+            <span>Repositories</span>
+        </a>
+
+        <div class="menu-section">Integrations</div>
+
+        <a href="/kube/integrations/rancher" class="menu-item <%= currentPage === 'rancher' ? 'active' : '' %>">
+            <i class="fas fa-hat-cowboy"></i>
+            <span>Rancher</span>
+        </a>
+        <a href="/kube/integrations/argocd" class="menu-item <%= currentPage === 'argocd' ? 'active' : '' %>">
+            <i class="fas fa-sync-alt"></i>
+            <span>ArgoCD</span>
+        </a>
+        <a href="/kube/integrations/registry" class="menu-item <%= currentPage === 'registry' ? 'active' : '' %>">
+            <i class="fab fa-docker"></i>
+            <span>Container Registry</span>
+        </a>
+        <a href="/kube/integrations/gitops" class="menu-item <%= currentPage === 'gitops' ? 'active' : '' %>">
+            <i class="fab fa-git-alt"></i>
+            <span>GitOps</span>
+        </a>
+
+        <div class="menu-section">System</div>
+
+        <a href="/kube/settings" class="menu-item <%= currentPage === 'settings' ? 'active' : '' %>">
+            <i class="fas fa-cog"></i>
+            <span>Settings</span>
+        </a>
+        <a href="/kube/kubeconfig" class="menu-item <%= currentPage === 'kubeconfig' ? 'active' : '' %>">
+            <i class="fas fa-file-export"></i>
+            <span>Kubeconfig Export</span>
+        </a>
+
+        <div class="menu-divider"></div>
+
+        <a href="/admin/dashboard" class="menu-item text-info">
+            <i class="fas fa-arrow-left"></i>
+            <span>Back to Admin</span>
+        </a>
+    </div>
+</div>
+
+<style>
+:root {
+    --primary: #1a1a2e;
+    --secondary: #16213e;
+    --accent: #0f3460;
+    --highlight: #e94560;
+    --sidebar-width: 200px;
+}
+
+* {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+body {
+    font-size: 12px;
+    line-height: 1.4;
+    color: #333;
+    background-color: #f4f6f9;
+    margin: 0;
+    padding: 0;
+}
+
+.sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 100vh;
+    width: var(--sidebar-width);
+    background: var(--primary);
+    color: white;
+    overflow-y: auto;
+    overflow-x: hidden;
+    z-index: 1000;
+    scrollbar-width: thin;
+    scrollbar-color: var(--accent) var(--primary);
+}
+
+.sidebar::-webkit-scrollbar { width: 4px; }
+.sidebar::-webkit-scrollbar-track { background: var(--primary); }
+.sidebar::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 2px; }
+
+.sidebar-header {
+    padding: 12px 10px;
+    background: linear-gradient(135deg, var(--accent) 0%, var(--highlight) 100%);
+    text-align: center;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+}
+
+.sidebar-header h4 {
+    font-size: 0.9rem;
+    margin-bottom: 0;
+}
+
+.sidebar-header small {
+    font-size: 10px;
+    opacity: 0.8;
+}
+
+.sidebar-menu {
+    padding: 8px 0;
+}
+
+.menu-section {
+    padding: 10px 12px 4px;
+    font-size: 9px;
+    text-transform: uppercase;
+    color: #555;
+    letter-spacing: 0.5px;
+    font-weight: 600;
+}
+
+.menu-item {
+    padding: 7px 12px;
+    color: #aaa;
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    transition: all 0.2s;
+    border-left: 2px solid transparent;
+    font-size: 11.5px;
+}
+
+.menu-item:hover,
+.menu-item.active {
+    background: var(--secondary);
+    color: white;
+    border-left-color: var(--highlight);
+}
+
+.menu-item i {
+    width: 18px;
+    margin-right: 8px;
+    font-size: 11px;
+}
+
+.menu-item span { flex: 1; }
+
+.menu-badge {
+    background: var(--highlight);
+    color: white;
+    padding: 1px 5px;
+    border-radius: 8px;
+    font-size: 9px;
+    font-weight: 600;
+}
+
+.menu-divider {
+    border-top: 1px solid #333;
+    margin: 8px 12px;
+}
+
+/* Main Content */
+.kube-main {
+    margin-left: var(--sidebar-width);
+    padding: 12px 15px;
+    min-height: 100vh;
+    background: #f4f6f9;
+}
+
+/* Top bar */
+.top-bar {
+    background: white;
+    padding: 10px 15px;
+    border-radius: 6px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+    margin-bottom: 15px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+/* Page title */
+.page-title {
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin-bottom: 0;
+    color: #333;
+}
+
+/* Cards */
+.content-card {
+    background: white;
+    border-radius: 5px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+    padding: 12px;
+    margin-bottom: 12px;
+}
+
+.content-card h5 {
+    font-size: 0.85rem;
+    font-weight: 600;
+    margin-bottom: 10px;
+}
+
+/* Tables */
+.table {
+    font-size: 11.5px;
+    margin-bottom: 0;
+}
+
+.table th {
+    font-weight: 600;
+    color: #495057;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    padding: 6px 10px;
+    background: #f8f9fa;
+    border-bottom: 1px solid #dee2e6;
+    border-top: none;
+}
+
+.table td {
+    padding: 6px 10px;
+    vertical-align: middle;
+    border-color: #eee;
+}
+
+/* Buttons */
+.btn {
+    font-size: 11px;
+    padding: 5px 10px;
+    border-radius: 3px;
+    font-weight: 500;
+}
+
+.btn-sm {
+    font-size: 10px;
+    padding: 3px 7px;
+}
+
+/* Form elements */
+.form-label {
+    font-weight: 500;
+    color: #495057;
+    font-size: 11px;
+    margin-bottom: 3px;
+}
+
+.form-control,
+.form-select {
+    font-size: 12px;
+    padding: 5px 8px;
+    border-radius: 3px;
+    border: 1px solid #dee2e6;
+}
+
+/* Badges */
+.badge {
+    font-size: 9px;
+    font-weight: 500;
+    padding: 2px 6px;
+    border-radius: 2px;
+}
+
+/* Status badges */
+.status-badge {
+    padding: 3px 8px;
+    border-radius: 10px;
+    font-size: 10px;
+    font-weight: 600;
+}
+
+.status-active { background: rgba(40,167,69,0.1); color: #28a745; }
+.status-inactive { background: rgba(220,53,69,0.1); color: #dc3545; }
+.status-provisioning { background: rgba(255,193,7,0.1); color: #ffc107; }
+
+/* Stat cards */
+.stat-card {
+    background: white;
+    border-radius: 5px;
+    padding: 12px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+}
+
+.stat-card .stat-value {
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.stat-card .stat-label {
+    font-size: 10px;
+    color: #6c757d;
+    text-transform: uppercase;
+}
+
+/* Cluster cards */
+.cluster-card {
+    border: 1px solid #dee2e6;
+    border-radius: 5px;
+    padding: 12px;
+    margin-bottom: 10px;
+    transition: all 0.2s;
+}
+
+.cluster-card:hover {
+    border-color: var(--highlight);
+    box-shadow: 0 2px 8px rgba(233, 69, 96, 0.1);
+}
+
+.cluster-card.imported {
+    background: rgba(40,167,69,0.05);
+    border-color: #28a745;
+}
+
+.cluster-icon {
+    width: 36px;
+    height: 36px;
+    background: linear-gradient(135deg, var(--accent), var(--highlight));
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-size: 14px;
+}
+
+.cluster-stats {
+    display: flex;
+    gap: 16px;
+    margin-top: 8px;
+}
+
+.cluster-stat {
+    font-size: 11px;
+    color: #6c757d;
+}
+
+.cluster-stat strong {
+    color: #333;
+}
+
+/* Connection status */
+.connection-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 5px;
+    margin-bottom: 12px;
+    font-size: 11px;
+}
+
+.connection-status.connected { background: rgba(40,167,69,0.1); color: #28a745; }
+.connection-status.disconnected { background: rgba(220,53,69,0.1); color: #dc3545; }
+.connection-status.testing { background: rgba(255,193,7,0.1); color: #ffc107; }
+
+/* Empty state */
+.empty-state {
+    text-align: center;
+    padding: 30px 15px;
+    color: #6c757d;
+}
+
+.empty-state i {
+    font-size: 32px;
+    color: #ddd;
+    margin-bottom: 10px;
+}
+
+.empty-state p {
+    font-size: 12px;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .sidebar {
+        width: 100%;
+        height: auto;
+        position: relative;
+    }
+    .kube-main {
+        margin-left: 0;
+    }
+}
+</style>
+
+<script>
+(function() {
+    const sidebar = document.getElementById('kubeSidebar');
+    const storageKey = 'kubeSidebarScrollPos';
+
+    const savedPos = localStorage.getItem(storageKey);
+    if (savedPos !== null) {
+        sidebar.scrollTop = parseInt(savedPos, 10);
+    }
+
+    sidebar.addEventListener('scroll', function() {
+        localStorage.setItem(storageKey, sidebar.scrollTop);
+    });
+
+    document.querySelectorAll('#kubeSidebar .menu-item').forEach(function(link) {
+        link.addEventListener('click', function() {
+            localStorage.setItem(storageKey, sidebar.scrollTop);
+        });
+    });
+})();
+</script>

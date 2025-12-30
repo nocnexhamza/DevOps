@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Kubernetes</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { font-family: 'Inter', sans-serif; background: #f8f9fa; }
+        .k8s-layout { display: flex; }
+        .k8s-content { flex: 1; padding: 20px; margin-left: 200px; }
+        .card { border: none; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .template-card { cursor: pointer; transition: all 0.2s; height: 100%; }
+        .template-card:hover { border-color: #0d6efd !important; transform: translateY(-2px); }
+        .template-card.selected { border-color: #0d6efd !important; background: #f0f7ff; }
+        .template-icon { font-size: 2rem; margin-bottom: 10px; }
+        .yaml-editor {
+            font-family: 'Monaco', 'Menlo', monospace;
+            font-size: 12px;
+            min-height: 300px;
+            background: #1e1e1e;
+            color: #d4d4d4;
+            border: none;
+            border-radius: 8px;
+        }
+        .nav-pills .nav-link { font-size: 13px; }
+        .nav-pills .nav-link.active { background: #0d6efd; }
+        @media (max-width: 768px) { .k8s-content { margin-left: 0; } }
+    </style>
+</head>
+<body>
+    <div class="k8s-layout">
+        <%- include('../partials/k8s-sidebar', { currentK8sPage: 'deploy', assignment }) %>
+
+        <div class="k8s-content">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div>
+                    <h4 class="mb-0"><i class="fas fa-rocket me-2"></i><%= pageTitle %></h4>
+                    <small class="text-muted">Deploy applications to your namespace</small>
+                </div>
+            </div>
+
+            <!-- Deploy Method Tabs -->
+            <ul class="nav nav-pills mb-4" id="deployTabs">
+                <li class="nav-item">
+                    <a class="nav-link active" data-bs-toggle="pill" href="#templates">
+                        <i class="fas fa-cube me-1"></i>Templates
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" data-bs-toggle="pill" href="#yaml">
+                        <i class="fas fa-code me-1"></i>Custom YAML
+                    </a>
+                </li>
+            </ul>
+
+            <div class="tab-content">
+                <!-- Templates Tab -->
+                <div class="tab-pane fade show active" id="templates">
+                    <div class="row mb-4">
+                        <% if (templates.length === 0) { %>
+                        <div class="col-12">
+                            <div class="alert alert-info">
+                                <i class="fas fa-info-circle me-2"></i>
+                                No templates available. Use the Custom YAML tab to deploy your application.
+                            </div>
+                        </div>
+                        <% } else { %>
+                        <% templates.forEach(template => { %>
+                        <div class="col-md-4 mb-3">
+                            <div class="card template-card border" data-template-id="<%= template.id %>" onclick="selectTemplate(<%= template.id %>)">
+                                <div class="card-body text-center">
+                                    <div class="template-icon text-<%= template.icon_color || 'primary' %>">
+                                        <i class="<%= template.icon || 'fas fa-cube' %>"></i>
+                                    </div>
+                                    <h6 class="mb-1"><%= template.name %></h6>
+                                    <p class="text-muted small mb-2"><%= template.description %></p>
+                                    <% if (template.is_featured) { %>
+                                    <span class="badge bg-warning text-dark">Featured</span>
+                                    <% } %>
+                                    <span class="badge bg-light text-dark"><%= template.category || 'General' %></span>
+                                </div>
+                            </div>
+                        </div>
+                        <% }); %>
+                        <% } %>
+                    </div>
+
+                    <!-- Template Variables Form (hidden by default) -->
+                    <div class="card" id="templateForm" style="display: none;">
+                        <div class="card-header">
+                            <i class="fas fa-cog me-2"></i>Configure <span id="selectedTemplateName"></span>
+                        </div>
+                        <div class="card-body">
+                            <div id="templateVariables">
+                                <!-- Variables will be populated dynamically -->
+                            </div>
+                            <div class="mt-3">
+                                <button type="button" class="btn btn-primary" onclick="deployFromTemplate()">
+                                    <i class="fas fa-rocket me-1"></i>Deploy
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary ms-2" onclick="cancelTemplate()">
+                                    Cancel
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Custom YAML Tab -->
+                <div class="tab-pane fade" id="yaml">
+                    <div class="card">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <span><i class="fas fa-code me-2"></i>YAML Editor</span>
+                            <div>
+                                <button class="btn btn-sm btn-outline-secondary" onclick="insertExample('deployment')">
+                                    Example Deployment
+                                </button>
+                                <button class="btn btn-sm btn-outline-secondary ms-1" onclick="insertExample('service')">
+                                    Example Service
+                                </button>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div class="mb-3">
+                                <label class="form-label">Deployment Name</label>
+                                <input type="text" id="deploymentName" class="form-control" placeholder="my-app">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">YAML Content</label>
+                                <textarea id="yamlContent" class="form-control yaml-editor" placeholder="# Paste your Kubernetes YAML here..."></textarea>
+                            </div>
+                            <div class="alert alert-info small">
+                                <i class="fas fa-info-circle me-2"></i>
+                                Your resources will be deployed to namespace: <code><%= assignment.namespace_name %></code>
+                            </div>
+                            <button type="button" class="btn btn-primary" onclick="deployFromYaml()">
+                                <i class="fas fa-rocket me-1"></i>Deploy YAML
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recent Deployments -->
+            <div class="card mt-4">
+                <div class="card-header"><i class="fas fa-history me-2"></i>Recent Deployments</div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0" style="font-size: 13px;">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Type</th>
+                                    <th>Status</th>
+                                    <th>Deployed</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <% if (history.length === 0) { %>
+                                <tr>
+                                    <td colspan="4" class="text-center text-muted py-3">No deployment history</td>
+                                </tr>
+                                <% } else { %>
+                                <% history.forEach(h => { %>
+                                <tr>
+                                    <td><%= h.deployment_name %></td>
+                                    <td>
+                                        <span class="badge bg-<%= h.deployment_type === 'template' ? 'info' : 'secondary' %>">
+                                            <%= h.deployment_type %>
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-<%= h.status === 'running' ? 'success' : h.status === 'failed' ? 'danger' : 'warning' %>">
+                                            <%= h.status %>
+                                        </span>
+                                    </td>
+                                    <td class="text-muted"><%= new Date(h.deployed_at).toLocaleString() %></td>
+                                </tr>
+                                <% }); %>
+                                <% } %>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let selectedTemplateId = null;
+        const templates = <%- JSON.stringify(templates) %>;
+
+        function selectTemplate(id) {
+            // Deselect all
+            document.querySelectorAll('.template-card').forEach(c => c.classList.remove('selected'));
+
+            // Select this one
+            const card = document.querySelector(`[data-template-id="${id}"]`);
+            card.classList.add('selected');
+
+            selectedTemplateId = id;
+            const template = templates.find(t => t.id === id);
+
+            document.getElementById('selectedTemplateName').textContent = template.name;
+            document.getElementById('templateForm').style.display = 'block';
+
+            // Build variables form
+            const variablesDiv = document.getElementById('templateVariables');
+            const vars = template.variables ? JSON.parse(template.variables) : {};
+
+            let html = '<div class="row">';
+
+            // Always add APP_NAME
+            html += `
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Application Name</label>
+                    <input type="text" class="form-control" name="APP_NAME" placeholder="my-app" required>
+                </div>
+            `;
+
+            // Add custom variables
+            for (const [key, config] of Object.entries(vars)) {
+                html += `
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">${config.label || key}</label>
+                        <input type="${config.type || 'text'}" class="form-control"
+                               name="${key}" placeholder="${config.default || ''}"
+                               ${config.required ? 'required' : ''}>
+                        ${config.help ? `<small class="text-muted">${config.help}</small>` : ''}
+                    </div>
+                `;
+            }
+
+            html += '</div>';
+            variablesDiv.innerHTML = html;
+        }
+
+        function cancelTemplate() {
+            selectedTemplateId = null;
+            document.querySelectorAll('.template-card').forEach(c => c.classList.remove('selected'));
+            document.getElementById('templateForm').style.display = 'none';
+        }
+
+        async function deployFromTemplate() {
+            if (!selectedTemplateId) return;
+
+            const variables = {};
+            document.querySelectorAll('#templateVariables input').forEach(input => {
+                if (input.value) {
+                    variables[input.name] = input.value;
+                }
+            });
+
+            if (!variables.APP_NAME) {
+                alert('Application name is required');
+                return;
+            }
+
+            try {
+                const response = await fetch('/kube/client/deploy/template', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        template_id: selectedTemplateId,
+                        variables
+                    })
+                });
+                const result = await response.json();
+
+                if (result.success) {
+                    alert('Deployment successful!');
+                    location.href = '/kube/client/deployments';
+                } else {
+                    alert('Error: ' + result.error);
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+
+        async function deployFromYaml() {
+            const name = document.getElementById('deploymentName').value;
+            const yaml = document.getElementById('yamlContent').value;
+
+            if (!yaml.trim()) {
+                alert('YAML content is required');
+                return;
+            }
+
+            try {
+                const response = await fetch('/kube/client/deploy/yaml', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ yaml, name })
+                });
+                const result = await response.json();
+
+                if (result.success) {
+                    alert('Deployment successful!');
+                    location.href = '/kube/client/deployments';
+                } else {
+                    alert('Error: ' + result.error);
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+
+        function insertExample(type) {
+            const namespace = '<%= assignment.namespace_name %>';
+            let yaml = '';
+
+            if (type === 'deployment') {
+                yaml = `apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: my-app
+  namespace: ${namespace}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: my-app
+  template:
+    metadata:
+      labels:
+        app: my-app
+    spec:
+      containers:
+      - name: my-app
+        image: nginx:alpine
+        ports:
+        - containerPort: 80
+        resources:
+          limits:
+            cpu: "100m"
+            memory: "128Mi"
+          requests:
+            cpu: "50m"
+            memory: "64Mi"`;
+            } else if (type === 'service') {
+                yaml = `apiVersion: v1
+kind: Service
+metadata:
+  name: my-app-svc
+  namespace: ${namespace}
+spec:
+  type: ClusterIP
+  selector:
+    app: my-app
+  ports:
+  - port: 80
+    targetPort: 80`;
+            }
+
+            document.getElementById('yamlContent').value = yaml;
+        }
+    </script>
+</body>
+</html>

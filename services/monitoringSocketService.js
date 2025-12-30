@@ -38,6 +38,44 @@ function init(server) {
             console.log(`[Socket.io] Socket ${socket.id} joined admin monitoring room`);
         });
 
+        // Join K8s cluster room for installation progress
+        socket.on('join:k8s:cluster', (clusterId) => {
+            socket.join(`k8s:cluster:${clusterId}`);
+            console.log(`[Socket.io] Socket ${socket.id} joined K8s cluster room: ${clusterId}`);
+        });
+
+        // Leave K8s cluster room
+        socket.on('leave:k8s:cluster', (clusterId) => {
+            socket.leave(`k8s:cluster:${clusterId}`);
+            console.log(`[Socket.io] Socket ${socket.id} left K8s cluster room: ${clusterId}`);
+        });
+
+        // Join K8s client assignment room (for namespace updates)
+        socket.on('join:k8s:assignment', (assignmentId) => {
+            socket.join(`k8s:assignment:${assignmentId}`);
+            console.log(`[Socket.io] Socket ${socket.id} joined K8s assignment room: ${assignmentId}`);
+        });
+
+        // Leave K8s client assignment room
+        socket.on('leave:k8s:assignment', (assignmentId) => {
+            socket.leave(`k8s:assignment:${assignmentId}`);
+            console.log(`[Socket.io] Socket ${socket.id} left K8s assignment room: ${assignmentId}`);
+        });
+
+        // Join K8s pod logs stream
+        socket.on('join:k8s:pod:logs', (data) => {
+            const { assignmentId, podName } = data;
+            socket.join(`k8s:pod:logs:${assignmentId}:${podName}`);
+            console.log(`[Socket.io] Socket ${socket.id} joined K8s pod logs: ${podName}`);
+        });
+
+        // Leave K8s pod logs stream
+        socket.on('leave:k8s:pod:logs', (data) => {
+            const { assignmentId, podName } = data;
+            socket.leave(`k8s:pod:logs:${assignmentId}:${podName}`);
+            console.log(`[Socket.io] Socket ${socket.id} left K8s pod logs: ${podName}`);
+        });
+
         // Request container status refresh
         socket.on('container:refresh', async (data) => {
             const { envId } = data;
@@ -220,6 +258,210 @@ function broadcastToClient(clientId, event, data) {
     }
 }
 
+// ==================== K8S INSTALLATION PROGRESS ====================
+
+/**
+ * Emit K8s cluster installation progress
+ * @param {number} clusterId - Cluster ID
+ * @param {object} progress - Progress data
+ */
+function emitK8sInstallProgress(clusterId, progress) {
+    if (io) {
+        io.to(`k8s:cluster:${clusterId}`).emit('k8s:install:progress', {
+            clusterId,
+            ...progress,
+            timestamp: new Date().toISOString()
+        });
+        // Also emit to admin room
+        io.to('admin:monitoring').emit('k8s:install:progress', {
+            clusterId,
+            ...progress,
+            timestamp: new Date().toISOString()
+        });
+    }
+}
+
+/**
+ * Emit K8s node installation progress
+ * @param {number} clusterId - Cluster ID
+ * @param {number} nodeId - Node ID
+ * @param {object} progress - Progress data
+ */
+function emitK8sNodeProgress(clusterId, nodeId, progress) {
+    if (io) {
+        io.to(`k8s:cluster:${clusterId}`).emit('k8s:node:progress', {
+            clusterId,
+            nodeId,
+            ...progress,
+            timestamp: new Date().toISOString()
+        });
+    }
+}
+
+/**
+ * Emit K8s installation completed
+ * @param {number} clusterId - Cluster ID
+ * @param {boolean} success - Whether installation succeeded
+ * @param {string} message - Result message
+ */
+function emitK8sInstallComplete(clusterId, success, message) {
+    if (io) {
+        io.to(`k8s:cluster:${clusterId}`).emit('k8s:install:complete', {
+            clusterId,
+            success,
+            message,
+            timestamp: new Date().toISOString()
+        });
+        io.to('admin:monitoring').emit('k8s:install:complete', {
+            clusterId,
+            success,
+            message,
+            timestamp: new Date().toISOString()
+        });
+    }
+}
+
+/**
+ * Emit K8s installation log output
+ * @param {number} clusterId - Cluster ID
+ * @param {string} output - Log output
+ * @param {string} type - Output type (stdout, stderr, info)
+ */
+function emitK8sInstallLog(clusterId, output, type = 'stdout') {
+    if (io) {
+        io.to(`k8s:cluster:${clusterId}`).emit('k8s:install:log', {
+            clusterId,
+            output,
+            type,
+            timestamp: new Date().toISOString()
+        });
+    }
+}
+
+// ==================== K8S CLIENT NAMESPACE EVENTS ====================
+
+/**
+ * Emit K8s pod status update to client namespace
+ * @param {number} assignmentId - Client K8s assignment ID
+ * @param {object} podData - Pod status data
+ */
+function emitK8sPodStatus(assignmentId, podData) {
+    if (io) {
+        io.to(`k8s:assignment:${assignmentId}`).emit('k8s:pod:status', {
+            assignmentId,
+            pod: podData,
+            timestamp: new Date().toISOString()
+        });
+    }
+}
+
+/**
+ * Emit K8s pods list update
+ * @param {number} assignmentId - Client K8s assignment ID
+ * @param {array} pods - Array of pod data
+ */
+function emitK8sPodsUpdate(assignmentId, pods) {
+    if (io) {
+        io.to(`k8s:assignment:${assignmentId}`).emit('k8s:pods:update', {
+            assignmentId,
+            pods,
+            timestamp: new Date().toISOString()
+        });
+    }
+}
+
+/**
+ * Emit K8s deployment status update
+ * @param {number} assignmentId - Client K8s assignment ID
+ * @param {object} deployment - Deployment data
+ */
+function emitK8sDeploymentStatus(assignmentId, deployment) {
+    if (io) {
+        io.to(`k8s:assignment:${assignmentId}`).emit('k8s:deployment:status', {
+            assignmentId,
+            deployment,
+            timestamp: new Date().toISOString()
+        });
+    }
+}
+
+/**
+ * Emit K8s deployments list update
+ * @param {number} assignmentId - Client K8s assignment ID
+ * @param {array} deployments - Array of deployment data
+ */
+function emitK8sDeploymentsUpdate(assignmentId, deployments) {
+    if (io) {
+        io.to(`k8s:assignment:${assignmentId}`).emit('k8s:deployments:update', {
+            assignmentId,
+            deployments,
+            timestamp: new Date().toISOString()
+        });
+    }
+}
+
+/**
+ * Emit K8s event (pod created, deleted, warning, etc.)
+ * @param {number} assignmentId - Client K8s assignment ID
+ * @param {object} event - K8s event data
+ */
+function emitK8sEvent(assignmentId, event) {
+    if (io) {
+        io.to(`k8s:assignment:${assignmentId}`).emit('k8s:event', {
+            assignmentId,
+            event,
+            timestamp: new Date().toISOString()
+        });
+    }
+}
+
+/**
+ * Emit K8s namespace resource usage
+ * @param {number} assignmentId - Client K8s assignment ID
+ * @param {object} usage - Resource usage data (cpu, memory, pods count)
+ */
+function emitK8sResourceUsage(assignmentId, usage) {
+    if (io) {
+        io.to(`k8s:assignment:${assignmentId}`).emit('k8s:resources:usage', {
+            assignmentId,
+            usage,
+            timestamp: new Date().toISOString()
+        });
+    }
+}
+
+/**
+ * Emit K8s pod logs
+ * @param {number} assignmentId - Client K8s assignment ID
+ * @param {string} podName - Pod name
+ * @param {string} logs - Log content
+ */
+function emitK8sPodLogs(assignmentId, podName, logs) {
+    if (io) {
+        io.to(`k8s:pod:logs:${assignmentId}:${podName}`).emit('k8s:pod:logs', {
+            assignmentId,
+            podName,
+            logs,
+            timestamp: new Date().toISOString()
+        });
+    }
+}
+
+/**
+ * Emit K8s services update
+ * @param {number} assignmentId - Client K8s assignment ID
+ * @param {array} services - Array of service data
+ */
+function emitK8sServicesUpdate(assignmentId, services) {
+    if (io) {
+        io.to(`k8s:assignment:${assignmentId}`).emit('k8s:services:update', {
+            assignmentId,
+            services,
+            timestamp: new Date().toISOString()
+        });
+    }
+}
+
 module.exports = {
     init,
     getIO,
@@ -231,5 +473,19 @@ module.exports = {
     emitAlert,
     emitServiceHealth,
     broadcastToEnvironment,
-    broadcastToClient
+    broadcastToClient,
+    // K8s installation
+    emitK8sInstallProgress,
+    emitK8sNodeProgress,
+    emitK8sInstallComplete,
+    emitK8sInstallLog,
+    // K8s client namespace events
+    emitK8sPodStatus,
+    emitK8sPodsUpdate,
+    emitK8sDeploymentStatus,
+    emitK8sDeploymentsUpdate,
+    emitK8sEvent,
+    emitK8sResourceUsage,
+    emitK8sPodLogs,
+    emitK8sServicesUpdate
 };

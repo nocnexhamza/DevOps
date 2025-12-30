@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Kubernetes</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { font-family: 'Inter', sans-serif; background: #f8f9fa; }
+        .k8s-layout { display: flex; }
+        .k8s-content { flex: 1; padding: 20px; margin-left: 200px; }
+        .card { border: none; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .resource-list { max-height: 300px; overflow-y: auto; }
+        .yaml-preview { background: #1e1e1e; color: #d4d4d4; font-family: monospace; font-size: 12px; padding: 15px; border-radius: 8px; max-height: 400px; overflow: auto; }
+        @media (max-width: 768px) { .k8s-content { margin-left: 0; } }
+    </style>
+</head>
+<body>
+    <div class="k8s-layout">
+        <%- include('../partials/k8s-sidebar', { currentK8sPage: 'backups', assignment }) %>
+
+        <div class="k8s-content">
+            <nav aria-label="breadcrumb" class="mb-3">
+                <ol class="breadcrumb">
+                    <li class="breadcrumb-item"><a href="/client/kubernetes">Dashboard</a></li>
+                    <li class="breadcrumb-item"><a href="/client/kubernetes/backups">Backups</a></li>
+                    <li class="breadcrumb-item active"><%= backup.name %></li>
+                </ol>
+            </nav>
+
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div>
+                    <h4 class="mb-0"><i class="fas fa-archive me-2"></i><%= backup.name %></h4>
+                    <small class="text-muted"><%= backup.description || 'No description' %></small>
+                </div>
+                <div class="btn-group">
+                    <a href="/client/kubernetes/backups/<%= backup.id %>/download" class="btn btn-outline-secondary">
+                        <i class="fas fa-download me-1"></i>Download YAML
+                    </a>
+                    <button class="btn btn-success" onclick="restoreBackup()">
+                        <i class="fas fa-undo me-1"></i>Restore
+                    </button>
+                </div>
+            </div>
+
+            <!-- Backup Info -->
+            <div class="row mb-4">
+                <div class="col-md-3">
+                    <div class="card h-100">
+                        <div class="card-body text-center">
+                            <i class="fas fa-<%= backup.backup_type === 'scheduled' ? 'clock' : 'hand-pointer' %> fa-2x mb-2 text-primary"></i>
+                            <h6>Type</h6>
+                            <span class="badge bg-primary"><%= backup.backup_type %></span>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card h-100">
+                        <div class="card-body text-center">
+                            <i class="fas fa-database fa-2x mb-2 text-info"></i>
+                            <h6>Size</h6>
+                            <strong><%= formatSize(backup.size_bytes) %></strong>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card h-100">
+                        <div class="card-body text-center">
+                            <i class="fas fa-check-circle fa-2x mb-2 text-<%= backup.status === 'completed' ? 'success' : 'warning' %>"></i>
+                            <h6>Status</h6>
+                            <span class="badge bg-<%= backup.status === 'completed' ? 'success' : 'warning' %>"><%= backup.status %></span>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card h-100">
+                        <div class="card-body text-center">
+                            <i class="fas fa-calendar fa-2x mb-2 text-secondary"></i>
+                            <h6>Created</h6>
+                            <small><%= new Date(backup.created_at).toLocaleString() %></small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Resources -->
+            <div class="row">
+                <div class="col-md-4 mb-4">
+                    <div class="card h-100">
+                        <div class="card-header">
+                            <i class="fas fa-rocket me-2"></i>Deployments
+                            <span class="badge bg-primary float-end"><%= backup.resources_count_parsed.deployments || 0 %></span>
+                        </div>
+                        <div class="card-body resource-list">
+                            <% if (backup.backup_data_parsed.resources?.deployments?.length > 0) { %>
+                                <ul class="list-unstyled mb-0">
+                                    <% backup.backup_data_parsed.resources.deployments.forEach((yaml, i) => { %>
+                                        <li class="py-1 border-bottom">
+                                            <i class="fas fa-cube me-1 text-muted"></i>
+                                            Deployment <%= i + 1 %>
+                                        </li>
+                                    <% }); %>
+                                </ul>
+                            <% } else { %>
+                                <p class="text-muted mb-0">No deployments</p>
+                            <% } %>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-4 mb-4">
+                    <div class="card h-100">
+                        <div class="card-header">
+                            <i class="fas fa-network-wired me-2"></i>Services
+                            <span class="badge bg-success float-end"><%= backup.resources_count_parsed.services || 0 %></span>
+                        </div>
+                        <div class="card-body resource-list">
+                            <% if (backup.backup_data_parsed.resources?.services?.length > 0) { %>
+                                <ul class="list-unstyled mb-0">
+                                    <% backup.backup_data_parsed.resources.services.forEach((yaml, i) => { %>
+                                        <li class="py-1 border-bottom">
+                                            <i class="fas fa-plug me-1 text-muted"></i>
+                                            Service <%= i + 1 %>
+                                        </li>
+                                    <% }); %>
+                                </ul>
+                            <% } else { %>
+                                <p class="text-muted mb-0">No services</p>
+                            <% } %>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-4 mb-4">
+                    <div class="card h-100">
+                        <div class="card-header">
+                            <i class="fas fa-cog me-2"></i>ConfigMaps
+                            <span class="badge bg-info float-end"><%= backup.resources_count_parsed.configmaps || 0 %></span>
+                        </div>
+                        <div class="card-body resource-list">
+                            <% if (backup.backup_data_parsed.resources?.configmaps?.length > 0) { %>
+                                <ul class="list-unstyled mb-0">
+                                    <% backup.backup_data_parsed.resources.configmaps.forEach((yaml, i) => { %>
+                                        <li class="py-1 border-bottom">
+                                            <i class="fas fa-file-code me-1 text-muted"></i>
+                                            ConfigMap <%= i + 1 %>
+                                        </li>
+                                    <% }); %>
+                                </ul>
+                            <% } else { %>
+                                <p class="text-muted mb-0">No configmaps</p>
+                            <% } %>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-4 mb-4">
+                    <div class="card h-100">
+                        <div class="card-header">
+                            <i class="fas fa-key me-2"></i>Secrets
+                            <span class="badge bg-warning float-end"><%= backup.resources_count_parsed.secrets || 0 %></span>
+                        </div>
+                        <div class="card-body resource-list">
+                            <% if (backup.backup_data_parsed.resources?.secrets?.length > 0) { %>
+                                <ul class="list-unstyled mb-0">
+                                    <% backup.backup_data_parsed.resources.secrets.forEach((yaml, i) => { %>
+                                        <li class="py-1 border-bottom">
+                                            <i class="fas fa-lock me-1 text-muted"></i>
+                                            Secret <%= i + 1 %>
+                                        </li>
+                                    <% }); %>
+                                </ul>
+                            <% } else { %>
+                                <p class="text-muted mb-0">No secrets</p>
+                            <% } %>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-4 mb-4">
+                    <div class="card h-100">
+                        <div class="card-header">
+                            <i class="fas fa-hdd me-2"></i>PVCs
+                            <span class="badge bg-secondary float-end"><%= backup.resources_count_parsed.pvcs || 0 %></span>
+                        </div>
+                        <div class="card-body resource-list">
+                            <% if (backup.backup_data_parsed.resources?.pvcs?.length > 0) { %>
+                                <ul class="list-unstyled mb-0">
+                                    <% backup.backup_data_parsed.resources.pvcs.forEach((yaml, i) => { %>
+                                        <li class="py-1 border-bottom">
+                                            <i class="fas fa-database me-1 text-muted"></i>
+                                            PVC <%= i + 1 %>
+                                        </li>
+                                    <% }); %>
+                                </ul>
+                            <% } else { %>
+                                <p class="text-muted mb-0">No PVCs</p>
+                            <% } %>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-4 mb-4">
+                    <div class="card h-100">
+                        <div class="card-header">
+                            <i class="fas fa-globe me-2"></i>Ingresses
+                            <span class="badge bg-dark float-end"><%= backup.resources_count_parsed.ingresses || 0 %></span>
+                        </div>
+                        <div class="card-body resource-list">
+                            <% if (backup.backup_data_parsed.resources?.ingresses?.length > 0) { %>
+                                <ul class="list-unstyled mb-0">
+                                    <% backup.backup_data_parsed.resources.ingresses.forEach((yaml, i) => { %>
+                                        <li class="py-1 border-bottom">
+                                            <i class="fas fa-route me-1 text-muted"></i>
+                                            Ingress <%= i + 1 %>
+                                        </li>
+                                    <% }); %>
+                                </ul>
+                            <% } else { %>
+                                <p class="text-muted mb-0">No ingresses</p>
+                            <% } %>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Metadata -->
+            <div class="card">
+                <div class="card-header">
+                    <i class="fas fa-info-circle me-2"></i>Backup Metadata
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <table class="table table-sm">
+                                <tr>
+                                    <td class="text-muted">Namespace:</td>
+                                    <td><code><%= backup.backup_data_parsed.metadata?.namespace %></code></td>
+                                </tr>
+                                <tr>
+                                    <td class="text-muted">Cluster:</td>
+                                    <td><%= backup.backup_data_parsed.metadata?.cluster %></td>
+                                </tr>
+                            </table>
+                        </div>
+                        <div class="col-md-6">
+                            <table class="table table-sm">
+                                <tr>
+                                    <td class="text-muted">Created By:</td>
+                                    <td><%= backup.created_by_name || 'System' %></td>
+                                </tr>
+                                <tr>
+                                    <td class="text-muted">Backup ID:</td>
+                                    <td><%= backup.id %></td>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function restoreBackup() {
+            if (confirm('Are you sure you want to restore from this backup? This will recreate all resources.')) {
+                fetch('/client/kubernetes/backups/<%= backup.id %>/restore', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': '<%= csrfToken %>'
+                    }
+                })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.success) {
+                        alert('Restore completed successfully!');
+                        window.location.href = '/client/kubernetes';
+                    } else {
+                        alert('Restore failed: ' + data.error);
+                    }
+                })
+                .catch(err => alert('Error: ' + err.message));
+            }
+        }
+    </script>
+</body>
+</html>
