@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Code0.space Admin</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/admin.css">
+    <style>
+        .content-card { background: white; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); }
+        .info-row { display: flex; padding: 12px 20px; border-bottom: 1px solid #eee; }
+        .info-row:last-child { border-bottom: none; }
+        .info-label { width: 160px; font-weight: 500; color: #6c757d; }
+        .info-value { flex: 1; }
+        .status-badge { font-size: 12px; padding: 5px 12px; border-radius: 15px; }
+        .status-active { background: #d4edda; color: #155724; }
+        .status-pending { background: #fff3cd; color: #856404; }
+        .status-error { background: #f8d7da; color: #721c24; }
+        .yaml-preview { background: #1e1e1e; color: #d4d4d4; padding: 15px; border-radius: 8px; font-family: 'Courier New', monospace; font-size: 13px; overflow-x: auto; }
+    </style>
+</head>
+<body>
+    <div class="admin-wrapper">
+        <%- include('../partials/admin-sidebar') %>
+
+        <div class="admin-content">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div>
+                    <nav aria-label="breadcrumb">
+                        <ol class="breadcrumb mb-1">
+                            <li class="breadcrumb-item"><a href="/admin/k8s-nat">K8s NAT</a></li>
+                            <li class="breadcrumb-item"><a href="/admin/k8s-nat/rules">Rules</a></li>
+                            <li class="breadcrumb-item active"><%= rule.name %></li>
+                        </ol>
+                    </nav>
+                    <h4 class="mb-0"><%= rule.name %></h4>
+                </div>
+                <div class="d-flex gap-2">
+                    <button class="btn btn-success apply-rule" data-id="<%= rule.id %>">
+                        <i class="fas fa-play me-2"></i>Apply Rule
+                    </button>
+                    <a href="/admin/k8s-nat/rules/<%= rule.id %>/edit" class="btn btn-primary">
+                        <i class="fas fa-edit me-2"></i>Edit
+                    </a>
+                    <form action="/admin/k8s-nat/rules/<%= rule.id %>/delete" method="POST" class="d-inline" onsubmit="return confirm('Delete this rule?')">
+                        <button type="submit" class="btn btn-outline-danger">
+                            <i class="fas fa-trash me-2"></i>Delete
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <% if (typeof messages !== 'undefined') { %>
+                <% if (messages.success && messages.success.length) { %>
+                    <div class="alert alert-success alert-dismissible fade show">
+                        <%= messages.success %>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                <% } %>
+                <% if (messages.error && messages.error.length) { %>
+                    <div class="alert alert-danger alert-dismissible fade show">
+                        <%= messages.error %>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                <% } %>
+            <% } %>
+
+            <div class="row">
+                <div class="col-lg-8">
+                    <!-- Basic Info -->
+                    <div class="content-card mb-4">
+                        <div class="p-3 border-bottom">
+                            <h6 class="mb-0"><i class="fas fa-info-circle me-2"></i>Rule Details</h6>
+                        </div>
+                        <div class="info-row">
+                            <div class="info-label">Status</div>
+                            <div class="info-value">
+                                <% if (rule.status === 'active') { %>
+                                    <span class="status-badge status-active">Active</span>
+                                <% } else if (rule.status === 'pending') { %>
+                                    <span class="status-badge status-pending">Pending</span>
+                                <% } else if (rule.status === 'error') { %>
+                                    <span class="status-badge status-error">Error</span>
+                                <% } else { %>
+                                    <span class="badge bg-secondary"><%= rule.status %></span>
+                                <% } %>
+                                <% if (!rule.is_enabled) { %>
+                                    <span class="badge bg-warning ms-2">Disabled</span>
+                                <% } %>
+                            </div>
+                        </div>
+                        <div class="info-row">
+                            <div class="info-label">Rule Type</div>
+                            <div class="info-value"><span class="badge bg-info"><%= rule.rule_type.replace('_', ' ') %></span></div>
+                        </div>
+                        <div class="info-row">
+                            <div class="info-label">Protocol</div>
+                            <div class="info-value"><%= rule.protocol %></div>
+                        </div>
+                        <div class="info-row">
+                            <div class="info-label">Namespace</div>
+                            <div class="info-value"><code><%= rule.namespace %></code></div>
+                        </div>
+                        <div class="info-row">
+                            <div class="info-label">Description</div>
+                            <div class="info-value"><%= rule.description || '-' %></div>
+                        </div>
+                    </div>
+
+                    <!-- Source/Destination -->
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="content-card mb-4">
+                                <div class="p-3 border-bottom">
+                                    <h6 class="mb-0"><i class="fas fa-arrow-right text-success me-2"></i>Source</h6>
+                                </div>
+                                <div class="info-row">
+                                    <div class="info-label">Type</div>
+                                    <div class="info-value"><%= rule.source_type %></div>
+                                </div>
+                                <% if (rule.source_name) { %>
+                                <div class="info-row">
+                                    <div class="info-label">Name</div>
+                                    <div class="info-value"><%= rule.source_name %></div>
+                                </div>
+                                <% } %>
+                                <% if (rule.source_port) { %>
+                                <div class="info-row">
+                                    <div class="info-label">Port</div>
+                                    <div class="info-value"><%= rule.source_port %></div>
+                                </div>
+                                <% } %>
+                                <% if (rule.source_ip) { %>
+                                <div class="info-row">
+                                    <div class="info-label">IP</div>
+                                    <div class="info-value"><%= rule.source_ip %></div>
+                                </div>
+                                <% } %>
+                                <% if (rule.source_cidr) { %>
+                                <div class="info-row">
+                                    <div class="info-label">CIDR</div>
+                                    <div class="info-value"><%= rule.source_cidr %></div>
+                                </div>
+                                <% } %>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="content-card mb-4">
+                                <div class="p-3 border-bottom">
+                                    <h6 class="mb-0"><i class="fas fa-arrow-left text-primary me-2"></i>Destination</h6>
+                                </div>
+                                <div class="info-row">
+                                    <div class="info-label">Type</div>
+                                    <div class="info-value"><%= rule.dest_type %></div>
+                                </div>
+                                <% if (rule.dest_name) { %>
+                                <div class="info-row">
+                                    <div class="info-label">Name</div>
+                                    <div class="info-value"><%= rule.dest_name %></div>
+                                </div>
+                                <% } %>
+                                <div class="info-row">
+                                    <div class="info-label">Port</div>
+                                    <div class="info-value"><%= rule.dest_port %></div>
+                                </div>
+                                <% if (rule.dest_ip) { %>
+                                <div class="info-row">
+                                    <div class="info-label">IP</div>
+                                    <div class="info-value"><%= rule.dest_ip %></div>
+                                </div>
+                                <% } %>
+                                <% if (rule.dest_cidr) { %>
+                                <div class="info-row">
+                                    <div class="info-label">CIDR</div>
+                                    <div class="info-value"><%= rule.dest_cidr %></div>
+                                </div>
+                                <% } %>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- External Access -->
+                    <% if (rule.external_port || rule.external_ip || rule.node_port) { %>
+                    <div class="content-card mb-4">
+                        <div class="p-3 border-bottom">
+                            <h6 class="mb-0"><i class="fas fa-globe me-2"></i>External Access</h6>
+                        </div>
+                        <% if (rule.external_port) { %>
+                        <div class="info-row">
+                            <div class="info-label">External Port</div>
+                            <div class="info-value"><%= rule.external_port %></div>
+                        </div>
+                        <% } %>
+                        <% if (rule.external_ip) { %>
+                        <div class="info-row">
+                            <div class="info-label">External IP</div>
+                            <div class="info-value"><%= rule.external_ip %></div>
+                        </div>
+                        <% } %>
+                        <% if (rule.node_port) { %>
+                        <div class="info-row">
+                            <div class="info-label">Node Port</div>
+                            <div class="info-value"><%= rule.node_port %></div>
+                        </div>
+                        <% } %>
+                    </div>
+                    <% } %>
+
+                    <!-- Error Message -->
+                    <% if (rule.error_message) { %>
+                    <div class="alert alert-danger">
+                        <strong><i class="fas fa-exclamation-triangle me-2"></i>Error:</strong>
+                        <%= rule.error_message %>
+                    </div>
+                    <% } %>
+                </div>
+
+                <div class="col-lg-4">
+                    <!-- Owner Info -->
+                    <div class="content-card mb-4">
+                        <div class="p-3 border-bottom">
+                            <h6 class="mb-0"><i class="fas fa-user me-2"></i>Owner</h6>
+                        </div>
+                        <div class="p-3">
+                            <p class="mb-1"><strong><%= owner ? owner.full_name : 'Unknown' %></strong></p>
+                            <p class="mb-0 text-muted"><%= owner ? owner.email : '' %></p>
+                        </div>
+                    </div>
+
+                    <!-- Timestamps -->
+                    <div class="content-card mb-4">
+                        <div class="p-3 border-bottom">
+                            <h6 class="mb-0"><i class="fas fa-clock me-2"></i>Timestamps</h6>
+                        </div>
+                        <div class="info-row">
+                            <div class="info-label">Created</div>
+                            <div class="info-value"><%= new Date(rule.created_at).toLocaleString() %></div>
+                        </div>
+                        <div class="info-row">
+                            <div class="info-label">Updated</div>
+                            <div class="info-value"><%= new Date(rule.updated_at).toLocaleString() %></div>
+                        </div>
+                        <% if (rule.last_applied_at) { %>
+                        <div class="info-row">
+                            <div class="info-label">Last Applied</div>
+                            <div class="info-value"><%= new Date(rule.last_applied_at).toLocaleString() %></div>
+                        </div>
+                        <% } %>
+                    </div>
+
+                    <!-- Quick Commands -->
+                    <div class="content-card">
+                        <div class="p-3 border-bottom">
+                            <h6 class="mb-0"><i class="fas fa-terminal me-2"></i>Quick Commands</h6>
+                        </div>
+                        <div class="p-3">
+                            <% if (rule.rule_type === 'port_forward') { %>
+                            <p class="mb-2"><small class="text-muted">Port Forward:</small></p>
+                            <code class="d-block p-2 bg-dark text-light rounded" style="font-size: 11px;">
+                                kubectl port-forward <%= rule.source_type %>/<%= rule.source_name %> <%= rule.external_port || rule.source_port %>:<%= rule.source_port %> -n <%= rule.namespace %>
+                            </code>
+                            <% } else if (rule.rule_type === 'node_port') { %>
+                            <p class="mb-2"><small class="text-muted">Get Node Port Service:</small></p>
+                            <code class="d-block p-2 bg-dark text-light rounded" style="font-size: 11px;">
+                                kubectl get svc <%= rule.name %>-nodeport -n <%= rule.namespace %>
+                            </code>
+                            <% } else { %>
+                            <p class="mb-2"><small class="text-muted">Check Rule Status:</small></p>
+                            <code class="d-block p-2 bg-dark text-light rounded" style="font-size: 11px;">
+                                kubectl get all -n <%= rule.namespace %>
+                            </code>
+                            <% } %>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        document.querySelector('.apply-rule')?.addEventListener('click', async function() {
+            const id = this.dataset.id;
+            if (!confirm('Apply this NAT rule to the cluster?')) return;
+
+            try {
+                const res = await fetch(`/admin/k8s-nat/rules/${id}/apply`, { method: 'POST' });
+                const data = await res.json();
+                if (data.success) {
+                    alert('Rule applied successfully');
+                    location.reload();
+                } else {
+                    alert(data.message || 'Failed to apply rule');
+                }
+            } catch (e) {
+                alert('Error applying rule');
+            }
+        });
+    </script>
+</body>
+</html>

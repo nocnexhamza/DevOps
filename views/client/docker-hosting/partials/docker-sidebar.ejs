@@ -1,0 +1,142 @@
+<style>
+    .docker-sidebar {
+        width: 200px;
+        background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+        min-height: 100vh;
+        position: fixed;
+        left: 0;
+        top: 0;
+        padding: 20px 0;
+        z-index: 1000;
+    }
+    .docker-sidebar .brand {
+        color: #fff;
+        text-align: center;
+        padding: 0 15px 20px;
+        border-bottom: 1px solid rgba(255,255,255,0.1);
+        margin-bottom: 20px;
+    }
+    .docker-sidebar .brand i { font-size: 2rem; color: #2196F3; }
+    .docker-sidebar .brand h5 { margin: 10px 0 0; font-size: 1rem; }
+    .docker-sidebar .nav-item {
+        padding: 0 15px;
+        margin-bottom: 5px;
+    }
+    .docker-sidebar .nav-link {
+        color: rgba(255,255,255,0.7);
+        padding: 10px 15px;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        transition: all 0.2s;
+        text-decoration: none;
+    }
+    .docker-sidebar .nav-link:hover {
+        color: #fff;
+        background: rgba(255,255,255,0.1);
+    }
+    .docker-sidebar .nav-link.active {
+        color: #fff;
+        background: #2196F3;
+    }
+    .docker-sidebar .nav-link i {
+        width: 20px;
+        margin-right: 10px;
+        text-align: center;
+    }
+    .docker-sidebar .package-info {
+        padding: 15px;
+        margin: 15px;
+        background: rgba(255,255,255,0.05);
+        border-radius: 10px;
+        color: rgba(255,255,255,0.7);
+        font-size: 0.85rem;
+    }
+    .docker-sidebar .package-info .badge { font-size: 0.7rem; }
+    .docker-sidebar .back-link {
+        padding: 15px;
+        border-top: 1px solid rgba(255,255,255,0.1);
+        margin-top: auto;
+        position: absolute;
+        bottom: 0;
+        width: 100%;
+    }
+    @media (max-width: 768px) {
+        .docker-sidebar {
+            width: 100%;
+            position: relative;
+            min-height: auto;
+            padding: 15px;
+        }
+        .docker-sidebar .nav { flex-direction: row; flex-wrap: wrap; }
+        .docker-sidebar .nav-item { flex: 1; min-width: 120px; }
+    }
+</style>
+
+<div class="docker-sidebar">
+    <div class="brand">
+        <i class="fab fa-docker"></i>
+        <h5>Docker Hosting</h5>
+    </div>
+
+    <ul class="nav flex-column">
+        <li class="nav-item">
+            <a href="/client/docker-hosting" class="nav-link <%= currentPage === 'dashboard' ? 'active' : '' %>">
+                <i class="fas fa-tachometer-alt"></i>Dashboard
+            </a>
+        </li>
+        <li class="nav-item">
+            <a href="/client/docker-hosting/containers" class="nav-link <%= currentPage === 'containers' ? 'active' : '' %>">
+                <i class="fab fa-docker"></i>Containers
+            </a>
+        </li>
+        <li class="nav-item">
+            <a href="/client/docker-hosting/deploy" class="nav-link <%= currentPage === 'deploy' ? 'active' : '' %>">
+                <i class="fas fa-rocket"></i>Deploy
+            </a>
+        </li>
+        <li class="nav-item">
+            <a href="/client/docker-hosting/logs" class="nav-link <%= currentPage === 'logs' ? 'active' : '' %>">
+                <i class="fas fa-file-alt"></i>Logs
+            </a>
+        </li>
+        <li class="nav-item">
+            <a href="/client/docker-hosting/domains" class="nav-link <%= currentPage === 'domains' ? 'active' : '' %>">
+                <i class="fas fa-globe"></i>Domains
+            </a>
+        </li>
+        <li class="nav-item">
+            <a href="/client/docker-hosting/backups" class="nav-link <%= currentPage === 'backups' ? 'active' : '' %>">
+                <i class="fas fa-database"></i>Backups
+            </a>
+        </li>
+        <li class="nav-item">
+            <a href="/client/docker-hosting/settings" class="nav-link <%= currentPage === 'settings' ? 'active' : '' %>">
+                <i class="fas fa-cog"></i>Settings
+            </a>
+        </li>
+    </ul>
+
+    <% if (assignment) { %>
+    <div class="package-info">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <strong><%= assignment.package_name %></strong>
+            <span class="badge bg-<%= assignment.status === 'active' ? 'success' : 'warning' %>">
+                <%= assignment.status %>
+            </span>
+        </div>
+        <div class="small">
+            <div><i class="fas fa-microchip me-1"></i><%= assignment.vcpu_cores %> vCPU</div>
+            <div><i class="fas fa-memory me-1"></i><%= assignment.ram_gb %> GB RAM</div>
+            <div><i class="fas fa-hdd me-1"></i><%= assignment.storage_gb %> GB Storage</div>
+            <div><i class="fab fa-docker me-1"></i><%= assignment.container_limit %> Containers</div>
+        </div>
+    </div>
+    <% } %>
+
+    <div class="back-link">
+        <a href="/client/dashboard" class="nav-link">
+            <i class="fas fa-arrow-left"></i>Back to Portal
+        </a>
+    </div>
+</div>

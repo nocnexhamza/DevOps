@@ -188,6 +188,16 @@
                         </div>
                     </div>
 
+                    <!-- Docker Compose Preview -->
+                    <div class="mb-3" id="composePreviewSection" style="display: none;">
+                        <label class="form-label">
+                            <i class="fab fa-docker me-1"></i>Docker Compose Preview
+                            <span class="badge bg-secondary ms-2">Read Only</span>
+                        </label>
+                        <pre id="composePreview" class="bg-dark text-light p-3 rounded" style="max-height: 250px; overflow-y: auto; font-size: 0.85rem;"></pre>
+                        <small class="text-muted">This docker-compose configuration will be used for your deployment</small>
+                    </div>
+
                     <div class="mb-3">
                         <label class="form-label">Environment Variables (Optional)</label>
                         <div id="envVars">
@@ -428,7 +438,7 @@
             <% } %>
         });
 
-        function selectTemplate(id, name, element) {
+        async function selectTemplate(id, name, element) {
             // Remove previous selection
             document.querySelectorAll('.template-card').forEach(card => {
                 card.classList.remove('selected');
@@ -452,6 +462,21 @@
             // Auto-generate deployment name
             const slug = name.toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-');
             document.getElementById('deploymentName').value = slug + '-' + Date.now().toString().slice(-6);
+
+            // Fetch and display docker-compose content
+            try {
+                const response = await fetch('/client/monitoring/template/' + id);
+                const data = await response.json();
+                if (data.success && data.template && data.template.docker_compose) {
+                    document.getElementById('composePreview').textContent = data.template.docker_compose;
+                    document.getElementById('composePreviewSection').style.display = 'block';
+                } else {
+                    document.getElementById('composePreviewSection').style.display = 'none';
+                }
+            } catch (err) {
+                console.error('Failed to fetch template:', err);
+                document.getElementById('composePreviewSection').style.display = 'none';
+            }
 
             // Scroll to config section
             document.getElementById('configSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -517,6 +542,19 @@
             document.getElementById('registryUsername').value = '';
             document.getElementById('registryPassword').value = '';
 
+            // Generate and show compose preview
+            const compose = `version: '3.8'
+services:
+  app:
+    image: ${imageName}:latest
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    # Add environment variables below
+`;
+            document.getElementById('composePreview').textContent = compose;
+            document.getElementById('composePreviewSection').style.display = 'block';
+
             // Show config section
             document.getElementById('configSection').style.display = 'block';
             document.getElementById('submitSection').style.display = 'block';
@@ -545,7 +583,8 @@
                 username = document.getElementById('privateRegUsername').value.trim();
                 password = document.getElementById('privateRegPassword').value;
             } else if (authMethod === 'token') {
-                // For token auth, use token as password with empty username
+                // For token auth, use token as password
+                username = document.getElementById('privateRegUsername')?.value.trim() || '';
                 password = document.getElementById('privateRegToken').value;
             }
 
@@ -567,6 +606,23 @@
             document.getElementById('registryUrl').value = registryUrl;
             document.getElementById('registryUsername').value = username;
             document.getElementById('registryPassword').value = password;
+
+            // Generate and show compose preview
+            let authComment = '';
+            if (registryUrl || username) {
+                authComment = `# Registry: ${registryUrl || 'Docker Hub Private'}\n# Auth: ${username ? 'Configured' : 'None'}\n`;
+            }
+            const compose = `${authComment}version: '3.8'
+services:
+  app:
+    image: ${fullImage}
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    # Add environment variables below
+`;
+            document.getElementById('composePreview').textContent = compose;
+            document.getElementById('composePreviewSection').style.display = 'block';
 
             // Show config section
             document.getElementById('configSection').style.display = 'block';

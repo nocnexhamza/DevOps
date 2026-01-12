@@ -7,7 +7,6 @@ const bodyParser = require('body-parser');
 const session = require('express-session');
 const flash = require('connect-flash');
 const helmet = require('helmet');
-const rateLimit = require('express-rate-limit');
 const cookieParser = require('cookie-parser');
 const csrf = require('csurf');
 const http = require('http');
@@ -22,6 +21,7 @@ const adminRoutes = require('./routes/admin');
 const apiRoutes = require('./routes/api');
 const monitoringRoutes = require('./routes/monitoring');
 const kubeRoutes = require('./routes/kube');
+const webhooksRoutes = require('./routes/webhooks');
 
 // Import services
 const { initWebSocketServer } = require('./services/websocketService');
@@ -30,16 +30,14 @@ const { initK8sExecServer } = require('./services/k8sExecService');
 const rateLimitService = require('./services/rateLimitService');
 const healthCheckService = require('./services/healthCheckService');
 
+// Import middleware
+const { generalLimiter, authLimiter } = require('./middleware/rateLimiter');
+
 const app = express();
 const PORT = process.env.PORT || 3000;
 
 // Trust proxy for AWS/nginx (required for rate limiting & secure cookies behind load balancer)
 app.set('trust proxy', 1);
-
-// ==================== RATE LIMIT SETTINGS ====================
-
-// Load rate limit settings synchronously from cached/default values
-const rateLimitConfig = rateLimitService.getSettingsSync();
 
 // ==================== SECURITY MIDDLEWARE ====================
 
@@ -58,34 +56,14 @@ app.use(helmet({
     crossOriginEmbedderPolicy: false
 }));
 
-// Rate limiting - General requests
-const generalLimiter = rateLimit({
-    windowMs: rateLimitConfig.general.windowMs,
-    max: rateLimitConfig.general.max,
-    message: rateLimitConfig.message,
-    standardHeaders: true,
-    legacyHeaders: false,
-    skip: () => !rateLimitConfig.enabled
-});
-
-// Rate limiting - Auth routes (stricter)
-const authLimiter = rateLimit({
-    windowMs: rateLimitConfig.auth.windowMs,
-    max: rateLimitConfig.auth.max,
-    message: 'Too many login attempts, please try again later.',
-    standardHeaders: true,
-    legacyHeaders: false,
-    skip: () => !rateLimitConfig.enabled
-});
-
-// Apply general rate limiter to all requests
+// Apply dynamic rate limiter to all requests (reads settings from DB on each request)
 app.use(generalLimiter);
 
 // Log rate limit settings after DB is ready
 setTimeout(async () => {
     try {
         const settings = await rateLimitService.getRateLimitSettings();
-        console.log('Rate limit settings loaded from database:', {
+        console.log('Dynamic rate limiting enabled:', {
             enabled: settings.enabled,
             generalMax: settings.general.max,
             generalWindow: settings.general.windowMs / 60000 + ' min',
@@ -211,10 +189,10 @@ app.use(async (req, res, next) => {
 });
 
 // Apply CSRF protection to all routes and make token available
-// Skip CSRF for WebSocket and certain API endpoints
+// Skip CSRF for WebSocket, webhooks, and certain API endpoints
 app.use((req, res, next) => {
-    // Skip CSRF for WebSocket upgrade requests and keep-alive endpoint
-    if (req.path.startsWith('/ws/') || req.path === '/api/keep-alive') {
+    // Skip CSRF for WebSocket upgrade requests, webhooks, and keep-alive endpoint
+    if (req.path.startsWith('/ws/') || req.path.startsWith('/webhooks/') || req.path === '/api/keep-alive') {
         return next();
     }
     // Apply CSRF protection
@@ -263,6 +241,9 @@ app.use('/api', apiRoutes);
 
 // Kubernetes Management Portal
 app.use('/kube', kubeRoutes);
+
+// Webhooks (CI/CD integrations)
+app.use('/webhooks', webhooksRoutes);
 
 // ==================== ERROR HANDLING ====================
 

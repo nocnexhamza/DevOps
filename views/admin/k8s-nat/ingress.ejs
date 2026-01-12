@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Code0.space Admin</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/admin.css">
+    <style>
+        .content-card { background: white; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); overflow: hidden; }
+        .status-badge { font-size: 11px; padding: 4px 10px; border-radius: 15px; }
+        .status-applied { background: #d4edda; color: #155724; }
+        .status-pending { background: #fff3cd; color: #856404; }
+        .status-error { background: #f8d7da; color: #721c24; }
+    </style>
+</head>
+<body>
+    <div class="admin-wrapper">
+        <%- include('../partials/admin-sidebar') %>
+
+        <div class="admin-content">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div>
+                    <nav aria-label="breadcrumb">
+                        <ol class="breadcrumb mb-1">
+                            <li class="breadcrumb-item"><a href="/admin/k8s-nat">K8s NAT</a></li>
+                            <li class="breadcrumb-item active">Ingress Rules</li>
+                        </ol>
+                    </nav>
+                    <h4 class="mb-0">Ingress Rules</h4>
+                </div>
+                <a href="/admin/k8s-nat/ingress/new" class="btn btn-primary">
+                    <i class="fas fa-plus me-2"></i>Create Ingress
+                </a>
+            </div>
+
+            <% if (typeof messages !== 'undefined') { %>
+                <% if (messages.success && messages.success.length) { %>
+                    <div class="alert alert-success alert-dismissible fade show">
+                        <%= messages.success %>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                <% } %>
+                <% if (messages.error && messages.error.length) { %>
+                    <div class="alert alert-danger alert-dismissible fade show">
+                        <%= messages.error %>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                <% } %>
+            <% } %>
+
+            <div class="content-card">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Name</th>
+                                <th>Owner</th>
+                                <th>Namespace</th>
+                                <th>Ingress Class</th>
+                                <th>Hosts</th>
+                                <th>TLS</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <% if (rules && rules.length > 0) { %>
+                                <% rules.forEach(rule => { %>
+                                    <tr>
+                                        <td>
+                                            <strong><%= rule.name %></strong>
+                                            <% if (rule.description) { %>
+                                                <br><small class="text-muted"><%= rule.description.substring(0, 40) %></small>
+                                            <% } %>
+                                        </td>
+                                        <td>
+                                            <%= rule.owner_name || 'Unknown' %>
+                                            <br><small class="text-muted"><%= rule.owner_email %></small>
+                                        </td>
+                                        <td><code><%= rule.namespace %></code></td>
+                                        <td><span class="badge bg-secondary"><%= rule.ingress_class %></span></td>
+                                        <td>
+                                            <% if (rule.rules && rule.rules.length > 0) { %>
+                                                <% rule.rules.slice(0, 2).forEach(r => { %>
+                                                    <code><%= r.host %></code><br>
+                                                <% }); %>
+                                                <% if (rule.rules.length > 2) { %>
+                                                    <small class="text-muted">+<%= rule.rules.length - 2 %> more</small>
+                                                <% } %>
+                                            <% } else { %>
+                                                <span class="text-muted">-</span>
+                                            <% } %>
+                                        </td>
+                                        <td>
+                                            <% if (rule.tls_enabled) { %>
+                                                <span class="badge bg-success"><i class="fas fa-lock me-1"></i>Enabled</span>
+                                            <% } else { %>
+                                                <span class="badge bg-secondary">Disabled</span>
+                                            <% } %>
+                                        </td>
+                                        <td>
+                                            <% if (rule.status === 'applied') { %>
+                                                <span class="status-badge status-applied">Applied</span>
+                                            <% } else if (rule.status === 'pending') { %>
+                                                <span class="status-badge status-pending">Pending</span>
+                                            <% } else if (rule.status === 'error') { %>
+                                                <span class="status-badge status-error">Error</span>
+                                            <% } else { %>
+                                                <span class="badge bg-secondary"><%= rule.status %></span>
+                                            <% } %>
+                                        </td>
+                                        <td>
+                                            <div class="btn-group btn-group-sm">
+                                                <button class="btn btn-outline-primary view-yaml"
+                                                        data-id="<%= rule.id %>"
+                                                        data-name="<%= rule.name %>"
+                                                        data-namespace="<%= rule.namespace %>"
+                                                        data-class="<%= rule.ingress_class %>"
+                                                        data-tls="<%= rule.tls_enabled %>"
+                                                        data-rules='<%= JSON.stringify(rule.rules) %>'
+                                                        title="View YAML">
+                                                    <i class="fas fa-code"></i>
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                <% }); %>
+                            <% } else { %>
+                                <tr>
+                                    <td colspan="8" class="text-center text-muted py-4">
+                                        <i class="fas fa-door-open fa-2x mb-2 d-block"></i>
+                                        No ingress rules found
+                                        <br><a href="/admin/k8s-nat/ingress/new" class="btn btn-sm btn-primary mt-2">Create First Ingress</a>
+                                    </td>
+                                </tr>
+                            <% } %>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- YAML Modal -->
+    <div class="modal fade" id="yamlModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Ingress YAML</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <pre id="yamlContent" style="background: #1e1e1e; color: #d4d4d4; padding: 15px; border-radius: 8px; font-size: 12px;"></pre>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="button" class="btn btn-primary" id="copyYaml">
+                        <i class="fas fa-copy me-2"></i>Copy
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // View YAML
+        document.querySelectorAll('.view-yaml').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const name = this.dataset.name;
+                const namespace = this.dataset.namespace;
+                const ingressClass = this.dataset.class;
+                const tlsEnabled = this.dataset.tls === 'true' || this.dataset.tls === '1';
+                const rules = JSON.parse(this.dataset.rules || '[]');
+
+                let yaml = `apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ${name}
+  namespace: ${namespace}
+  annotations:
+    kubernetes.io/ingress.class: "${ingressClass}"
+spec:`;
+
+                if (tlsEnabled) {
+                    yaml += `
+  tls:
+    - hosts:`;
+                    rules.forEach(r => {
+                        yaml += `\n        - ${r.host}`;
+                    });
+                    yaml += `\n      secretName: ${name}-tls`;
+                }
+
+                yaml += `
+  rules:`;
+                rules.forEach(rule => {
+                    yaml += `
+    - host: ${rule.host}
+      http:
+        paths:`;
+                    (rule.paths || []).forEach(path => {
+                        yaml += `
+          - path: ${path.path || '/'}
+            pathType: ${path.pathType || 'Prefix'}
+            backend:
+              service:
+                name: ${path.serviceName}
+                port:
+                  number: ${path.servicePort}`;
+                    });
+                });
+
+                document.getElementById('yamlContent').textContent = yaml;
+                new bootstrap.Modal(document.getElementById('yamlModal')).show();
+            });
+        });
+
+        // Copy YAML
+        document.getElementById('copyYaml')?.addEventListener('click', function() {
+            const yaml = document.getElementById('yamlContent').textContent;
+            navigator.clipboard.writeText(yaml).then(() => {
+                this.innerHTML = '<i class="fas fa-check me-2"></i>Copied!';
+                setTimeout(() => {
+                    this.innerHTML = '<i class="fas fa-copy me-2"></i>Copy';
+                }, 2000);
+            });
+        });
+    </script>
+</body>
+</html>

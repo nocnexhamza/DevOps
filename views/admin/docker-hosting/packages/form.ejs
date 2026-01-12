@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Admin Panel</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/admin.css">
+    <style>
+        .card { border: none; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+    </style>
+</head>
+<body>
+    <%- include('../../partials/admin-sidebar') %>
+
+    <div class="main-content">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb mb-0">
+                        <li class="breadcrumb-item"><a href="/admin/docker-hosting">Docker Hosting</a></li>
+                        <li class="breadcrumb-item"><a href="/admin/docker-hosting/packages">Packages</a></li>
+                        <li class="breadcrumb-item active"><%= isEdit ? 'Edit' : 'Create' %></li>
+                    </ol>
+                </nav>
+                <h4 class="mb-0 mt-2">
+                    <i class="fas fa-<%= isEdit ? 'edit' : 'plus' %> me-2 text-primary"></i>
+                    <%= pageTitle %>
+                </h4>
+            </div>
+        </div>
+
+        <% if (typeof messages !== 'undefined') { %>
+            <% if (messages.error && messages.error.length > 0) { %>
+                <div class="alert alert-danger alert-dismissible fade show">
+                    <%= messages.error[0] %>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            <% } %>
+        <% } %>
+
+        <form action="<%= isEdit ? '/admin/docker-hosting/packages/' + package.id : '/admin/docker-hosting/packages' %>" method="POST">
+            <div class="row">
+                <!-- Basic Info -->
+                <div class="col-md-8">
+                    <div class="card mb-4">
+                        <div class="card-header bg-white">
+                            <h6 class="mb-0"><i class="fas fa-info-circle me-2"></i>Basic Information</h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Package Name <span class="text-danger">*</span></label>
+                                    <input type="text" name="name" class="form-control" required
+                                        value="<%= package ? package.name : '' %>"
+                                        placeholder="e.g., Developer">
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Slug <span class="text-danger">*</span></label>
+                                    <input type="text" name="slug" class="form-control" required
+                                        value="<%= package ? package.slug : '' %>"
+                                        placeholder="e.g., developer" pattern="[a-z0-9-]+">
+                                    <small class="text-muted">Lowercase letters, numbers, and hyphens only</small>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Short Description</label>
+                                <input type="text" name="short_description" class="form-control"
+                                    value="<%= package ? package.short_description : '' %>"
+                                    placeholder="Brief description for cards" maxlength="255">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Full Description</label>
+                                <textarea name="description" class="form-control" rows="3"
+                                    placeholder="Detailed description of the package"><%= package ? package.description : '' %></textarea>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card mb-4">
+                        <div class="card-header bg-white">
+                            <h6 class="mb-0"><i class="fas fa-server me-2"></i>Resources</h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-4 mb-3">
+                                    <label class="form-label">vCPU Cores <span class="text-danger">*</span></label>
+                                    <input type="number" name="vcpu_cores" class="form-control" required min="1"
+                                        value="<%= package ? package.vcpu_cores : 1 %>">
+                                </div>
+                                <div class="col-md-4 mb-3">
+                                    <label class="form-label">RAM (GB) <span class="text-danger">*</span></label>
+                                    <input type="number" name="ram_gb" class="form-control" required min="1"
+                                        value="<%= package ? package.ram_gb : 2 %>">
+                                </div>
+                                <div class="col-md-4 mb-3">
+                                    <label class="form-label">Storage (GB) <span class="text-danger">*</span></label>
+                                    <input type="number" name="storage_gb" class="form-control" required min="1"
+                                        value="<%= package ? package.storage_gb : 20 %>">
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Bandwidth (TB) <span class="text-danger">*</span></label>
+                                    <input type="number" name="bandwidth_tb" class="form-control" required min="1"
+                                        value="<%= package ? package.bandwidth_tb : 2 %>">
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Container Limit <span class="text-danger">*</span></label>
+                                    <input type="number" name="container_limit" class="form-control" required min="1"
+                                        value="<%= package ? package.container_limit : 3 %>">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card mb-4">
+                        <div class="card-header bg-white">
+                            <h6 class="mb-0"><i class="fas fa-list-check me-2"></i>Features</h6>
+                        </div>
+                        <div class="card-body">
+                            <label class="form-label">Features (one per line)</label>
+                            <textarea name="features" class="form-control" rows="8"
+                                placeholder="Enter one feature per line&#10;e.g., 24/7 Support&#10;Daily Backups&#10;SSL Certificates"><% if (package && package.features) { %><% if (Array.isArray(package.features)) { %><%= package.features.join('\n') %><% } else { %><%= package.features %><% } %><% } %></textarea>
+                            <small class="text-muted">Each line will be displayed as a feature with a checkmark</small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Pricing & Settings -->
+                <div class="col-md-4">
+                    <div class="card mb-4">
+                        <div class="card-header bg-white">
+                            <h6 class="mb-0"><i class="fas fa-dollar-sign me-2"></i>Pricing</h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="mb-3">
+                                <label class="form-label">Monthly Price ($) <span class="text-danger">*</span></label>
+                                <input type="number" name="price_monthly" class="form-control" required
+                                    step="0.01" min="0"
+                                    value="<%= package ? package.price_monthly : '' %>"
+                                    placeholder="9.99">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Yearly Price ($)</label>
+                                <input type="number" name="price_yearly" class="form-control"
+                                    step="0.01" min="0"
+                                    value="<%= package && package.price_yearly ? package.price_yearly : '' %>"
+                                    placeholder="99.99">
+                                <small class="text-muted">Leave empty if not offering yearly pricing</small>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Setup Fee ($)</label>
+                                <input type="number" name="setup_fee" class="form-control"
+                                    step="0.01" min="0"
+                                    value="<%= package ? package.setup_fee : 0 %>"
+                                    placeholder="0.00">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card mb-4">
+                        <div class="card-header bg-white">
+                            <h6 class="mb-0"><i class="fas fa-cog me-2"></i>Display Settings</h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="mb-3">
+                                <label class="form-label">Display Order</label>
+                                <input type="number" name="display_order" class="form-control" min="0"
+                                    value="<%= package ? package.display_order : 0 %>">
+                                <small class="text-muted">Lower numbers appear first</small>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Badge Text</label>
+                                <input type="text" name="badge_text" class="form-control"
+                                    value="<%= package ? package.badge_text : '' %>"
+                                    placeholder="e.g., Most Popular" maxlength="50">
+                            </div>
+                            <div class="form-check mb-2">
+                                <input type="checkbox" name="is_popular" class="form-check-input" id="isPopular"
+                                    <%= package && package.is_popular ? 'checked' : '' %>>
+                                <label class="form-check-label" for="isPopular">
+                                    Mark as Popular
+                                </label>
+                            </div>
+                            <div class="form-check">
+                                <input type="checkbox" name="is_active" class="form-check-input" id="isActive"
+                                    <%= !package || package.is_active ? 'checked' : '' %>>
+                                <label class="form-check-label" for="isActive">
+                                    Active (visible to clients)
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save me-2"></i><%= isEdit ? 'Update Package' : 'Create Package' %>
+                        </button>
+                        <a href="/admin/docker-hosting/packages" class="btn btn-outline-secondary">
+                            <i class="fas fa-times me-2"></i>Cancel
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Auto-generate slug from name
+        const nameInput = document.querySelector('input[name="name"]');
+        const slugInput = document.querySelector('input[name="slug"]');
+
+        <% if (!isEdit) { %>
+        nameInput.addEventListener('input', function() {
+            slugInput.value = this.value
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, '-')
+                .replace(/^-|-$/g, '');
+        });
+        <% } %>
+    </script>
+</body>
+</html>

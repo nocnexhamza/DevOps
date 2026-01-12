@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Docker Containers - Code0.space</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/admin.css">
+    <style>
+        .container-card-item {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 2px 15px rgba(0,0,0,0.08);
+            transition: all 0.3s ease;
+            border: 1px solid #eee;
+            height: 100%;
+        }
+        .container-card-item:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 5px 25px rgba(0,0,0,0.12);
+        }
+        .container-card-item .card-header {
+            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+            border-bottom: 1px solid #eee;
+            border-radius: 12px 12px 0 0;
+        }
+        .status-badge {
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+        .status-badge.running { background: rgba(25, 135, 84, 0.1); color: #198754; }
+        .status-badge.exited { background: rgba(220, 53, 69, 0.1); color: #dc3545; }
+        .status-badge.paused { background: rgba(255, 193, 7, 0.15); color: #fd7e14; }
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #6c757d;
+        }
+        .empty-state i {
+            font-size: 64px;
+            margin-bottom: 20px;
+            opacity: 0.3;
+        }
+        .nav-tabs .nav-link {
+            color: #6c757d;
+            border: none;
+            padding: 10px 20px;
+        }
+        .nav-tabs .nav-link.active {
+            color: #0d6efd;
+            border-bottom: 2px solid #0d6efd;
+            background: transparent;
+        }
+        .nav-tabs .nav-link:hover:not(.active) {
+            border-color: transparent;
+            color: #0d6efd;
+        }
+    </style>
+</head>
+<body>
+    <%- include('../../client/partials/client-sidebar', { pageTitle: 'Docker Containers' }) %>
+
+    <div class="main-content">
+        <div class="container-fluid">
+            <!-- Header -->
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div>
+                    <h4 class="mb-1"><i class="fab fa-docker text-primary me-2"></i>Docker Containers</h4>
+                    <p class="text-muted mb-0">Manage Docker containers across your servers</p>
+                </div>
+                <div class="d-flex gap-2">
+                    <% if (servers.length > 0) { %>
+                    <button class="btn btn-outline-primary" onclick="scanAllServers()">
+                        <i class="fas fa-sync-alt me-2"></i>Scan All Servers
+                    </button>
+                    <% } %>
+                    <a href="/client/servers" class="btn btn-outline-secondary">
+                        <i class="fas fa-arrow-left me-2"></i>Back to Servers
+                    </a>
+                </div>
+            </div>
+
+            <% if (servers.length === 0) { %>
+            <!-- No Docker Servers -->
+            <div class="empty-state">
+                <i class="fab fa-docker"></i>
+                <h4>No Docker-Enabled Servers</h4>
+                <p class="text-muted mb-4">Enable Docker management on your servers to view and manage containers.</p>
+                <a href="/client/servers" class="btn btn-primary">
+                    <i class="fas fa-server me-2"></i>Manage Servers
+                </a>
+            </div>
+            <% } else { %>
+
+            <!-- Server Filter Tabs -->
+            <ul class="nav nav-tabs mb-4" id="serverTabs">
+                <li class="nav-item">
+                    <a class="nav-link active" href="#" data-filter="all">
+                        <i class="fas fa-th-large me-1"></i>All Containers
+                        <span class="badge bg-primary ms-1"><%= containers.length %></span>
+                    </a>
+                </li>
+                <% servers.forEach(server => { %>
+                <li class="nav-item">
+                    <a class="nav-link" href="#" data-filter="server-<%= server.id %>">
+                        <i class="fas fa-server me-1"></i><%= server.name %>
+                        <span class="badge bg-secondary ms-1"><%= containers.filter(c => c.server.id === server.id).length %></span>
+                    </a>
+                </li>
+                <% }); %>
+            </ul>
+
+            <% if (containers.length === 0) { %>
+            <!-- No Containers Found -->
+            <div class="empty-state">
+                <i class="fas fa-box-open"></i>
+                <h5>No Containers Found</h5>
+                <p class="text-muted">Click "Scan All Servers" to discover Docker containers on your servers.</p>
+            </div>
+            <% } else { %>
+
+            <!-- Containers Grid -->
+            <div class="row" id="containersGrid">
+                <% containers.forEach(container => { %>
+                <div class="col-md-6 col-lg-4 mb-4 container-card" data-server="server-<%= container.server.id %>">
+                    <div class="container-card-item">
+                        <div class="card-header d-flex justify-content-between align-items-center p-3">
+                            <div class="d-flex align-items-center">
+                                <i class="fab fa-docker text-primary me-2 fs-5"></i>
+                                <span class="fw-semibold text-truncate" style="max-width: 150px;" title="<%= container.container_name %>">
+                                    <%= container.container_name %>
+                                </span>
+                            </div>
+                            <span class="status-badge <%= container.state %>">
+                                <i class="fas fa-circle me-1" style="font-size: 6px;"></i><%= container.state %>
+                            </span>
+                        </div>
+                        <div class="card-body p-3">
+                            <div class="mb-3">
+                                <small class="text-muted d-block mb-1">
+                                    <i class="fas fa-server me-1"></i><%= container.server.name %>
+                                </small>
+                                <small class="text-muted d-block mb-1">
+                                    <i class="fas fa-fingerprint me-1"></i><%= container.container_id.substring(0, 12) %>
+                                </small>
+                                <small class="text-muted d-block">
+                                    <i class="fas fa-cube me-1"></i><%= container.image ? (container.image.length > 30 ? container.image.substring(0, 30) + '...' : container.image) : 'N/A' %>
+                                </small>
+                            </div>
+
+                            <% if (container.state === 'running') { %>
+                            <div class="row text-center mb-3 py-2" style="background: #f8f9fa; border-radius: 8px;">
+                                <div class="col-6">
+                                    <small class="text-muted d-block">CPU</small>
+                                    <span class="fw-semibold"><%= container.cpu_percent || 0 %>%</span>
+                                </div>
+                                <div class="col-6">
+                                    <small class="text-muted d-block">Memory</small>
+                                    <span class="fw-semibold"><%= container.memory_usage_mb || 0 %> MB</span>
+                                </div>
+                            </div>
+                            <% } %>
+
+                            <!-- Actions -->
+                            <div class="d-flex gap-2 flex-wrap">
+                                <% if (container.state === 'running') { %>
+                                <a href="/client/servers/<%= container.server.id %>/docker/<%= container.container_id %>/terminal"
+                                   class="btn btn-sm btn-primary flex-grow-1">
+                                    <i class="fas fa-terminal me-1"></i>Terminal
+                                </a>
+                                <button class="btn btn-sm btn-warning" onclick="containerAction(<%= container.server.id %>, '<%= container.container_id %>', 'stop')" title="Stop">
+                                    <i class="fas fa-stop"></i>
+                                </button>
+                                <button class="btn btn-sm btn-info" onclick="containerAction(<%= container.server.id %>, '<%= container.container_id %>', 'restart')" title="Restart">
+                                    <i class="fas fa-sync-alt"></i>
+                                </button>
+                                <% } else { %>
+                                <button class="btn btn-sm btn-success flex-grow-1" onclick="containerAction(<%= container.server.id %>, '<%= container.container_id %>', 'start')">
+                                    <i class="fas fa-play me-1"></i>Start
+                                </button>
+                                <% } %>
+                                <button class="btn btn-sm btn-outline-secondary" onclick="viewLogs(<%= container.server.id %>, '<%= container.container_id %>')" title="Logs">
+                                    <i class="fas fa-file-alt"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <% }); %>
+            </div>
+            <% } %>
+            <% } %>
+        </div>
+    </div>
+
+    <!-- Logs Modal -->
+    <div class="modal fade" id="logsModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fas fa-file-alt me-2"></i>Container Logs</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <pre id="logsContent" style="max-height: 400px; overflow-y: auto; background: #1a1a2e; color: #f0f0f0; padding: 15px; border-radius: 8px; font-size: 12px; white-space: pre-wrap; word-wrap: break-word;"></pre>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const csrfToken = '<%= typeof csrfToken !== "undefined" ? csrfToken : "" %>';
+
+        // Filter tabs
+        document.querySelectorAll('#serverTabs .nav-link').forEach(tab => {
+            tab.addEventListener('click', function(e) {
+                e.preventDefault();
+                document.querySelectorAll('#serverTabs .nav-link').forEach(t => t.classList.remove('active'));
+                this.classList.add('active');
+
+                const filter = this.dataset.filter;
+                document.querySelectorAll('.container-card').forEach(card => {
+                    if (filter === 'all' || card.dataset.server === filter) {
+                        card.style.display = 'block';
+                    } else {
+                        card.style.display = 'none';
+                    }
+                });
+            });
+        });
+
+        // Scan all servers
+        async function scanAllServers() {
+            const btn = event.target.closest('button');
+            const originalHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Scanning...';
+
+            try {
+                const servers = [<%= servers.map(s => s.id).join(',') %>];
+                for (const serverId of servers) {
+                    await fetch(`/client/servers/${serverId}/docker/scan`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRF-Token': csrfToken
+                        }
+                    });
+                }
+                location.reload();
+            } catch (error) {
+                alert('Error scanning servers: ' + error.message);
+                btn.disabled = false;
+                btn.innerHTML = originalHtml;
+            }
+        }
+
+        // Container action
+        async function containerAction(serverId, containerId, action) {
+            if (!confirm(`Are you sure you want to ${action} this container?`)) return;
+
+            try {
+                const response = await fetch(`/client/servers/${serverId}/docker/${containerId}/action`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': csrfToken
+                    },
+                    body: JSON.stringify({ action })
+                });
+
+                const result = await response.json();
+                if (result.success) {
+                    location.reload();
+                } else {
+                    alert('Error: ' + result.message);
+                }
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+
+        // View logs
+        async function viewLogs(serverId, containerId) {
+            const logsContent = document.getElementById('logsContent');
+            logsContent.textContent = 'Loading logs...';
+
+            const modal = new bootstrap.Modal(document.getElementById('logsModal'));
+            modal.show();
+
+            try {
+                const response = await fetch(`/client/servers/${serverId}/docker/${containerId}/logs?lines=200`);
+                const result = await response.json();
+
+                if (result.success) {
+                    logsContent.textContent = result.logs || 'No logs available';
+                } else {
+                    logsContent.textContent = 'Error: ' + result.message;
+                }
+            } catch (error) {
+                logsContent.textContent = 'Error loading logs: ' + error.message;
+            }
+        }
+    </script>
+</body>
+</html>

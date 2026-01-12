@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Admin Panel</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/admin.css">
+    <style>
+        .card { border: none; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .phase-card { border-left: 4px solid #dee2e6; }
+        .phase-card.active { border-left-color: #0d6efd; }
+        .phase-card.completed { border-left-color: #198754; }
+        .task-item { padding: 10px 15px; border-bottom: 1px solid #f0f0f0; }
+        .task-item:last-child { border-bottom: none; }
+        .task-item.completed { background: #f8fff8; }
+        .task-checkbox { width: 20px; height: 20px; cursor: pointer; }
+        .log-item { padding: 10px; border-left: 3px solid #dee2e6; margin-bottom: 10px; }
+        .log-item.success { border-color: #198754; }
+        .log-item.error { border-color: #dc3545; }
+        .log-item.warning { border-color: #ffc107; }
+        .log-item.milestone { border-color: #0d6efd; background: #f0f7ff; }
+        .status-timeline { display: flex; justify-content: space-between; margin-bottom: 30px; }
+        .timeline-step { text-align: center; flex: 1; position: relative; }
+        .timeline-step::before { content: ''; position: absolute; top: 15px; left: 50%; right: -50%; height: 2px; background: #dee2e6; z-index: 0; }
+        .timeline-step:last-child::before { display: none; }
+        .timeline-dot { width: 30px; height: 30px; border-radius: 50%; background: #dee2e6; display: inline-flex; align-items: center; justify-content: center; position: relative; z-index: 1; }
+        .timeline-step.active .timeline-dot { background: #0d6efd; color: #fff; }
+        .timeline-step.completed .timeline-dot { background: #198754; color: #fff; }
+        .timeline-step.completed::before { background: #198754; }
+    </style>
+</head>
+<body>
+    <%- include('../partials/admin-sidebar') %>
+
+    <div class="main-content">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb mb-0">
+                        <li class="breadcrumb-item"><a href="/admin/k8s-hosting">Kubernetes</a></li>
+                        <li class="breadcrumb-item"><a href="/admin/migrations">Migrations</a></li>
+                        <li class="breadcrumb-item active"><%= migration.name %></li>
+                    </ol>
+                </nav>
+                <h4 class="mb-0 mt-2"><i class="fas fa-exchange-alt me-2 text-primary"></i><%= pageTitle %></h4>
+            </div>
+            <div class="btn-group">
+                <a href="/admin/migrations/<%= migration.id %>/inventory" class="btn btn-outline-info">
+                    <i class="fas fa-list me-1"></i>Inventory
+                </a>
+                <button type="button" class="btn btn-outline-primary" onclick="runScan()">
+                    <i class="fas fa-search me-1"></i>Scan Cluster
+                </button>
+                <button type="button" class="btn btn-outline-success" onclick="compareCluster()">
+                    <i class="fas fa-code-compare me-1"></i>Compare
+                </button>
+            </div>
+        </div>
+
+        <% if (typeof messages !== 'undefined') { %>
+            <% if (messages.success) { %><div class="alert alert-success alert-dismissible fade show"><%= messages.success %><button type="button" class="btn-close" data-bs-dismiss="alert"></button></div><% } %>
+            <% if (messages.error) { %><div class="alert alert-danger alert-dismissible fade show"><%= messages.error %><button type="button" class="btn-close" data-bs-dismiss="alert"></button></div><% } %>
+        <% } %>
+
+        <!-- Status Timeline -->
+        <div class="card mb-4">
+            <div class="card-body">
+                <% const phases = ['planning', 'pre_migration', 'cutover', 'hypercare', 'completed'];
+                   const phaseLabels = { planning: 'Planning', pre_migration: 'Pre-Migration', cutover: 'Cutover', hypercare: 'Hypercare', completed: 'Completed' };
+                   const currentPhaseIndex = phases.indexOf(migration.status);
+                %>
+                <div class="status-timeline">
+                    <% phases.forEach((phase, index) => { %>
+                    <div class="timeline-step <%= index < currentPhaseIndex ? 'completed' : (index === currentPhaseIndex ? 'active' : '') %>">
+                        <div class="timeline-dot">
+                            <% if (index < currentPhaseIndex) { %>
+                            <i class="fas fa-check"></i>
+                            <% } else { %>
+                            <%= index + 1 %>
+                            <% } %>
+                        </div>
+                        <div class="small mt-2"><%= phaseLabels[phase] %></div>
+                    </div>
+                    <% }); %>
+                </div>
+
+                <div class="text-center">
+                    <div class="btn-group">
+                        <% if (currentPhaseIndex > 0 && currentPhaseIndex < phases.length - 1) { %>
+                        <button class="btn btn-outline-secondary btn-sm" onclick="updateStatus('<%= phases[currentPhaseIndex - 1] %>')">
+                            <i class="fas fa-arrow-left me-1"></i>Previous Phase
+                        </button>
+                        <% } %>
+                        <% if (currentPhaseIndex < phases.length - 1) { %>
+                        <button class="btn btn-primary btn-sm" onclick="updateStatus('<%= phases[currentPhaseIndex + 1] %>')">
+                            Next Phase<i class="fas fa-arrow-right ms-1"></i>
+                        </button>
+                        <% } %>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <!-- Main Content -->
+            <div class="col-lg-8">
+                <!-- Migration Info -->
+                <div class="card mb-4">
+                    <div class="card-header bg-white">
+                        <h6 class="mb-0"><i class="fas fa-info-circle me-2"></i>Migration Details</h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <p class="mb-2"><strong>Source Cluster:</strong> <%= migration.source_cluster_name || 'Not set' %></p>
+                                <p class="mb-2"><strong>Target Cluster:</strong> <%= migration.target_cluster_name || 'Not set' %></p>
+                                <p class="mb-2"><strong>Created By:</strong> <%= migration.created_by_name %></p>
+                            </div>
+                            <div class="col-md-6">
+                                <p class="mb-2"><strong>Scheduled Start:</strong> <%= migration.scheduled_start ? new Date(migration.scheduled_start).toLocaleString() : 'Not scheduled' %></p>
+                                <p class="mb-2"><strong>Scheduled End:</strong> <%= migration.scheduled_end ? new Date(migration.scheduled_end).toLocaleString() : 'Not scheduled' %></p>
+                                <p class="mb-2"><strong>Created:</strong> <%= new Date(migration.created_at).toLocaleString() %></p>
+                            </div>
+                        </div>
+                        <% if (migration.description) { %>
+                        <hr>
+                        <p class="mb-0"><strong>Description:</strong> <%= migration.description %></p>
+                        <% } %>
+                    </div>
+                </div>
+
+                <!-- Inventory Summary -->
+                <div class="card mb-4">
+                    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                        <h6 class="mb-0"><i class="fas fa-cubes me-2"></i>Inventory Summary</h6>
+                        <a href="/admin/migrations/<%= migration.id %>/inventory" class="btn btn-sm btn-outline-primary">View All</a>
+                    </div>
+                    <div class="card-body">
+                        <% if (inventorySummary.length === 0) { %>
+                        <div class="text-center py-4">
+                            <i class="fas fa-search fa-3x text-muted mb-3"></i>
+                            <p class="mb-3">No resources scanned yet</p>
+                            <button class="btn btn-primary" onclick="runScan()">
+                                <i class="fas fa-search me-1"></i>Scan Source Cluster
+                            </button>
+                        </div>
+                        <% } else { %>
+                        <div class="row">
+                            <% const grouped = {}; inventorySummary.forEach(s => { grouped[s.resource_type] = (grouped[s.resource_type] || 0) + s.count; }); %>
+                            <% Object.entries(grouped).forEach(([type, count]) => { %>
+                            <div class="col-md-4 mb-2">
+                                <div class="d-flex justify-content-between align-items-center p-2 bg-light rounded">
+                                    <span><i class="fas fa-cube me-2 text-primary"></i><%= type %></span>
+                                    <span class="badge bg-primary"><%= count %></span>
+                                </div>
+                            </div>
+                            <% }); %>
+                        </div>
+                        <% } %>
+                    </div>
+                </div>
+
+                <!-- Checklist by Phase -->
+                <div class="card mb-4">
+                    <div class="card-header bg-white">
+                        <h6 class="mb-0"><i class="fas fa-tasks me-2"></i>Migration Checklist</h6>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="accordion" id="checklistAccordion">
+                            <% const phaseOrder = ['d_minus_7', 'd_minus_3', 'd_minus_1', 'cutover_day', 'hypercare', 'post_migration'];
+                               const phaseNames = { d_minus_7: 'D-7 (Pre-Migration)', d_minus_3: 'D-3', d_minus_1: 'D-1', cutover_day: 'Cutover Day', hypercare: 'Hypercare', post_migration: 'Post-Migration' };
+                            %>
+                            <% phaseOrder.forEach((phase, idx) => { %>
+                            <% const tasks = checklistByPhase[phase] || []; const completed = tasks.filter(t => t.is_completed).length; %>
+                            <div class="accordion-item">
+                                <h2 class="accordion-header">
+                                    <button class="accordion-button <%= idx > 0 ? 'collapsed' : '' %>" type="button" data-bs-toggle="collapse" data-bs-target="#phase<%= idx %>">
+                                        <span class="me-auto"><%= phaseNames[phase] || phase %></span>
+                                        <span class="badge bg-<%= completed === tasks.length && tasks.length > 0 ? 'success' : 'secondary' %> me-2">
+                                            <%= completed %>/<%= tasks.length %>
+                                        </span>
+                                    </button>
+                                </h2>
+                                <div id="phase<%= idx %>" class="accordion-collapse collapse <%= idx === 0 ? 'show' : '' %>">
+                                    <div class="accordion-body p-0">
+                                        <% if (tasks.length === 0) { %>
+                                        <p class="text-muted text-center py-3 mb-0">No tasks for this phase</p>
+                                        <% } else { %>
+                                        <% tasks.forEach(task => { %>
+                                        <div class="task-item <%= task.is_completed ? 'completed' : '' %>" id="task-<%= task.id %>">
+                                            <div class="d-flex align-items-start">
+                                                <input type="checkbox" class="task-checkbox me-3 mt-1"
+                                                       <%= task.is_completed ? 'checked' : '' %>
+                                                       onchange="toggleTask(<%= migration.id %>, <%= task.id %>, this.checked)">
+                                                <div class="flex-grow-1">
+                                                    <strong><%= task.task_title %></strong>
+                                                    <% if (task.is_required) { %><span class="badge bg-danger ms-1">Required</span><% } %>
+                                                    <% if (task.task_description) { %>
+                                                    <div class="small text-muted"><%= task.task_description %></div>
+                                                    <% } %>
+                                                    <% if (task.is_completed && task.completed_by_name) { %>
+                                                    <div class="small text-success mt-1">
+                                                        <i class="fas fa-check me-1"></i>Completed by <%= task.completed_by_name %> on <%= new Date(task.completed_at).toLocaleString() %>
+                                                    </div>
+                                                    <% } %>
+                                                    <% if (task.blockers) { %>
+                                                    <div class="small text-danger mt-1">
+                                                        <i class="fas fa-exclamation-triangle me-1"></i>Blocker: <%= task.blockers %>
+                                                    </div>
+                                                    <% } %>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <% }); %>
+                                        <% } %>
+                                    </div>
+                                </div>
+                            </div>
+                            <% }); %>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sidebar -->
+            <div class="col-lg-4">
+                <!-- Comparison Results -->
+                <% if (comparisons.length > 0) { %>
+                <div class="card mb-4">
+                    <div class="card-header bg-white">
+                        <h6 class="mb-0"><i class="fas fa-code-compare me-2"></i>Latest Comparison</h6>
+                    </div>
+                    <div class="card-body">
+                        <% const latest = comparisons[0]; const diff = JSON.parse(latest.differences || '{}'); %>
+                        <div class="text-center mb-3">
+                            <div class="display-4 text-<%= latest.compatibility_score >= 80 ? 'success' : latest.compatibility_score >= 50 ? 'warning' : 'danger' %>">
+                                <%= latest.compatibility_score %>%
+                            </div>
+                            <small class="text-muted">Compatibility Score</small>
+                        </div>
+                        <div class="small">
+                            <div class="d-flex justify-content-between mb-1">
+                                <span>Only in Source:</span>
+                                <span class="badge bg-warning"><%= (diff.onlyInSource || []).length %></span>
+                            </div>
+                            <div class="d-flex justify-content-between mb-1">
+                                <span>Only in Target:</span>
+                                <span class="badge bg-info"><%= (diff.onlyInTarget || []).length %></span>
+                            </div>
+                            <div class="d-flex justify-content-between">
+                                <span>With Differences:</span>
+                                <span class="badge bg-secondary"><%= (diff.differences || []).length %></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <% } %>
+
+                <!-- Activity Log -->
+                <div class="card mb-4">
+                    <div class="card-header bg-white">
+                        <h6 class="mb-0"><i class="fas fa-history me-2"></i>Activity Log</h6>
+                    </div>
+                    <div class="card-body" style="max-height: 400px; overflow-y: auto;">
+                        <% if (logs.length === 0) { %>
+                        <p class="text-muted text-center mb-0">No activity yet</p>
+                        <% } else { %>
+                        <% logs.forEach(log => { %>
+                        <div class="log-item <%= log.action_type %>">
+                            <div class="d-flex justify-content-between">
+                                <strong class="small"><%= log.action %></strong>
+                                <small class="text-muted"><%= new Date(log.created_at).toLocaleTimeString() %></small>
+                            </div>
+                            <div class="small text-muted"><%= log.description %></div>
+                            <% if (log.performed_by_name) { %>
+                            <div class="small text-muted">by <%= log.performed_by_name %></div>
+                            <% } %>
+                        </div>
+                        <% }); %>
+                        <% } %>
+                    </div>
+                </div>
+
+                <!-- Rollback Plan -->
+                <% if (migration.rollback_plan) { %>
+                <div class="card mb-4">
+                    <div class="card-header bg-white">
+                        <h6 class="mb-0"><i class="fas fa-undo me-2"></i>Rollback Plan</h6>
+                    </div>
+                    <div class="card-body">
+                        <pre class="mb-0 small" style="white-space: pre-wrap;"><%= migration.rollback_plan %></pre>
+                    </div>
+                </div>
+                <% } %>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scan Modal -->
+    <div class="modal fade" id="scanModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fas fa-search me-2"></i>Scan Cluster</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Select Cluster to Scan</label>
+                        <select class="form-select" id="scanClusterId">
+                            <% if (migration.source_cluster_id) { %>
+                            <option value="<%= migration.source_cluster_id %>">Source: <%= migration.source_cluster_name %></option>
+                            <% } %>
+                            <% if (migration.target_cluster_id) { %>
+                            <option value="<%= migration.target_cluster_id %>">Target: <%= migration.target_cluster_name %></option>
+                            <% } %>
+                        </select>
+                    </div>
+                    <div class="form-check">
+                        <input type="checkbox" class="form-check-input" id="skipSystem" checked>
+                        <label class="form-check-label" for="skipSystem">Skip system namespaces (kube-system, etc.)</label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-primary" onclick="executeScan()">
+                        <i class="fas fa-search me-1"></i>Start Scan
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const migrationId = <%= migration.id %>;
+        const csrfToken = '<%= csrfToken %>';
+        let scanModal;
+
+        document.addEventListener('DOMContentLoaded', function() {
+            scanModal = new bootstrap.Modal(document.getElementById('scanModal'));
+        });
+
+        async function updateStatus(newStatus) {
+            if (!confirm(`Change status to ${newStatus.replace('_', ' ')}?`)) return;
+
+            try {
+                const response = await fetch(`/admin/migrations/${migrationId}/status`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+                    body: JSON.stringify({ status: newStatus })
+                });
+                const data = await response.json();
+                if (data.success) location.reload();
+                else alert('Error: ' + data.message);
+            } catch (err) { alert('Error: ' + err.message); }
+        }
+
+        async function toggleTask(migrationId, taskId, isCompleted) {
+            try {
+                const response = await fetch(`/admin/migrations/${migrationId}/checklist/${taskId}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+                    body: JSON.stringify({ is_completed: isCompleted })
+                });
+                const data = await response.json();
+                if (data.success) {
+                    const taskEl = document.getElementById(`task-${taskId}`);
+                    if (isCompleted) taskEl.classList.add('completed');
+                    else taskEl.classList.remove('completed');
+                } else {
+                    alert('Error: ' + data.message);
+                }
+            } catch (err) { alert('Error: ' + err.message); }
+        }
+
+        function runScan() {
+            scanModal.show();
+        }
+
+        async function executeScan() {
+            const clusterId = document.getElementById('scanClusterId').value;
+            const skipSystem = document.getElementById('skipSystem').checked;
+
+            if (!clusterId) {
+                alert('Please select a cluster');
+                return;
+            }
+
+            scanModal.hide();
+
+            // Show loading
+            const btn = event.target;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Scanning...';
+
+            try {
+                const response = await fetch(`/admin/migrations/${migrationId}/scan`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+                    body: JSON.stringify({ cluster_id: clusterId, skip_system: skipSystem })
+                });
+                const data = await response.json();
+                if (data.success) {
+                    alert(`Scan complete! Found ${data.summary.total} resources.`);
+                    location.reload();
+                } else {
+                    alert('Scan failed: ' + data.message);
+                }
+            } catch (err) {
+                alert('Error: ' + err.message);
+            }
+        }
+
+        async function compareCluster() {
+            if (!confirm('Compare source and target clusters?')) return;
+
+            try {
+                const response = await fetch(`/admin/migrations/${migrationId}/compare`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken }
+                });
+                const data = await response.json();
+                if (data.success) {
+                    alert(`Comparison complete!\nCompatibility: ${data.comparison.compatibilityScore}%`);
+                    location.reload();
+                } else {
+                    alert('Comparison failed: ' + data.message);
+                }
+            } catch (err) { alert('Error: ' + err.message); }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Admin Panel</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/admin.css">
+    <style>
+        .card { border: none; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .status-badge { font-size: 0.875rem; padding: 0.5rem 1rem; }
+        .resource-bar { height: 8px; border-radius: 4px; background: #e9ecef; overflow: hidden; }
+        .resource-bar .fill { height: 100%; border-radius: 4px; }
+    </style>
+</head>
+<body>
+    <%- include('../../partials/admin-sidebar') %>
+
+    <div class="main-content">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb mb-0">
+                        <li class="breadcrumb-item"><a href="/admin/docker-hosting">Docker Hosting</a></li>
+                        <li class="breadcrumb-item"><a href="/admin/docker-hosting/assignments">Assignments</a></li>
+                        <li class="breadcrumb-item active">Details</li>
+                    </ol>
+                </nav>
+                <h4 class="mb-0 mt-2"><i class="fas fa-user-cog me-2 text-primary"></i><%= pageTitle %></h4>
+            </div>
+            <div>
+                <% if (assignment.status === 'pending') { %>
+                    <form action="/admin/docker-hosting/assignments/<%= assignment.id %>/provision" method="POST" class="d-inline">
+                        <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
+                        <button type="submit" class="btn btn-success">
+                            <i class="fas fa-play me-2"></i>Provision
+                        </button>
+                    </form>
+                <% } else if (assignment.status === 'active') { %>
+                    <button type="button" class="btn btn-warning" onclick="confirmSuspend()">
+                        <i class="fas fa-pause me-2"></i>Suspend
+                    </button>
+                <% } else if (assignment.status === 'suspended') { %>
+                    <form action="/admin/docker-hosting/assignments/<%= assignment.id %>/reactivate" method="POST" class="d-inline">
+                        <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
+                        <button type="submit" class="btn btn-success">
+                            <i class="fas fa-play me-2"></i>Reactivate
+                        </button>
+                    </form>
+                <% } %>
+                <form action="/admin/docker-hosting/assignments/<%= assignment.id %>/delete" method="POST" class="d-inline">
+                    <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
+                    <button type="submit" class="btn btn-outline-danger" onclick="return confirm('Are you sure you want to cancel this assignment?')">
+                        <i class="fas fa-times me-2"></i>Cancel
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <% if (typeof messages !== 'undefined') { %>
+            <% if (messages.success && messages.success.length > 0) { %>
+                <div class="alert alert-success alert-dismissible fade show">
+                    <%= messages.success[0] %>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            <% } %>
+            <% if (messages.error && messages.error.length > 0) { %>
+                <div class="alert alert-danger alert-dismissible fade show">
+                    <%= messages.error[0] %>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            <% } %>
+        <% } %>
+
+        <div class="row">
+            <!-- Main Info -->
+            <div class="col-md-8">
+                <!-- Status Card -->
+                <div class="card mb-4">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h5 class="mb-1"><%= assignment.client_name %></h5>
+                                <small class="text-muted"><%= assignment.client_email %></small>
+                            </div>
+                            <div class="text-end">
+                                <% if (assignment.status === 'active') { %>
+                                    <span class="badge bg-success status-badge">Active</span>
+                                <% } else if (assignment.status === 'pending') { %>
+                                    <span class="badge bg-warning status-badge">Pending Setup</span>
+                                <% } else if (assignment.status === 'provisioning') { %>
+                                    <span class="badge bg-info status-badge"><i class="fas fa-spinner fa-spin me-1"></i>Provisioning</span>
+                                <% } else if (assignment.status === 'suspended') { %>
+                                    <span class="badge bg-danger status-badge">Suspended</span>
+                                <% } else { %>
+                                    <span class="badge bg-secondary status-badge"><%= assignment.status %></span>
+                                <% } %>
+                                <% if (assignment.status_message) { %>
+                                    <br><small class="text-muted"><%= assignment.status_message %></small>
+                                <% } %>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Package Details -->
+                <div class="card mb-4">
+                    <div class="card-header bg-white">
+                        <h6 class="mb-0"><i class="fas fa-cubes me-2"></i>Package: <%= assignment.package_name %></h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label class="text-muted small">vCPU Cores</label>
+                                    <div class="resource-bar mb-1">
+                                        <div class="fill bg-primary" style="width: 0%"></div>
+                                    </div>
+                                    <div class="d-flex justify-content-between small">
+                                        <span>0 / <%= assignment.vcpu_cores %> cores</span>
+                                        <span>0%</span>
+                                    </div>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="text-muted small">Memory</label>
+                                    <div class="resource-bar mb-1">
+                                        <div class="fill bg-success" style="width: 0%"></div>
+                                    </div>
+                                    <div class="d-flex justify-content-between small">
+                                        <span>0 / <%= assignment.ram_gb %> GB</span>
+                                        <span>0%</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label class="text-muted small">Storage</label>
+                                    <div class="resource-bar mb-1">
+                                        <div class="fill bg-info" style="width: 0%"></div>
+                                    </div>
+                                    <div class="d-flex justify-content-between small">
+                                        <span>0 / <%= assignment.storage_gb %> GB</span>
+                                        <span>0%</span>
+                                    </div>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="text-muted small">Containers</label>
+                                    <div class="resource-bar mb-1">
+                                        <div class="fill bg-warning" style="width: 0%"></div>
+                                    </div>
+                                    <div class="d-flex justify-content-between small">
+                                        <span>0 / <%= assignment.container_limit %></span>
+                                        <span>0%</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <% if (assignment.features && assignment.features.length > 0) { %>
+                            <hr>
+                            <h6 class="small text-muted mb-2">Included Features</h6>
+                            <div class="row">
+                                <% assignment.features.forEach(feature => { %>
+                                    <div class="col-md-6">
+                                        <small><i class="fas fa-check text-success me-2"></i><%= feature %></small>
+                                    </div>
+                                <% }); %>
+                            </div>
+                        <% } %>
+                    </div>
+                </div>
+
+                <!-- Activity Log -->
+                <div class="card">
+                    <div class="card-header bg-white">
+                        <h6 class="mb-0"><i class="fas fa-history me-2"></i>Activity Log</h6>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover mb-0">
+                                <thead class="bg-light">
+                                    <tr>
+                                        <th>Action</th>
+                                        <th>User</th>
+                                        <th>Status</th>
+                                        <th>Time</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <% if (activityLogs && activityLogs.length > 0) { %>
+                                        <% activityLogs.forEach(log => { %>
+                                            <tr>
+                                                <td>
+                                                    <strong><%= log.action %></strong>
+                                                    <% if (log.resource_type) { %>
+                                                        <br><small class="text-muted"><%= log.resource_type %></small>
+                                                    <% } %>
+                                                </td>
+                                                <td><%= log.user_name || 'System' %></td>
+                                                <td>
+                                                    <% if (log.response_status === 'success') { %>
+                                                        <span class="badge bg-success">Success</span>
+                                                    <% } else if (log.response_status === 'error') { %>
+                                                        <span class="badge bg-danger">Error</span>
+                                                    <% } else { %>
+                                                        <span class="badge bg-secondary"><%= log.response_status %></span>
+                                                    <% } %>
+                                                </td>
+                                                <td><small><%= new Date(log.created_at).toLocaleString() %></small></td>
+                                            </tr>
+                                        <% }); %>
+                                    <% } else { %>
+                                        <tr>
+                                            <td colspan="4" class="text-center text-muted py-4">No activity yet</td>
+                                        </tr>
+                                    <% } %>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sidebar -->
+            <div class="col-md-4">
+                <!-- Billing Info -->
+                <div class="card mb-4">
+                    <div class="card-header bg-white">
+                        <h6 class="mb-0"><i class="fas fa-credit-card me-2"></i>Billing</h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between mb-2">
+                            <span class="text-muted">Amount:</span>
+                            <strong>$<%= parseFloat(assignment.amount).toFixed(2) %></strong>
+                        </div>
+                        <div class="d-flex justify-content-between mb-2">
+                            <span class="text-muted">Cycle:</span>
+                            <span><%= assignment.billing_cycle === 'yearly' ? 'Yearly' : 'Monthly' %></span>
+                        </div>
+                        <% if (assignment.next_billing_date) { %>
+                            <div class="d-flex justify-content-between mb-2">
+                                <span class="text-muted">Next Billing:</span>
+                                <span><%= new Date(assignment.next_billing_date).toLocaleDateString() %></span>
+                            </div>
+                        <% } %>
+                    </div>
+                </div>
+
+                <!-- Dates -->
+                <div class="card mb-4">
+                    <div class="card-header bg-white">
+                        <h6 class="mb-0"><i class="fas fa-calendar me-2"></i>Dates</h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between mb-2">
+                            <span class="text-muted">Created:</span>
+                            <span><%= new Date(assignment.created_at).toLocaleDateString() %></span>
+                        </div>
+                        <% if (assignment.provisioned_at) { %>
+                            <div class="d-flex justify-content-between mb-2">
+                                <span class="text-muted">Provisioned:</span>
+                                <span><%= new Date(assignment.provisioned_at).toLocaleDateString() %></span>
+                            </div>
+                        <% } %>
+                        <% if (assignment.last_activity_at) { %>
+                            <div class="d-flex justify-content-between mb-2">
+                                <span class="text-muted">Last Activity:</span>
+                                <span><%= new Date(assignment.last_activity_at).toLocaleString() %></span>
+                            </div>
+                        <% } %>
+                    </div>
+                </div>
+
+                <!-- Quick Actions -->
+                <div class="card">
+                    <div class="card-header bg-white">
+                        <h6 class="mb-0"><i class="fas fa-bolt me-2"></i>Quick Actions</h6>
+                    </div>
+                    <div class="card-body">
+                        <div class="d-grid gap-2">
+                            <a href="/admin/clients/<%= assignment.client_id %>" class="btn btn-outline-primary btn-sm">
+                                <i class="fas fa-user me-2"></i>View Client
+                            </a>
+                            <a href="/admin/monitoring/environments" class="btn btn-outline-info btn-sm">
+                                <i class="fas fa-server me-2"></i>View Environment
+                            </a>
+                            <a href="/admin/docker-hosting/assignments" class="btn btn-outline-secondary btn-sm">
+                                <i class="fas fa-arrow-left me-2"></i>Back to List
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Suspend Modal -->
+    <div class="modal fade" id="suspendModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Suspend Assignment</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <form action="/admin/docker-hosting/assignments/<%= assignment.id %>/suspend" method="POST">
+                    <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label">Reason for suspension</label>
+                            <textarea name="reason" class="form-control" rows="3" placeholder="Optional reason..."></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-warning">Suspend</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function confirmSuspend() {
+            new bootstrap.Modal(document.getElementById('suspendModal')).show();
+        }
+    </script>
+</body>
+</html>

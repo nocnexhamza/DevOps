@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Admin Panel</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/admin.css">
+    <style>
+        .card { border: none; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .status-badge { font-size: 0.75rem; padding: 0.25rem 0.5rem; }
+    </style>
+</head>
+<body>
+    <%- include('../../partials/admin-sidebar') %>
+
+    <div class="main-content">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb mb-0">
+                        <li class="breadcrumb-item"><a href="/admin/docker-hosting">Docker Hosting</a></li>
+                        <li class="breadcrumb-item active">Assignments</li>
+                    </ol>
+                </nav>
+                <h4 class="mb-0 mt-2"><i class="fas fa-users-cog me-2 text-primary"></i><%= pageTitle %></h4>
+            </div>
+            <a href="/admin/docker-hosting/assignments/new" class="btn btn-primary">
+                <i class="fas fa-plus me-2"></i>New Assignment
+            </a>
+        </div>
+
+        <% if (typeof messages !== 'undefined') { %>
+            <% if (messages.success && messages.success.length > 0) { %>
+                <div class="alert alert-success alert-dismissible fade show">
+                    <%= messages.success[0] %>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            <% } %>
+            <% if (messages.error && messages.error.length > 0) { %>
+                <div class="alert alert-danger alert-dismissible fade show">
+                    <%= messages.error[0] %>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            <% } %>
+        <% } %>
+
+        <!-- Filters -->
+        <div class="card mb-4">
+            <div class="card-body">
+                <form method="GET" class="row g-3 align-items-end">
+                    <div class="col-md-3">
+                        <label class="form-label">Search</label>
+                        <input type="text" name="search" class="form-control" placeholder="Client name or email"
+                            value="<%= filters.search || '' %>">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Status</label>
+                        <select name="status" class="form-select">
+                            <option value="">All Statuses</option>
+                            <option value="active" <%= filters.status === 'active' ? 'selected' : '' %>>Active</option>
+                            <option value="pending" <%= filters.status === 'pending' ? 'selected' : '' %>>Pending</option>
+                            <option value="provisioning" <%= filters.status === 'provisioning' ? 'selected' : '' %>>Provisioning</option>
+                            <option value="suspended" <%= filters.status === 'suspended' ? 'selected' : '' %>>Suspended</option>
+                            <option value="cancelled" <%= filters.status === 'cancelled' ? 'selected' : '' %>>Cancelled</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Package</label>
+                        <select name="package_id" class="form-select">
+                            <option value="">All Packages</option>
+                            <% packages.forEach(pkg => { %>
+                                <option value="<%= pkg.id %>" <%= filters.package_id == pkg.id ? 'selected' : '' %>><%= pkg.name %></option>
+                            <% }); %>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <button type="submit" class="btn btn-primary me-2">
+                            <i class="fas fa-search me-1"></i>Filter
+                        </button>
+                        <a href="/admin/docker-hosting/assignments" class="btn btn-outline-secondary">Clear</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Assignments Table -->
+        <div class="card">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead class="bg-light">
+                            <tr>
+                                <th>Client</th>
+                                <th>Package</th>
+                                <th>Resources</th>
+                                <th>Billing</th>
+                                <th>Status</th>
+                                <th>Created</th>
+                                <th class="text-end">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <% if (assignments && assignments.length > 0) { %>
+                                <% assignments.forEach(assignment => { %>
+                                    <tr>
+                                        <td>
+                                            <strong><%= assignment.client_name %></strong>
+                                            <br><small class="text-muted"><%= assignment.client_email %></small>
+                                        </td>
+                                        <td><%= assignment.package_name %></td>
+                                        <td>
+                                            <small>
+                                                <i class="fas fa-microchip me-1"></i><%= assignment.vcpu_cores %> vCPU |
+                                                <i class="fas fa-memory me-1"></i><%= assignment.ram_gb %>GB |
+                                                <i class="fab fa-docker me-1"></i><%= assignment.container_limit %> containers
+                                            </small>
+                                        </td>
+                                        <td>
+                                            <strong>$<%= parseFloat(assignment.amount).toFixed(2) %></strong>
+                                            <small class="text-muted">/<%= assignment.billing_cycle === 'yearly' ? 'yr' : 'mo' %></small>
+                                            <% if (assignment.next_billing_date) { %>
+                                                <br><small class="text-muted">Next: <%= new Date(assignment.next_billing_date).toLocaleDateString() %></small>
+                                            <% } %>
+                                        </td>
+                                        <td>
+                                            <% if (assignment.status === 'active') { %>
+                                                <span class="badge bg-success status-badge">Active</span>
+                                            <% } else if (assignment.status === 'pending') { %>
+                                                <span class="badge bg-warning status-badge">Pending</span>
+                                            <% } else if (assignment.status === 'provisioning') { %>
+                                                <span class="badge bg-info status-badge">
+                                                    <i class="fas fa-spinner fa-spin me-1"></i>Provisioning
+                                                </span>
+                                            <% } else if (assignment.status === 'suspended') { %>
+                                                <span class="badge bg-danger status-badge">Suspended</span>
+                                            <% } else if (assignment.status === 'cancelled' || assignment.status === 'deleted') { %>
+                                                <span class="badge bg-secondary status-badge">Cancelled</span>
+                                            <% } else { %>
+                                                <span class="badge bg-secondary status-badge"><%= assignment.status %></span>
+                                            <% } %>
+                                        </td>
+                                        <td>
+                                            <small><%= new Date(assignment.created_at).toLocaleDateString() %></small>
+                                        </td>
+                                        <td class="text-end">
+                                            <div class="btn-group btn-group-sm">
+                                                <a href="/admin/docker-hosting/assignments/<%= assignment.id %>" class="btn btn-outline-primary" title="View">
+                                                    <i class="fas fa-eye"></i>
+                                                </a>
+                                                <% if (assignment.status === 'pending') { %>
+                                                    <form action="/admin/docker-hosting/assignments/<%= assignment.id %>/provision" method="POST" class="d-inline">
+                                                        <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
+                                                        <button type="submit" class="btn btn-outline-success" title="Provision">
+                                                            <i class="fas fa-play"></i>
+                                                        </button>
+                                                    </form>
+                                                <% } %>
+                                                <% if (assignment.status === 'active') { %>
+                                                    <button type="button" class="btn btn-outline-warning" title="Suspend"
+                                                        onclick="confirmSuspend(<%= assignment.id %>)">
+                                                        <i class="fas fa-pause"></i>
+                                                    </button>
+                                                <% } %>
+                                                <% if (assignment.status === 'suspended') { %>
+                                                    <form action="/admin/docker-hosting/assignments/<%= assignment.id %>/reactivate" method="POST" class="d-inline">
+                                                        <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
+                                                        <button type="submit" class="btn btn-outline-success" title="Reactivate">
+                                                            <i class="fas fa-play"></i>
+                                                        </button>
+                                                    </form>
+                                                <% } %>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                <% }); %>
+                            <% } else { %>
+                                <tr>
+                                    <td colspan="7" class="text-center py-5">
+                                        <i class="fas fa-users-cog fa-3x text-muted mb-3 d-block"></i>
+                                        <h6>No assignments found</h6>
+                                        <p class="text-muted mb-3">Create a new assignment to assign a Docker package to a client.</p>
+                                        <a href="/admin/docker-hosting/assignments/new" class="btn btn-primary">
+                                            <i class="fas fa-plus me-2"></i>New Assignment
+                                        </a>
+                                    </td>
+                                </tr>
+                            <% } %>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Suspend Modal -->
+    <div class="modal fade" id="suspendModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Suspend Assignment</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <form id="suspendForm" method="POST">
+                    <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label">Reason for suspension</label>
+                            <textarea name="reason" class="form-control" rows="3" placeholder="Optional reason..."></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-warning">Suspend</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function confirmSuspend(id) {
+            document.getElementById('suspendForm').action = '/admin/docker-hosting/assignments/' + id + '/suspend';
+            new bootstrap.Modal(document.getElementById('suspendModal')).show();
+        }
+    </script>
+</body>
+</html>

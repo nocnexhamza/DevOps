@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>War Room Command Center - Admin Panel</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/admin.css">
+    <style>
+        .card { border: none; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .cluster-card { transition: all 0.2s; }
+        .cluster-card:hover { transform: translateY(-2px); }
+        .event-item { border-left: 3px solid #dee2e6; padding-left: 10px; }
+        .event-item.critical { border-color: #dc3545; }
+        .event-item.warning { border-color: #ffc107; }
+        .event-item.info { border-color: #0dcaf0; }
+    </style>
+</head>
+<body>
+    <%- include('../partials/admin-sidebar') %>
+
+    <div class="main-content">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb mb-0">
+                        <li class="breadcrumb-item"><a href="/admin/dashboard">Dashboard</a></li>
+                        <li class="breadcrumb-item active">War Room</li>
+                    </ol>
+                </nav>
+                <h4 class="mb-0 mt-2"><i class="fas fa-satellite-dish me-2 text-danger"></i>War Room Command Center</h4>
+            </div>
+            <div class="d-flex gap-2">
+                <button class="btn btn-outline-primary" onclick="location.reload()">
+                    <i class="fas fa-sync-alt me-1"></i>Refresh
+                </button>
+                <a href="/admin/warroom/sessions/create" class="btn btn-primary">
+                    <i class="fas fa-plus me-1"></i>New Session
+                </a>
+            </div>
+        </div>
+
+        <!-- Stats Cards -->
+        <div class="row g-3 mb-4">
+            <div class="col-md-3 col-sm-6">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center">
+                            <div class="bg-success bg-opacity-10 rounded-3 p-3 me-3">
+                                <i class="fas fa-broadcast-tower text-success fa-lg"></i>
+                            </div>
+                            <div>
+                                <h6 class="text-muted mb-1">Active Sessions</h6>
+                                <h3 class="mb-0"><%= stats.activeSessions %></h3>
+                                <small class="text-muted"><%= stats.scheduledSessions %> scheduled</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 col-sm-6">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center">
+                            <div class="bg-primary bg-opacity-10 rounded-3 p-3 me-3">
+                                <i class="fas fa-server text-primary fa-lg"></i>
+                            </div>
+                            <div>
+                                <h6 class="text-muted mb-1">Cluster Health</h6>
+                                <div class="d-flex gap-1 flex-wrap">
+                                    <span class="badge bg-success"><%= stats.healthyClusters %></span>
+                                    <% if (stats.degradedClusters > 0) { %><span class="badge bg-warning"><%= stats.degradedClusters %></span><% } %>
+                                    <% if (stats.criticalClusters > 0) { %><span class="badge bg-danger"><%= stats.criticalClusters %></span><% } %>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 col-sm-6">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center">
+                            <div class="bg-warning bg-opacity-10 rounded-3 p-3 me-3">
+                                <i class="fas fa-clipboard-check text-warning fa-lg"></i>
+                            </div>
+                            <div>
+                                <h6 class="text-muted mb-1">Pending Approvals</h6>
+                                <h3 class="mb-0"><%= stats.pendingApprovals %></h3>
+                                <% if (stats.criticalApprovals > 0) { %>
+                                <small class="text-danger"><%= stats.criticalApprovals %> critical</small>
+                                <% } %>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3 col-sm-6">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center">
+                            <div class="bg-info bg-opacity-10 rounded-3 p-3 me-3">
+                                <i class="fas fa-exchange-alt text-info fa-lg"></i>
+                            </div>
+                            <div>
+                                <h6 class="text-muted mb-1">Active Migrations</h6>
+                                <h3 class="mb-0"><%= stats.activeMigrations %></h3>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            <!-- Active Sessions -->
+            <div class="col-lg-6">
+                <div class="card h-100">
+                    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0"><i class="fas fa-satellite-dish me-2"></i>Active Sessions</h5>
+                        <a href="/admin/warroom/sessions" class="btn btn-sm btn-outline-primary">View All</a>
+                    </div>
+                    <div class="card-body p-0">
+                        <% if (activeSessions.length === 0) { %>
+                        <div class="p-4 text-center text-muted">
+                            <i class="fas fa-inbox fa-3x mb-3 opacity-25"></i>
+                            <p>No active sessions</p>
+                        </div>
+                        <% } else { %>
+                        <div class="list-group list-group-flush">
+                            <% activeSessions.forEach(session => { %>
+                            <a href="/admin/warroom/sessions/<%= session.id %>" class="list-group-item list-group-item-action">
+                                <div class="d-flex justify-content-between align-items-start">
+                                    <div>
+                                        <span class="badge <%= session.status === 'active' ? 'bg-success' : 'bg-secondary' %> me-1">
+                                            <%= session.status %>
+                                        </span>
+                                        <% if (session.severity === 'critical') { %><span class="badge bg-danger">Critical</span><% } %>
+                                        <h6 class="mt-1 mb-0"><%= session.name %></h6>
+                                        <small class="text-muted"><%= session.session_type %></small>
+                                    </div>
+                                    <small class="text-muted"><%= session.event_count %> events</small>
+                                </div>
+                            </a>
+                            <% }) %>
+                        </div>
+                        <% } %>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pending Approvals -->
+            <div class="col-lg-6">
+                <div class="card h-100">
+                    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0"><i class="fas fa-check-double me-2"></i>Pending Approvals</h5>
+                        <a href="/admin/warroom/approvals" class="btn btn-sm btn-outline-primary">View All</a>
+                    </div>
+                    <div class="card-body p-0">
+                        <% if (pendingApprovals.length === 0) { %>
+                        <div class="p-4 text-center text-muted">
+                            <i class="fas fa-thumbs-up fa-3x mb-3 opacity-25"></i>
+                            <p>No pending approvals</p>
+                        </div>
+                        <% } else { %>
+                        <div class="list-group list-group-flush">
+                            <% pendingApprovals.forEach(approval => { %>
+                            <a href="/admin/warroom/approvals/<%= approval.id %>" class="list-group-item list-group-item-action">
+                                <div class="d-flex justify-content-between align-items-start">
+                                    <div>
+                                        <span class="badge <%= approval.urgency === 'critical' ? 'bg-danger' : approval.urgency === 'high' ? 'bg-warning' : 'bg-secondary' %>">
+                                            <%= approval.urgency %>
+                                        </span>
+                                        <h6 class="mt-1 mb-0"><%= approval.title %></h6>
+                                        <small class="text-muted"><%= approval.workflow_name %></small>
+                                    </div>
+                                    <div class="btn-group btn-group-sm">
+                                        <button class="btn btn-success" onclick="quickApprove(<%= approval.id %>, event)"><i class="fas fa-check"></i></button>
+                                        <button class="btn btn-danger" onclick="quickReject(<%= approval.id %>, event)"><i class="fas fa-times"></i></button>
+                                    </div>
+                                </div>
+                            </a>
+                            <% }) %>
+                        </div>
+                        <% } %>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Active Migrations -->
+            <div class="col-lg-6">
+                <div class="card h-100">
+                    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0"><i class="fas fa-exchange-alt me-2"></i>Active Migrations</h5>
+                        <a href="/admin/migrations" class="btn btn-sm btn-outline-primary">View All</a>
+                    </div>
+                    <div class="card-body p-0">
+                        <% if (activeMigrations.length === 0) { %>
+                        <div class="p-4 text-center text-muted">
+                            <i class="fas fa-truck-loading fa-3x mb-3 opacity-25"></i>
+                            <p>No active migrations</p>
+                        </div>
+                        <% } else { %>
+                        <div class="list-group list-group-flush">
+                            <% activeMigrations.forEach(migration => {
+                                const progress = migration.total_tasks > 0 ? Math.round((migration.completed_tasks / migration.total_tasks) * 100) : 0;
+                            %>
+                            <a href="/admin/migrations/<%= migration.id %>" class="list-group-item list-group-item-action">
+                                <div class="d-flex justify-content-between mb-2">
+                                    <h6 class="mb-0"><%= migration.name %></h6>
+                                    <span class="badge bg-info"><%= migration.status.replace('_', ' ') %></span>
+                                </div>
+                                <div class="progress" style="height: 6px;">
+                                    <div class="progress-bar bg-success" style="width: <%= progress %>%"></div>
+                                </div>
+                                <small class="text-muted"><%= progress %>% complete</small>
+                            </a>
+                            <% }) %>
+                        </div>
+                        <% } %>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recent Events -->
+            <div class="col-lg-6">
+                <div class="card h-100">
+                    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0"><i class="fas fa-stream me-2"></i>Event Stream</h5>
+                    </div>
+                    <div class="card-body" style="max-height: 350px; overflow-y: auto;">
+                        <% if (recentEvents.length === 0) { %>
+                        <div class="text-center text-muted py-4">
+                            <i class="fas fa-satellite fa-3x mb-3 opacity-25"></i>
+                            <p>No recent events</p>
+                        </div>
+                        <% } else { %>
+                        <% recentEvents.forEach(event => { %>
+                        <div class="event-item mb-3 <%= event.severity %>">
+                            <div class="d-flex justify-content-between">
+                                <span class="badge <%= event.severity === 'critical' ? 'bg-danger' : event.severity === 'warning' ? 'bg-warning' : 'bg-info' %>">
+                                    <%= event.severity %>
+                                </span>
+                                <small class="text-muted"><%= new Date(event.created_at).toLocaleTimeString() %></small>
+                            </div>
+                            <p class="mb-0 small"><%= event.message %></p>
+                            <small class="text-muted"><%= event.source %></small>
+                        </div>
+                        <% }) %>
+                        <% } %>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="card mt-4">
+            <div class="card-body">
+                <h6 class="mb-3">Quick Actions</h6>
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="/admin/warroom/sessions/create" class="btn btn-outline-primary"><i class="fas fa-plus me-1"></i>New Session</a>
+                    <a href="/admin/warroom/approvals/create" class="btn btn-outline-warning"><i class="fas fa-clipboard-check me-1"></i>Request Approval</a>
+                    <a href="/admin/warroom/notifications" class="btn btn-outline-info"><i class="fas fa-bell me-1"></i>Notification Channels</a>
+                    <a href="/admin/warroom/timeline" class="btn btn-outline-secondary"><i class="fas fa-project-diagram me-1"></i>Migration Timeline</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function quickApprove(id, event) {
+            event.preventDefault();
+            event.stopPropagation();
+            if (confirm('Approve this request?')) {
+                submitResponse(id, 'approved');
+            }
+        }
+
+        function quickReject(id, event) {
+            event.preventDefault();
+            event.stopPropagation();
+            if (confirm('Reject this request?')) {
+                submitResponse(id, 'rejected');
+            }
+        }
+
+        function submitResponse(id, decision) {
+            fetch(`/admin/warroom/approvals/${id}/respond`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': '<%= csrfToken %>' },
+                body: JSON.stringify({ decision })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) location.reload();
+                else alert('Error: ' + data.error);
+            });
+        }
+    </script>
+</body>
+</html>

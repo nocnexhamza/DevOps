@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Admin Panel</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/admin.css">
+    <style>
+        .card { border: none; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .resource-row:hover { background: #f8f9fa; cursor: pointer; }
+        .yaml-modal pre { max-height: 500px; overflow-y: auto; background: #1e1e1e; color: #d4d4d4; padding: 15px; border-radius: 8px; }
+        .issue-badge { font-size: 0.7rem; }
+        .resource-icon { width: 30px; text-align: center; }
+    </style>
+</head>
+<body>
+    <%- include('../partials/admin-sidebar') %>
+
+    <div class="main-content">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb mb-0">
+                        <li class="breadcrumb-item"><a href="/admin/k8s-hosting">Kubernetes</a></li>
+                        <li class="breadcrumb-item"><a href="/admin/migrations">Migrations</a></li>
+                        <li class="breadcrumb-item"><a href="/admin/migrations/<%= migration.id %>"><%= migration.name %></a></li>
+                        <li class="breadcrumb-item active">Inventory</li>
+                    </ol>
+                </nav>
+                <h4 class="mb-0 mt-2"><i class="fas fa-cubes me-2 text-primary"></i><%= pageTitle %></h4>
+            </div>
+            <div class="btn-group">
+                <a href="/admin/migrations/<%= migration.id %>/inventory/export?format=yaml" class="btn btn-outline-secondary">
+                    <i class="fas fa-download me-1"></i>Export YAML
+                </a>
+                <a href="/admin/migrations/<%= migration.id %>/inventory/export?format=json" class="btn btn-outline-secondary">
+                    <i class="fas fa-download me-1"></i>Export JSON
+                </a>
+            </div>
+        </div>
+
+        <% if (typeof messages !== 'undefined' && messages.error) { %>
+            <div class="alert alert-danger alert-dismissible fade show"><%= messages.error %><button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+        <% } %>
+
+        <!-- Filters -->
+        <div class="card mb-4">
+            <div class="card-body py-3">
+                <form method="GET" class="row g-3 align-items-end">
+                    <div class="col-md-3">
+                        <label class="form-label small">Resource Type</label>
+                        <select name="resource_type" class="form-select form-select-sm">
+                            <option value="">All Types</option>
+                            <% resourceTypes.forEach(type => { %>
+                            <option value="<%= type %>" <%= filters.resource_type === type ? 'selected' : '' %>><%= type %></option>
+                            <% }); %>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small">Namespace</label>
+                        <select name="namespace" class="form-select form-select-sm">
+                            <option value="">All Namespaces</option>
+                            <% namespaces.forEach(ns => { %>
+                            <option value="<%= ns %>" <%= filters.namespace === ns ? 'selected' : '' %>><%= ns || '(cluster-scoped)' %></option>
+                            <% }); %>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small">Status</label>
+                        <select name="status" class="form-select form-select-sm">
+                            <option value="">All Statuses</option>
+                            <option value="discovered" <%= filters.status === 'discovered' ? 'selected' : '' %>>Discovered</option>
+                            <option value="reviewed" <%= filters.status === 'reviewed' ? 'selected' : '' %>>Reviewed</option>
+                            <option value="approved" <%= filters.status === 'approved' ? 'selected' : '' %>>Approved</option>
+                            <option value="migrated" <%= filters.status === 'migrated' ? 'selected' : '' %>>Migrated</option>
+                            <option value="verified" <%= filters.status === 'verified' ? 'selected' : '' %>>Verified</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <button type="submit" class="btn btn-primary btn-sm me-2">
+                            <i class="fas fa-filter me-1"></i>Filter
+                        </button>
+                        <a href="/admin/migrations/<%= migration.id %>/inventory" class="btn btn-outline-secondary btn-sm">Clear</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Summary Stats -->
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="card bg-primary text-white">
+                    <div class="card-body py-3">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h4 class="mb-0"><%= inventory.length %></h4>
+                                <small>Total Resources</small>
+                            </div>
+                            <i class="fas fa-cubes fa-2x opacity-50"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-warning text-dark">
+                    <div class="card-body py-3">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <% const warnings = inventory.filter(i => JSON.parse(i.issues || '[]').some(iss => iss.severity === 'warning')).length; %>
+                                <h4 class="mb-0"><%= warnings %></h4>
+                                <small>With Warnings</small>
+                            </div>
+                            <i class="fas fa-exclamation-triangle fa-2x opacity-50"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-danger text-white">
+                    <div class="card-body py-3">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <% const errors = inventory.filter(i => JSON.parse(i.issues || '[]').some(iss => iss.severity === 'error')).length; %>
+                                <h4 class="mb-0"><%= errors %></h4>
+                                <small>With Errors</small>
+                            </div>
+                            <i class="fas fa-times-circle fa-2x opacity-50"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card bg-success text-white">
+                    <div class="card-body py-3">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <% const migrated = inventory.filter(i => ['migrated', 'verified'].includes(i.status)).length; %>
+                                <h4 class="mb-0"><%= migrated %></h4>
+                                <small>Migrated</small>
+                            </div>
+                            <i class="fas fa-check-circle fa-2x opacity-50"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Inventory Table -->
+        <div class="card">
+            <div class="card-body p-0">
+                <% if (inventory.length === 0) { %>
+                <div class="text-center py-5">
+                    <i class="fas fa-cubes fa-4x text-muted mb-3"></i>
+                    <h5>No Resources Found</h5>
+                    <p class="text-muted">Run a cluster scan to discover resources</p>
+                    <a href="/admin/migrations/<%= migration.id %>" class="btn btn-primary">
+                        <i class="fas fa-arrow-left me-1"></i>Back to Migration
+                    </a>
+                </div>
+                <% } else { %>
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Type</th>
+                                <th>Name</th>
+                                <th>Namespace</th>
+                                <th>Details</th>
+                                <th>Issues</th>
+                                <th>Status</th>
+                                <th class="text-end">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <% inventory.forEach(item => {
+                                const metadata = JSON.parse(item.metadata_json || '{}');
+                                const issues = JSON.parse(item.issues || '[]');
+                                const deps = JSON.parse(item.dependencies || '[]');
+                            %>
+                            <tr class="resource-row">
+                                <td>
+                                    <div class="resource-icon d-inline-block me-2">
+                                        <% const icons = { deployment: 'layer-group', statefulset: 'database', daemonset: 'clone', service: 'network-wired', ingress: 'globe', configmap: 'file-alt', secret: 'key', pvc: 'hdd', serviceaccount: 'user-shield' }; %>
+                                        <i class="fas fa-<%= icons[item.resource_type] || 'cube' %> text-primary"></i>
+                                    </div>
+                                    <span class="small"><%= item.resource_type %></span>
+                                </td>
+                                <td>
+                                    <strong><%= item.resource_name %></strong>
+                                    <% if (deps.length > 0) { %>
+                                    <span class="badge bg-light text-dark ms-1" title="Has <%= deps.length %> dependencies">
+                                        <i class="fas fa-link"></i> <%= deps.length %>
+                                    </span>
+                                    <% } %>
+                                </td>
+                                <td>
+                                    <code class="small"><%= item.namespace || '-' %></code>
+                                </td>
+                                <td>
+                                    <% if (metadata.replicas !== undefined) { %>
+                                    <span class="badge bg-light text-dark"><%= metadata.replicas %> replicas</span>
+                                    <% } %>
+                                    <% if (metadata.images && metadata.images.length > 0) { %>
+                                    <span class="badge bg-info" title="<%= metadata.images.map(i => i.image).join(', ') %>">
+                                        <%= metadata.images.length %> container<%= metadata.images.length > 1 ? 's' : '' %>
+                                    </span>
+                                    <% } %>
+                                    <% if (metadata.storage) { %>
+                                    <span class="badge bg-secondary"><%= metadata.storage %></span>
+                                    <% } %>
+                                </td>
+                                <td>
+                                    <% if (issues.length === 0) { %>
+                                    <span class="badge bg-success issue-badge">OK</span>
+                                    <% } else { %>
+                                    <% const errCount = issues.filter(i => i.severity === 'error').length; %>
+                                    <% const warnCount = issues.filter(i => i.severity === 'warning').length; %>
+                                    <% if (errCount > 0) { %>
+                                    <span class="badge bg-danger issue-badge" title="<%= issues.filter(i => i.severity === 'error').map(i => i.message).join('\n') %>">
+                                        <%= errCount %> error<%= errCount > 1 ? 's' : '' %>
+                                    </span>
+                                    <% } %>
+                                    <% if (warnCount > 0) { %>
+                                    <span class="badge bg-warning text-dark issue-badge" title="<%= issues.filter(i => i.severity === 'warning').map(i => i.message).join('\n') %>">
+                                        <%= warnCount %> warning<%= warnCount > 1 ? 's' : '' %>
+                                    </span>
+                                    <% } %>
+                                    <% } %>
+                                </td>
+                                <td>
+                                    <% const statusColors = { discovered: 'secondary', reviewed: 'info', approved: 'primary', migrated: 'success', verified: 'success', failed: 'danger' }; %>
+                                    <span class="badge bg-<%= statusColors[item.status] || 'secondary' %>"><%= item.status %></span>
+                                </td>
+                                <td class="text-end">
+                                    <button class="btn btn-sm btn-outline-primary" onclick="viewYaml(<%= item.id %>, '<%= item.resource_name %>')">
+                                        <i class="fas fa-code"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                            <% }); %>
+                        </tbody>
+                    </table>
+                </div>
+                <% } %>
+            </div>
+        </div>
+    </div>
+
+    <!-- YAML Modal -->
+    <div class="modal fade yaml-modal" id="yamlModal" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fas fa-code me-2"></i><span id="yamlModalTitle">Resource YAML</span></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <pre id="yamlContent">Loading...</pre>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-primary" onclick="copyYaml()">
+                        <i class="fas fa-copy me-1"></i>Copy
+                    </button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let yamlModal;
+        const inventoryData = <%- JSON.stringify(inventory.map(i => ({ id: i.id, name: i.resource_name, yaml: i.yaml_content }))) %>;
+
+        document.addEventListener('DOMContentLoaded', function() {
+            yamlModal = new bootstrap.Modal(document.getElementById('yamlModal'));
+        });
+
+        function viewYaml(id, name) {
+            const item = inventoryData.find(i => i.id === id);
+            if (item) {
+                document.getElementById('yamlModalTitle').textContent = name;
+                document.getElementById('yamlContent').textContent = item.yaml || 'No YAML content';
+                yamlModal.show();
+            }
+        }
+
+        function copyYaml() {
+            const yaml = document.getElementById('yamlContent').textContent;
+            navigator.clipboard.writeText(yaml).then(() => {
+                alert('YAML copied to clipboard!');
+            });
+        }
+    </script>
+</body>
+</html>

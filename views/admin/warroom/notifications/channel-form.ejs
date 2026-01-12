@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>War Room - Admin Panel</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+<%- include("../../partials/admin-sidebar") %>
+
+<div class="main-content">
+    <div class="container-fluid py-4">
+        <!-- Header -->
+        <div class="mb-4">
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-0">
+                    <li class="breadcrumb-item"><a href="/admin/warroom">War Room</a></li>
+                    <li class="breadcrumb-item"><a href="/admin/warroom/notifications">Notifications</a></li>
+                    <li class="breadcrumb-item active"><%= channel ? 'Edit' : 'Create' %> Channel</li>
+                </ol>
+            </nav>
+            <h1 class="h3 mt-2"><%= channel ? 'Edit' : 'Create' %> Notification Channel</h1>
+        </div>
+
+        <form action="/admin/warroom/notifications<%= channel ? '/' + channel.id : '' %>" method="POST">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+            <div class="row">
+                <div class="col-lg-8">
+                    <div class="card border-0 shadow-sm mb-4">
+                        <div class="card-header bg-white">
+                            <h5 class="mb-0">Channel Details</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Channel Name <span class="text-danger">*</span></label>
+                                    <input type="text" name="name" class="form-control" required
+                                           value="<%= channel ? channel.name : '' %>"
+                                           placeholder="e.g., Production Alerts">
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Client <span class="text-danger">*</span></label>
+                                    <select name="client_id" class="form-select" required>
+                                        <option value="">Select Client</option>
+                                        <% clients.forEach(client => { %>
+                                        <option value="<%= client.id %>" <%= channel && channel.client_id === client.id ? 'selected' : '' %>>
+                                            <%= client.company_name %>
+                                        </option>
+                                        <% }) %>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Channel Type <span class="text-danger">*</span></label>
+                                <div class="row g-3">
+                                    <div class="col-md-4">
+                                        <input type="radio" class="btn-check" name="channel_type" id="type_slack" value="slack"
+                                               <%= !channel || channel.channel_type === 'slack' ? 'checked' : '' %>>
+                                        <label class="btn btn-outline-primary w-100 py-3" for="type_slack">
+                                            <i class="fab fa-slack fa-2x mb-2 d-block"></i>
+                                            Slack
+                                        </label>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <input type="radio" class="btn-check" name="channel_type" id="type_teams" value="teams"
+                                               <%= channel && channel.channel_type === 'teams' ? 'checked' : '' %>>
+                                        <label class="btn btn-outline-info w-100 py-3" for="type_teams">
+                                            <i class="fab fa-microsoft fa-2x mb-2 d-block"></i>
+                                            Teams
+                                        </label>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <input type="radio" class="btn-check" name="channel_type" id="type_discord" value="discord"
+                                               <%= channel && channel.channel_type === 'discord' ? 'checked' : '' %>>
+                                        <label class="btn btn-outline-secondary w-100 py-3" for="type_discord" style="border-color: #5865F2; color: #5865F2;">
+                                            <i class="fab fa-discord fa-2x mb-2 d-block"></i>
+                                            Discord
+                                        </label>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <input type="radio" class="btn-check" name="channel_type" id="type_email" value="email"
+                                               <%= channel && channel.channel_type === 'email' ? 'checked' : '' %>>
+                                        <label class="btn btn-outline-danger w-100 py-3" for="type_email">
+                                            <i class="fas fa-envelope fa-2x mb-2 d-block"></i>
+                                            Email
+                                        </label>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <input type="radio" class="btn-check" name="channel_type" id="type_webhook" value="webhook"
+                                               <%= channel && channel.channel_type === 'webhook' ? 'checked' : '' %>>
+                                        <label class="btn btn-outline-secondary w-100 py-3" for="type_webhook">
+                                            <i class="fas fa-globe fa-2x mb-2 d-block"></i>
+                                            Custom Webhook
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Webhook Config (for Slack, Teams, Discord, Custom) -->
+                    <div class="card border-0 shadow-sm mb-4" id="webhookConfig">
+                        <div class="card-header bg-white">
+                            <h5 class="mb-0">Webhook Configuration</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="mb-3">
+                                <label class="form-label">Webhook URL <span class="text-danger">*</span></label>
+                                <input type="url" name="webhook_url" class="form-control"
+                                       value="<%= channel ? channel.webhook_url : '' %>"
+                                       placeholder="https://hooks.slack.com/services/...">
+                                <small class="form-text text-muted">The incoming webhook URL from your integration</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Email Config -->
+                    <div class="card border-0 shadow-sm mb-4" id="emailConfig" style="display: none;">
+                        <div class="card-header bg-white">
+                            <h5 class="mb-0">Email Configuration</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="mb-3">
+                                <label class="form-label">Recipient Emails <span class="text-danger">*</span></label>
+                                <div id="emailList">
+                                    <%
+                                    let emails = [];
+                                    if (channel && channel.email_addresses) {
+                                        emails = typeof channel.email_addresses === 'string' ? JSON.parse(channel.email_addresses) : channel.email_addresses;
+                                    }
+                                    if (emails.length === 0) emails = [''];
+                                    emails.forEach((email, index) => { %>
+                                    <div class="input-group mb-2">
+                                        <input type="email" name="email_addresses[]" class="form-control"
+                                               value="<%= email %>" placeholder="email@example.com">
+                                        <button type="button" class="btn btn-outline-danger" onclick="removeEmail(this)">
+                                            <i class="fas fa-times"></i>
+                                        </button>
+                                    </div>
+                                    <% }) %>
+                                </div>
+                                <button type="button" class="btn btn-sm btn-outline-primary" onclick="addEmail()">
+                                    <i class="fas fa-plus me-1"></i> Add Email
+                                </button>
+                            </div>
+
+                            <hr>
+                            <h6 class="text-muted mb-3">SMTP Settings (Optional - uses system defaults if not set)</h6>
+
+                            <div class="row">
+                                <div class="col-md-8 mb-3">
+                                    <label class="form-label">SMTP Host</label>
+                                    <input type="text" name="config[smtp_host]" class="form-control"
+                                           placeholder="smtp.gmail.com">
+                                </div>
+                                <div class="col-md-4 mb-3">
+                                    <label class="form-label">SMTP Port</label>
+                                    <input type="number" name="config[smtp_port]" class="form-control"
+                                           placeholder="587">
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">SMTP User</label>
+                                    <input type="text" name="config[smtp_user]" class="form-control">
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">SMTP Password</label>
+                                    <input type="password" name="config[smtp_pass]" class="form-control">
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">From Email</label>
+                                <input type="email" name="config[from_email]" class="form-control"
+                                       placeholder="alerts@yourcompany.com">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Event Filters -->
+                    <div class="card border-0 shadow-sm mb-4">
+                        <div class="card-header bg-white">
+                            <h5 class="mb-0">Event Filters</h5>
+                        </div>
+                        <div class="card-body">
+                            <p class="text-muted">Select which events should trigger notifications on this channel:</p>
+
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="checkbox" name="events_filter[]" value="all" id="event_all">
+                                <label class="form-check-label" for="event_all">
+                                    <strong>All Events</strong> <small class="text-muted">(Receive everything)</small>
+                                </label>
+                            </div>
+                            <hr>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <h6 class="text-muted mb-2">Migration Events</h6>
+                                    <div class="form-check mb-1">
+                                        <input class="form-check-input" type="checkbox" name="events_filter[]" value="migration_started">
+                                        <label class="form-check-label">Migration Started</label>
+                                    </div>
+                                    <div class="form-check mb-1">
+                                        <input class="form-check-input" type="checkbox" name="events_filter[]" value="migration_completed">
+                                        <label class="form-check-label">Migration Completed</label>
+                                    </div>
+                                    <div class="form-check mb-1">
+                                        <input class="form-check-input" type="checkbox" name="events_filter[]" value="migration_failed">
+                                        <label class="form-check-label">Migration Failed</label>
+                                    </div>
+                                    <div class="form-check mb-1">
+                                        <input class="form-check-input" type="checkbox" name="events_filter[]" value="phase_changed">
+                                        <label class="form-check-label">Phase Changed</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <h6 class="text-muted mb-2">Pipeline Events</h6>
+                                    <div class="form-check mb-1">
+                                        <input class="form-check-input" type="checkbox" name="events_filter[]" value="pipeline_success">
+                                        <label class="form-check-label">Pipeline Success</label>
+                                    </div>
+                                    <div class="form-check mb-1">
+                                        <input class="form-check-input" type="checkbox" name="events_filter[]" value="pipeline_failed">
+                                        <label class="form-check-label">Pipeline Failed</label>
+                                    </div>
+                                    <div class="form-check mb-1">
+                                        <input class="form-check-input" type="checkbox" name="events_filter[]" value="deployment_triggered">
+                                        <label class="form-check-label">Deployment Triggered</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-6 mt-3">
+                                    <h6 class="text-muted mb-2">Approval Events</h6>
+                                    <div class="form-check mb-1">
+                                        <input class="form-check-input" type="checkbox" name="events_filter[]" value="approval_requested">
+                                        <label class="form-check-label">Approval Requested</label>
+                                    </div>
+                                    <div class="form-check mb-1">
+                                        <input class="form-check-input" type="checkbox" name="events_filter[]" value="approval_granted">
+                                        <label class="form-check-label">Approval Granted</label>
+                                    </div>
+                                    <div class="form-check mb-1">
+                                        <input class="form-check-input" type="checkbox" name="events_filter[]" value="approval_denied">
+                                        <label class="form-check-label">Approval Denied</label>
+                                    </div>
+                                </div>
+                                <div class="col-md-6 mt-3">
+                                    <h6 class="text-muted mb-2">Alert Events</h6>
+                                    <div class="form-check mb-1">
+                                        <input class="form-check-input" type="checkbox" name="events_filter[]" value="cluster_critical">
+                                        <label class="form-check-label">Cluster Critical</label>
+                                    </div>
+                                    <div class="form-check mb-1">
+                                        <input class="form-check-input" type="checkbox" name="events_filter[]" value="blocker_added">
+                                        <label class="form-check-label">Blocker Added</label>
+                                    </div>
+                                    <div class="form-check mb-1">
+                                        <input class="form-check-input" type="checkbox" name="events_filter[]" value="rollback_initiated">
+                                        <label class="form-check-label">Rollback Initiated</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-lg-4">
+                    <div class="card border-0 shadow-sm mb-4">
+                        <div class="card-header bg-white">
+                            <h5 class="mb-0">Actions</h5>
+                        </div>
+                        <div class="card-body">
+                            <button type="submit" class="btn btn-primary w-100 mb-2">
+                                <i class="fas fa-save me-1"></i> <%= channel ? 'Update' : 'Create' %> Channel
+                            </button>
+                            <a href="/admin/warroom/notifications" class="btn btn-outline-secondary w-100">
+                                <i class="fas fa-times me-1"></i> Cancel
+                            </a>
+                        </div>
+                    </div>
+
+                    <div class="card border-0 shadow-sm">
+                        <div class="card-header bg-white">
+                            <h5 class="mb-0"><i class="fas fa-question-circle me-2"></i>Help</h5>
+                        </div>
+                        <div class="card-body">
+                            <div id="helpSlack">
+                                <h6>Slack Setup</h6>
+                                <ol class="small text-muted">
+                                    <li>Go to <a href="https://api.slack.com/apps" target="_blank">Slack Apps</a></li>
+                                    <li>Create new app or select existing</li>
+                                    <li>Enable Incoming Webhooks</li>
+                                    <li>Add to workspace and copy URL</li>
+                                </ol>
+                            </div>
+                            <div id="helpTeams" style="display:none;">
+                                <h6>Teams Setup</h6>
+                                <ol class="small text-muted">
+                                    <li>Open Teams channel</li>
+                                    <li>Click ... > Connectors</li>
+                                    <li>Add Incoming Webhook</li>
+                                    <li>Configure and copy URL</li>
+                                </ol>
+                            </div>
+                            <div id="helpDiscord" style="display:none;">
+                                <h6>Discord Setup</h6>
+                                <ol class="small text-muted">
+                                    <li>Open Server Settings</li>
+                                    <li>Go to Integrations</li>
+                                    <li>Create Webhook</li>
+                                    <li>Copy Webhook URL</li>
+                                </ol>
+                            </div>
+                            <div id="helpEmail" style="display:none;">
+                                <h6>Email Setup</h6>
+                                <ol class="small text-muted">
+                                    <li>Add recipient emails</li>
+                                    <li>Optionally configure custom SMTP</li>
+                                    <li>Test delivery after saving</li>
+                                </ol>
+                            </div>
+                            <div id="helpWebhook" style="display:none;">
+                                <h6>Custom Webhook</h6>
+                                <ol class="small text-muted">
+                                    <li>Provide your webhook endpoint URL</li>
+                                    <li>Receives JSON POST requests</li>
+                                    <li>Includes event type, message, metadata</li>
+                                </ol>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+// Toggle configs based on type
+document.querySelectorAll('input[name="channel_type"]').forEach(radio => {
+    radio.addEventListener('change', function() {
+        const type = this.value;
+        document.getElementById('webhookConfig').style.display = ['slack', 'teams', 'discord', 'webhook'].includes(type) ? 'block' : 'none';
+        document.getElementById('emailConfig').style.display = type === 'email' ? 'block' : 'none';
+
+        // Help sections
+        document.querySelectorAll('[id^="help"]').forEach(el => el.style.display = 'none');
+        const helpId = 'help' + type.charAt(0).toUpperCase() + type.slice(1);
+        if (document.getElementById(helpId)) {
+            document.getElementById(helpId).style.display = 'block';
+        }
+    });
+});
+
+// Initialize on load
+document.querySelector('input[name="channel_type"]:checked').dispatchEvent(new Event('change'));
+
+// Email list management
+function addEmail() {
+    const container = document.getElementById('emailList');
+    const div = document.createElement('div');
+    div.className = 'input-group mb-2';
+    div.innerHTML = `
+        <input type="email" name="email_addresses[]" class="form-control" placeholder="email@example.com">
+        <button type="button" class="btn btn-outline-danger" onclick="removeEmail(this)">
+            <i class="fas fa-times"></i>
+        </button>
+    `;
+    container.appendChild(div);
+}
+
+function removeEmail(btn) {
+    const container = document.getElementById('emailList');
+    if (container.children.length > 1) {
+        btn.closest('.input-group').remove();
+    }
+}
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

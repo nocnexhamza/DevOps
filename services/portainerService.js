@@ -7,6 +7,26 @@ class PortainerService {
         this.apiUrl = `${this.baseUrl}/api`;
         this.token = null;
         this.tokenExpiry = null;
+        this.defaultEndpointId = null;
+    }
+
+    // Get default endpoint ID (first available endpoint)
+    async getDefaultEndpointId() {
+        if (this.defaultEndpointId) {
+            return this.defaultEndpointId;
+        }
+        try {
+            const endpoints = await this.getEndpoints();
+            if (endpoints && endpoints.length > 0) {
+                this.defaultEndpointId = endpoints[0].Id;
+                console.log(`[Portainer] Using endpoint ID: ${this.defaultEndpointId}`);
+                return this.defaultEndpointId;
+            }
+            throw new Error('No endpoints found in Portainer');
+        } catch (error) {
+            console.error('[Portainer] Failed to get default endpoint:', error.message);
+            throw error;
+        }
     }
 
     // Get configuration from database
@@ -18,8 +38,61 @@ class PortainerService {
         return rows[0] || null;
     }
 
+    // Check if JWT token is expired
+    isTokenExpired(token) {
+        if (!token) return true;
+        try {
+            // JWT format: header.payload.signature
+            const parts = token.split('.');
+            if (parts.length !== 3) return true;
+
+            // Decode payload (base64)
+            const payload = JSON.parse(Buffer.from(parts[1], 'base64').toString());
+
+            // Check expiration (exp is in seconds, Date.now() is in milliseconds)
+            if (payload.exp) {
+                const expiryTime = payload.exp * 1000;
+                // Add 5 minute buffer before actual expiry
+                return Date.now() > (expiryTime - 5 * 60 * 1000);
+            }
+            return true;
+        } catch (error) {
+            console.error('Error parsing JWT token:', error.message);
+            return true;
+        }
+    }
+
+    // Authenticate with Portainer using username/password
+    async authenticateWithCredentials(config) {
+        console.log('[Portainer] Authenticating with username/password...');
+        const response = await axios.post(`${this.apiUrl}/auth`, {
+            Username: config.api_username,
+            Password: config.api_password_encrypted
+        });
+
+        this.token = response.data.jwt;
+
+        // Parse expiry from token
+        try {
+            const parts = this.token.split('.');
+            const payload = JSON.parse(Buffer.from(parts[1], 'base64').toString());
+            this.tokenExpiry = payload.exp ? payload.exp * 1000 : Date.now() + (8 * 60 * 60 * 1000);
+        } catch {
+            this.tokenExpiry = Date.now() + (8 * 60 * 60 * 1000); // 8 hours default
+        }
+
+        // Save new token to database
+        await db.query(
+            'UPDATE monitoring_config SET api_token_encrypted = ?, updated_at = NOW() WHERE service_name = ?',
+            [this.token, 'portainer']
+        );
+
+        console.log('[Portainer] Authentication successful, token saved to database');
+        return this.token;
+    }
+
     // Authenticate with Portainer
-    async authenticate() {
+    async authenticate(forceRefresh = false) {
         try {
             const config = await this.getConfig();
             if (!config) {
@@ -29,30 +102,35 @@ class PortainerService {
             this.baseUrl = config.api_url;
             this.apiUrl = `${this.baseUrl}/api`;
 
-            // Use token if available
-            if (config.api_token_encrypted) {
+            // Check if we have a valid stored token
+            if (!forceRefresh && config.api_token_encrypted && !this.isTokenExpired(config.api_token_encrypted)) {
+                console.log('[Portainer] Using existing valid token from database');
                 this.token = config.api_token_encrypted;
+                // Parse expiry from token
+                try {
+                    const parts = this.token.split('.');
+                    const payload = JSON.parse(Buffer.from(parts[1], 'base64').toString());
+                    this.tokenExpiry = payload.exp ? payload.exp * 1000 : null;
+                } catch {
+                    this.tokenExpiry = null;
+                }
                 return this.token;
             }
 
-            // Otherwise authenticate with username/password
-            const response = await axios.post(`${this.apiUrl}/auth`, {
-                Username: config.api_username,
-                Password: config.api_password_encrypted
-            });
+            // Token is expired or force refresh - authenticate with credentials
+            if (config.api_username && config.api_password_encrypted) {
+                return await this.authenticateWithCredentials(config);
+            }
 
-            this.token = response.data.jwt;
-            this.tokenExpiry = Date.now() + (8 * 60 * 60 * 1000); // 8 hours
-
-            return this.token;
+            throw new Error('No valid authentication method available. Token expired and no credentials configured.');
         } catch (error) {
             console.error('Portainer authentication failed:', error.message);
-            throw new Error('Failed to authenticate with Portainer');
+            throw new Error('Failed to authenticate with Portainer: ' + error.message);
         }
     }
 
-    // Get authenticated headers
-    async getHeaders() {
+    // Get authenticated headers with auto-refresh on 401
+    async getHeaders(retried = false) {
         if (!this.token || (this.tokenExpiry && Date.now() > this.tokenExpiry)) {
             await this.authenticate();
         }
@@ -60,6 +138,43 @@ class PortainerService {
             'Authorization': `Bearer ${this.token}`,
             'Content-Type': 'application/json'
         };
+    }
+
+    // Make authenticated request with auto-retry on 401
+    async makeRequest(method, url, data = null, options = {}) {
+        try {
+            const headers = await this.getHeaders();
+            const config = { headers, ...options };
+
+            if (method === 'get') {
+                return await axios.get(url, config);
+            } else if (method === 'post') {
+                return await axios.post(url, data, config);
+            } else if (method === 'put') {
+                return await axios.put(url, data, config);
+            } else if (method === 'delete') {
+                return await axios.delete(url, config);
+            }
+        } catch (error) {
+            // If 401, try to refresh token and retry once
+            if (error.response && error.response.status === 401) {
+                console.log('[Portainer] Got 401, refreshing token...');
+                await this.authenticate(true); // Force refresh
+                const headers = await this.getHeaders();
+                const config = { headers, ...options };
+
+                if (method === 'get') {
+                    return await axios.get(url, config);
+                } else if (method === 'post') {
+                    return await axios.post(url, data, config);
+                } else if (method === 'put') {
+                    return await axios.put(url, data, config);
+                } else if (method === 'delete') {
+                    return await axios.delete(url, config);
+                }
+            }
+            throw error;
+        }
     }
 
     // Health check
@@ -87,8 +202,7 @@ class PortainerService {
     // Get all endpoints
     async getEndpoints() {
         try {
-            const headers = await this.getHeaders();
-            const response = await axios.get(`${this.apiUrl}/endpoints`, { headers });
+            const response = await this.makeRequest('get', `${this.apiUrl}/endpoints`);
             return response.data;
         } catch (error) {
             console.error('Failed to get endpoints:', error.message);
@@ -99,8 +213,7 @@ class PortainerService {
     // Get specific endpoint
     async getEndpoint(endpointId) {
         try {
-            const headers = await this.getHeaders();
-            const response = await axios.get(`${this.apiUrl}/endpoints/${endpointId}`, { headers });
+            const response = await this.makeRequest('get', `${this.apiUrl}/endpoints/${endpointId}`);
             return response.data;
         } catch (error) {
             console.error('Failed to get endpoint:', error.message);
@@ -111,10 +224,9 @@ class PortainerService {
     // Get containers for an endpoint
     async getContainers(endpointId, all = true) {
         try {
-            const headers = await this.getHeaders();
-            const response = await axios.get(
-                `${this.apiUrl}/endpoints/${endpointId}/docker/containers/json?all=${all}`,
-                { headers }
+            const response = await this.makeRequest(
+                'get',
+                `${this.apiUrl}/endpoints/${endpointId}/docker/containers/json?all=${all}`
             );
             return response.data;
         } catch (error) {
@@ -126,10 +238,9 @@ class PortainerService {
     // Get container details
     async getContainer(endpointId, containerId) {
         try {
-            const headers = await this.getHeaders();
-            const response = await axios.get(
-                `${this.apiUrl}/endpoints/${endpointId}/docker/containers/${containerId}/json`,
-                { headers }
+            const response = await this.makeRequest(
+                'get',
+                `${this.apiUrl}/endpoints/${endpointId}/docker/containers/${containerId}/json`
             );
             return response.data;
         } catch (error) {
@@ -141,10 +252,9 @@ class PortainerService {
     // Get container stats
     async getContainerStats(endpointId, containerId) {
         try {
-            const headers = await this.getHeaders();
-            const response = await axios.get(
-                `${this.apiUrl}/endpoints/${endpointId}/docker/containers/${containerId}/stats?stream=false`,
-                { headers }
+            const response = await this.makeRequest(
+                'get',
+                `${this.apiUrl}/endpoints/${endpointId}/docker/containers/${containerId}/stats?stream=false`
             );
             return response.data;
         } catch (error) {
@@ -156,10 +266,11 @@ class PortainerService {
     // Get container logs
     async getContainerLogs(endpointId, containerId, tail = 100) {
         try {
-            const headers = await this.getHeaders();
-            const response = await axios.get(
+            const response = await this.makeRequest(
+                'get',
                 `${this.apiUrl}/endpoints/${endpointId}/docker/containers/${containerId}/logs?stdout=true&stderr=true&tail=${tail}`,
-                { headers, responseType: 'text' }
+                null,
+                { responseType: 'text' }
             );
             return response.data;
         } catch (error) {
@@ -168,14 +279,56 @@ class PortainerService {
         }
     }
 
+    // Get container details (inspect)
+    async getContainerDetails(endpointId, containerId) {
+        try {
+            const response = await this.makeRequest(
+                'get',
+                `${this.apiUrl}/endpoints/${endpointId}/docker/containers/${containerId}/json`
+            );
+            return response.data;
+        } catch (error) {
+            console.error('Failed to get container details:', error.message);
+            throw error;
+        }
+    }
+
+    // Container action (start/stop/restart/pause/unpause)
+    async containerAction(endpointId, containerId, action) {
+        try {
+            await this.makeRequest(
+                'post',
+                `${this.apiUrl}/endpoints/${endpointId}/docker/containers/${containerId}/${action}`,
+                {}
+            );
+            return { success: true, message: `Container ${action} successful` };
+        } catch (error) {
+            console.error(`Failed to ${action} container:`, error.message);
+            throw error;
+        }
+    }
+
+    // Delete container
+    async deleteContainer(endpointId, containerId, force = true) {
+        try {
+            await this.makeRequest(
+                'delete',
+                `${this.apiUrl}/endpoints/${endpointId}/docker/containers/${containerId}?force=${force}`
+            );
+            return { success: true, message: 'Container deleted' };
+        } catch (error) {
+            console.error('Failed to delete container:', error.message);
+            throw error;
+        }
+    }
+
     // Start container
     async startContainer(endpointId, containerId) {
         try {
-            const headers = await this.getHeaders();
-            await axios.post(
+            await this.makeRequest(
+                'post',
                 `${this.apiUrl}/endpoints/${endpointId}/docker/containers/${containerId}/start`,
-                {},
-                { headers }
+                {}
             );
             return { success: true, message: 'Container started' };
         } catch (error) {
@@ -187,11 +340,10 @@ class PortainerService {
     // Stop container
     async stopContainer(endpointId, containerId) {
         try {
-            const headers = await this.getHeaders();
-            await axios.post(
+            await this.makeRequest(
+                'post',
                 `${this.apiUrl}/endpoints/${endpointId}/docker/containers/${containerId}/stop`,
-                {},
-                { headers }
+                {}
             );
             return { success: true, message: 'Container stopped' };
         } catch (error) {
@@ -203,11 +355,10 @@ class PortainerService {
     // Restart container
     async restartContainer(endpointId, containerId) {
         try {
-            const headers = await this.getHeaders();
-            await axios.post(
+            await this.makeRequest(
+                'post',
                 `${this.apiUrl}/endpoints/${endpointId}/docker/containers/${containerId}/restart`,
-                {},
-                { headers }
+                {}
             );
             return { success: true, message: 'Container restarted' };
         } catch (error) {
@@ -219,8 +370,7 @@ class PortainerService {
     // Get all stacks
     async getStacks() {
         try {
-            const headers = await this.getHeaders();
-            const response = await axios.get(`${this.apiUrl}/stacks`, { headers });
+            const response = await this.makeRequest('get', `${this.apiUrl}/stacks`);
             return response.data;
         } catch (error) {
             console.error('Failed to get stacks:', error.message);
@@ -231,8 +381,7 @@ class PortainerService {
     // Get stack details
     async getStack(stackId) {
         try {
-            const headers = await this.getHeaders();
-            const response = await axios.get(`${this.apiUrl}/stacks/${stackId}`, { headers });
+            const response = await this.makeRequest('get', `${this.apiUrl}/stacks/${stackId}`);
             return response.data;
         } catch (error) {
             console.error('Failed to get stack:', error.message);
@@ -243,15 +392,14 @@ class PortainerService {
     // Deploy stack from compose
     async deployStack(endpointId, name, composeContent, env = []) {
         try {
-            const headers = await this.getHeaders();
-            const response = await axios.post(
+            const response = await this.makeRequest(
+                'post',
                 `${this.apiUrl}/stacks/create/standalone/string?endpointId=${endpointId}`,
                 {
                     Name: name,
                     StackFileContent: composeContent,
                     Env: env
-                },
-                { headers }
+                }
             );
             return response.data;
         } catch (error) {
@@ -263,15 +411,14 @@ class PortainerService {
     // Update stack
     async updateStack(stackId, endpointId, composeContent, env = [], prune = false) {
         try {
-            const headers = await this.getHeaders();
-            const response = await axios.put(
+            const response = await this.makeRequest(
+                'put',
                 `${this.apiUrl}/stacks/${stackId}?endpointId=${endpointId}`,
                 {
                     StackFileContent: composeContent,
                     Env: env,
                     Prune: prune
-                },
-                { headers }
+                }
             );
             return response.data;
         } catch (error) {
@@ -283,10 +430,9 @@ class PortainerService {
     // Delete stack
     async deleteStack(stackId, endpointId) {
         try {
-            const headers = await this.getHeaders();
-            await axios.delete(
-                `${this.apiUrl}/stacks/${stackId}?endpointId=${endpointId}`,
-                { headers }
+            await this.makeRequest(
+                'delete',
+                `${this.apiUrl}/stacks/${stackId}?endpointId=${endpointId}`
             );
             return { success: true, message: 'Stack deleted' };
         } catch (error) {
@@ -298,11 +444,10 @@ class PortainerService {
     // Start stack
     async startStack(stackId, endpointId) {
         try {
-            const headers = await this.getHeaders();
-            await axios.post(
+            await this.makeRequest(
+                'post',
                 `${this.apiUrl}/stacks/${stackId}/start?endpointId=${endpointId}`,
-                {},
-                { headers }
+                {}
             );
             return { success: true, message: 'Stack started' };
         } catch (error) {
@@ -314,11 +459,10 @@ class PortainerService {
     // Stop stack
     async stopStack(stackId, endpointId) {
         try {
-            const headers = await this.getHeaders();
-            await axios.post(
+            await this.makeRequest(
+                'post',
                 `${this.apiUrl}/stacks/${stackId}/stop?endpointId=${endpointId}`,
-                {},
-                { headers }
+                {}
             );
             return { success: true, message: 'Stack stopped' };
         } catch (error) {
@@ -330,8 +474,7 @@ class PortainerService {
     // Get users
     async getUsers() {
         try {
-            const headers = await this.getHeaders();
-            const response = await axios.get(`${this.apiUrl}/users`, { headers });
+            const response = await this.makeRequest('get', `${this.apiUrl}/users`);
             return response.data;
         } catch (error) {
             console.error('Failed to get users:', error.message);
@@ -342,15 +485,14 @@ class PortainerService {
     // Create user
     async createUser(username, password, role = 2) {
         try {
-            const headers = await this.getHeaders();
-            const response = await axios.post(
+            const response = await this.makeRequest(
+                'post',
                 `${this.apiUrl}/users`,
                 {
                     Username: username,
                     Password: password,
                     Role: role // 1 = admin, 2 = standard user
-                },
-                { headers }
+                }
             );
             return response.data;
         } catch (error) {
@@ -362,8 +504,7 @@ class PortainerService {
     // Get teams
     async getTeams() {
         try {
-            const headers = await this.getHeaders();
-            const response = await axios.get(`${this.apiUrl}/teams`, { headers });
+            const response = await this.makeRequest('get', `${this.apiUrl}/teams`);
             return response.data;
         } catch (error) {
             console.error('Failed to get teams:', error.message);
@@ -374,11 +515,10 @@ class PortainerService {
     // Create team
     async createTeam(name) {
         try {
-            const headers = await this.getHeaders();
-            const response = await axios.post(
+            const response = await this.makeRequest(
+                'post',
                 `${this.apiUrl}/teams`,
-                { Name: name },
-                { headers }
+                { Name: name }
             );
             return response.data;
         } catch (error) {
@@ -390,10 +530,9 @@ class PortainerService {
     // Get images for endpoint
     async getImages(endpointId) {
         try {
-            const headers = await this.getHeaders();
-            const response = await axios.get(
-                `${this.apiUrl}/endpoints/${endpointId}/docker/images/json`,
-                { headers }
+            const response = await this.makeRequest(
+                'get',
+                `${this.apiUrl}/endpoints/${endpointId}/docker/images/json`
             );
             return response.data;
         } catch (error) {
@@ -405,10 +544,9 @@ class PortainerService {
     // Get volumes for endpoint
     async getVolumes(endpointId) {
         try {
-            const headers = await this.getHeaders();
-            const response = await axios.get(
-                `${this.apiUrl}/endpoints/${endpointId}/docker/volumes`,
-                { headers }
+            const response = await this.makeRequest(
+                'get',
+                `${this.apiUrl}/endpoints/${endpointId}/docker/volumes`
             );
             return response.data;
         } catch (error) {
@@ -420,10 +558,9 @@ class PortainerService {
     // Get networks for endpoint
     async getNetworks(endpointId) {
         try {
-            const headers = await this.getHeaders();
-            const response = await axios.get(
-                `${this.apiUrl}/endpoints/${endpointId}/docker/networks`,
-                { headers }
+            const response = await this.makeRequest(
+                'get',
+                `${this.apiUrl}/endpoints/${endpointId}/docker/networks`
             );
             return response.data;
         } catch (error) {
@@ -435,11 +572,10 @@ class PortainerService {
     // Generate access token for SSO
     async generateAccessToken(userId) {
         try {
-            const headers = await this.getHeaders();
-            const response = await axios.post(
+            const response = await this.makeRequest(
+                'post',
                 `${this.apiUrl}/users/${userId}/tokens`,
-                { Description: 'Code0 SSO Token' },
-                { headers }
+                { Description: 'Code0 SSO Token' }
             );
             return response.data;
         } catch (error) {

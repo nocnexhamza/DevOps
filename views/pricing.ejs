@@ -7,227 +7,598 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="/css/style.css">
+    <style>
+        .pricing-toggle { background: #e9ecef; border-radius: 50px; padding: 5px; display: inline-flex; }
+        .pricing-toggle .btn { border-radius: 50px; padding: 10px 30px; border: none; }
+        .pricing-toggle .btn.active { background: linear-gradient(135deg, #0066ff 0%, #00d4ff 100%); color: white; }
+        .pricing-card { border: none; border-radius: 20px; transition: all 0.3s; overflow: hidden; }
+        .pricing-card:hover { transform: translateY(-10px); box-shadow: 0 20px 40px rgba(0,102,255,0.15); }
+        .pricing-card.featured { border: 2px solid #0066ff; position: relative; }
+        .pricing-card .card-header { background: transparent; border: none; padding: 30px 30px 0; }
+        .pricing-card .card-body { padding: 20px 30px 30px; }
+        .price-tag { font-size: 3.5rem; font-weight: 700; color: #0066ff; }
+        .price-tag small { font-size: 1rem; font-weight: 400; color: #6c757d; }
+        .feature-list { list-style: none; padding: 0; }
+        .feature-list li { padding: 10px 0; border-bottom: 1px solid #f0f0f0; display: flex; align-items: center; }
+        .feature-list li:last-child { border-bottom: none; }
+        .feature-list i { width: 24px; }
+        .plan-badge { position: absolute; top: 20px; right: -35px; background: linear-gradient(135deg, #ff6b6b 0%, #ffa500 100%); color: white; padding: 5px 40px; transform: rotate(45deg); font-size: 0.75rem; font-weight: 600; }
+        .category-tabs { border-bottom: 2px solid #e9ecef; }
+        .category-tabs .nav-link { border: none; color: #6c757d; padding: 15px 30px; font-weight: 500; position: relative; }
+        .category-tabs .nav-link.active { color: #0066ff; background: none; }
+        .category-tabs .nav-link.active::after { content: ''; position: absolute; bottom: -2px; left: 0; right: 0; height: 2px; background: #0066ff; }
+        .resource-item { display: flex; align-items: center; padding: 8px 0; }
+        .resource-item i { width: 30px; color: #0066ff; }
+        .feature-highlight { background: linear-gradient(135deg, #f8f9fa 0%, #fff 100%); border-radius: 15px; padding: 30px; height: 100%; }
+        .feature-highlight:hover { box-shadow: 0 10px 30px rgba(0,0,0,0.08); }
+        .feature-icon-lg { width: 70px; height: 70px; background: linear-gradient(135deg, #0066ff 0%, #00d4ff 100%); border-radius: 15px; display: flex; align-items: center; justify-content: center; color: white; font-size: 1.75rem; margin-bottom: 20px; }
+        .comparison-table th { background: linear-gradient(135deg, #0066ff 0%, #00d4ff 100%); color: white; padding: 20px; }
+        .comparison-table td { padding: 15px 20px; vertical-align: middle; }
+        .comparison-table tr:nth-child(even) { background: #f8f9fa; }
+        .addon-card { border: 1px solid #e9ecef; border-radius: 15px; padding: 25px; transition: all 0.3s; }
+        .addon-card:hover { border-color: #0066ff; box-shadow: 0 5px 20px rgba(0,102,255,0.1); }
+        .save-badge { background: #28a745; color: white; padding: 3px 10px; border-radius: 20px; font-size: 0.75rem; margin-left: 10px; }
+    </style>
 </head>
 <body>
     <%- include('partials/navbar') %>
-    
+
     <div style="padding-top: 100px;"></div>
-    
+
     <!-- Pricing Hero -->
     <section class="py-5" style="background: linear-gradient(135deg, #0066ff 0%, #00d4ff 100%); color: white;">
         <div class="container text-center">
-            <h1 class="display-4 mb-3 scroll-animation">Transparent Pricing</h1>
-            <p class="lead scroll-animation">Choose the perfect plan for your business needs</p>
+            <h1 class="display-4 mb-3 fw-bold">Simple, Transparent Pricing</h1>
+            <p class="lead mb-4">Scale your infrastructure with confidence. No hidden fees.</p>
+
+            <!-- Billing Toggle -->
+            <div class="pricing-toggle mb-4">
+                <button class="btn active" id="monthlyBtn" onclick="toggleBilling('monthly')">Monthly</button>
+                <button class="btn" id="yearlyBtn" onclick="toggleBilling('yearly')">Yearly <span class="save-badge">Save 20%</span></button>
+            </div>
         </div>
     </section>
 
-    <!-- Pricing Cards -->
+    <!-- Category Tabs -->
+    <section class="container mt-5">
+        <ul class="nav category-tabs justify-content-center mb-5" id="pricingTabs" role="tablist">
+            <li class="nav-item">
+                <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#docker-hosting">
+                    <i class="fab fa-docker me-2"></i>Docker Hosting
+                </button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#kubernetes-hosting">
+                    <i class="fas fa-dharmachakra me-2"></i>Kubernetes Hosting
+                </button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#managed-services">
+                    <i class="fas fa-cogs me-2"></i>Managed Services
+                </button>
+            </li>
+        </ul>
+
+        <div class="tab-content">
+            <!-- Docker Hosting Tab -->
+            <div class="tab-pane fade show active" id="docker-hosting">
+                <div class="row justify-content-center g-4">
+                    <!-- Starter -->
+                    <div class="col-lg-4 col-md-6">
+                        <div class="card pricing-card h-100 shadow-sm">
+                            <div class="card-header text-center">
+                                <div class="mb-3">
+                                    <i class="fab fa-docker fa-3x text-primary"></i>
+                                </div>
+                                <h4 class="mb-1">Starter</h4>
+                                <p class="text-muted mb-0">Perfect for small projects</p>
+                            </div>
+                            <div class="card-body d-flex flex-column">
+                                <div class="text-center mb-4">
+                                    <span class="price-tag monthly-price">$19</span>
+                                    <span class="price-tag yearly-price d-none">$15</span>
+                                    <small>/month</small>
+                                </div>
+
+                                <div class="resource-items mb-4">
+                                    <div class="resource-item"><i class="fas fa-microchip"></i><span>2 vCPU Cores</span></div>
+                                    <div class="resource-item"><i class="fas fa-memory"></i><span>2 GB RAM</span></div>
+                                    <div class="resource-item"><i class="fas fa-hdd"></i><span>20 GB SSD Storage</span></div>
+                                    <div class="resource-item"><i class="fab fa-docker"></i><span>5 Containers</span></div>
+                                    <div class="resource-item"><i class="fas fa-network-wired"></i><span>500 GB Bandwidth</span></div>
+                                </div>
+
+                                <ul class="feature-list flex-grow-1">
+                                    <li><i class="fas fa-check text-success me-2"></i>Container Management Dashboard</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>One-Click App Deploy</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>SSL Certificates</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>Daily Backups</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>Email Support</li>
+                                    <li><i class="fas fa-times text-muted me-2"></i>Custom Domains</li>
+                                    <li><i class="fas fa-times text-muted me-2"></i>Priority Support</li>
+                                </ul>
+
+                                <a href="/contact?plan=docker-starter" class="btn btn-outline-primary btn-lg w-100 mt-4">Get Started</a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Professional -->
+                    <div class="col-lg-4 col-md-6">
+                        <div class="card pricing-card featured h-100 shadow">
+                            <span class="plan-badge">POPULAR</span>
+                            <div class="card-header text-center">
+                                <div class="mb-3">
+                                    <i class="fab fa-docker fa-3x text-primary"></i>
+                                </div>
+                                <h4 class="mb-1">Professional</h4>
+                                <p class="text-muted mb-0">For growing businesses</p>
+                            </div>
+                            <div class="card-body d-flex flex-column">
+                                <div class="text-center mb-4">
+                                    <span class="price-tag monthly-price">$49</span>
+                                    <span class="price-tag yearly-price d-none">$39</span>
+                                    <small>/month</small>
+                                </div>
+
+                                <div class="resource-items mb-4">
+                                    <div class="resource-item"><i class="fas fa-microchip"></i><span>4 vCPU Cores</span></div>
+                                    <div class="resource-item"><i class="fas fa-memory"></i><span>8 GB RAM</span></div>
+                                    <div class="resource-item"><i class="fas fa-hdd"></i><span>100 GB SSD Storage</span></div>
+                                    <div class="resource-item"><i class="fab fa-docker"></i><span>20 Containers</span></div>
+                                    <div class="resource-item"><i class="fas fa-network-wired"></i><span>2 TB Bandwidth</span></div>
+                                </div>
+
+                                <ul class="feature-list flex-grow-1">
+                                    <li><i class="fas fa-check text-success me-2"></i>Everything in Starter</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>Real-time Monitoring</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>Custom Domains (5)</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>Auto-scaling</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>CI/CD Integration</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>Priority Support</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>Container Logs Viewer</li>
+                                </ul>
+
+                                <a href="/contact?plan=docker-professional" class="btn btn-primary btn-lg w-100 mt-4">Get Started</a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Enterprise -->
+                    <div class="col-lg-4 col-md-6">
+                        <div class="card pricing-card h-100 shadow-sm">
+                            <div class="card-header text-center">
+                                <div class="mb-3">
+                                    <i class="fab fa-docker fa-3x text-primary"></i>
+                                </div>
+                                <h4 class="mb-1">Enterprise</h4>
+                                <p class="text-muted mb-0">For large-scale operations</p>
+                            </div>
+                            <div class="card-body d-flex flex-column">
+                                <div class="text-center mb-4">
+                                    <span class="price-tag monthly-price">$149</span>
+                                    <span class="price-tag yearly-price d-none">$119</span>
+                                    <small>/month</small>
+                                </div>
+
+                                <div class="resource-items mb-4">
+                                    <div class="resource-item"><i class="fas fa-microchip"></i><span>16 vCPU Cores</span></div>
+                                    <div class="resource-item"><i class="fas fa-memory"></i><span>32 GB RAM</span></div>
+                                    <div class="resource-item"><i class="fas fa-hdd"></i><span>500 GB SSD Storage</span></div>
+                                    <div class="resource-item"><i class="fab fa-docker"></i><span>Unlimited Containers</span></div>
+                                    <div class="resource-item"><i class="fas fa-network-wired"></i><span>10 TB Bandwidth</span></div>
+                                </div>
+
+                                <ul class="feature-list flex-grow-1">
+                                    <li><i class="fas fa-check text-success me-2"></i>Everything in Professional</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>Unlimited Domains</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>Dedicated Resources</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>SLA Guarantee (99.9%)</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>24/7 Phone Support</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>Custom Integrations</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>Dedicated Account Manager</li>
+                                </ul>
+
+                                <a href="/contact?plan=docker-enterprise" class="btn btn-outline-primary btn-lg w-100 mt-4">Contact Sales</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Kubernetes Hosting Tab -->
+            <div class="tab-pane fade" id="kubernetes-hosting">
+                <div class="row justify-content-center g-4">
+                    <!-- K8s Starter -->
+                    <div class="col-lg-4 col-md-6">
+                        <div class="card pricing-card h-100 shadow-sm">
+                            <div class="card-header text-center">
+                                <div class="mb-3">
+                                    <i class="fas fa-dharmachakra fa-3x text-primary"></i>
+                                </div>
+                                <h4 class="mb-1">K8s Starter</h4>
+                                <p class="text-muted mb-0">Development & Testing</p>
+                            </div>
+                            <div class="card-body d-flex flex-column">
+                                <div class="text-center mb-4">
+                                    <span class="price-tag monthly-price">$99</span>
+                                    <span class="price-tag yearly-price d-none">$79</span>
+                                    <small>/month</small>
+                                </div>
+
+                                <div class="resource-items mb-4">
+                                    <div class="resource-item"><i class="fas fa-server"></i><span>3 Worker Nodes</span></div>
+                                    <div class="resource-item"><i class="fas fa-microchip"></i><span>6 vCPU Total</span></div>
+                                    <div class="resource-item"><i class="fas fa-memory"></i><span>12 GB RAM</span></div>
+                                    <div class="resource-item"><i class="fas fa-hdd"></i><span>100 GB Storage</span></div>
+                                    <div class="resource-item"><i class="fas fa-cubes"></i><span>2 Namespaces</span></div>
+                                </div>
+
+                                <ul class="feature-list flex-grow-1">
+                                    <li><i class="fas fa-check text-success me-2"></i>Managed Control Plane</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>kubectl Access</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>Helm Support</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>Basic Monitoring</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>Ingress Controller</li>
+                                    <li><i class="fas fa-times text-muted me-2"></i>Multi-cluster</li>
+                                </ul>
+
+                                <a href="/contact?plan=k8s-starter" class="btn btn-outline-primary btn-lg w-100 mt-4">Get Started</a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- K8s Business -->
+                    <div class="col-lg-4 col-md-6">
+                        <div class="card pricing-card featured h-100 shadow">
+                            <span class="plan-badge">BEST VALUE</span>
+                            <div class="card-header text-center">
+                                <div class="mb-3">
+                                    <i class="fas fa-dharmachakra fa-3x text-primary"></i>
+                                </div>
+                                <h4 class="mb-1">K8s Business</h4>
+                                <p class="text-muted mb-0">Production Workloads</p>
+                            </div>
+                            <div class="card-body d-flex flex-column">
+                                <div class="text-center mb-4">
+                                    <span class="price-tag monthly-price">$299</span>
+                                    <span class="price-tag yearly-price d-none">$239</span>
+                                    <small>/month</small>
+                                </div>
+
+                                <div class="resource-items mb-4">
+                                    <div class="resource-item"><i class="fas fa-server"></i><span>6 Worker Nodes</span></div>
+                                    <div class="resource-item"><i class="fas fa-microchip"></i><span>24 vCPU Total</span></div>
+                                    <div class="resource-item"><i class="fas fa-memory"></i><span>48 GB RAM</span></div>
+                                    <div class="resource-item"><i class="fas fa-hdd"></i><span>500 GB Storage</span></div>
+                                    <div class="resource-item"><i class="fas fa-cubes"></i><span>10 Namespaces</span></div>
+                                </div>
+
+                                <ul class="feature-list flex-grow-1">
+                                    <li><i class="fas fa-check text-success me-2"></i>Everything in Starter</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>Auto-scaling (HPA/VPA)</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>CI/CD Pipelines</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>OAuth SSO</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>War Room Access</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>Migration Tools</li>
+                                </ul>
+
+                                <a href="/contact?plan=k8s-business" class="btn btn-primary btn-lg w-100 mt-4">Get Started</a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- K8s Enterprise -->
+                    <div class="col-lg-4 col-md-6">
+                        <div class="card pricing-card h-100 shadow-sm">
+                            <div class="card-header text-center">
+                                <div class="mb-3">
+                                    <i class="fas fa-dharmachakra fa-3x text-primary"></i>
+                                </div>
+                                <h4 class="mb-1">K8s Enterprise</h4>
+                                <p class="text-muted mb-0">Mission Critical</p>
+                            </div>
+                            <div class="card-body d-flex flex-column">
+                                <div class="text-center mb-4">
+                                    <span class="price-tag">Custom</span>
+                                    <small class="d-block mt-2 text-muted">Tailored to your needs</small>
+                                </div>
+
+                                <div class="resource-items mb-4">
+                                    <div class="resource-item"><i class="fas fa-server"></i><span>Unlimited Nodes</span></div>
+                                    <div class="resource-item"><i class="fas fa-microchip"></i><span>Custom Resources</span></div>
+                                    <div class="resource-item"><i class="fas fa-globe"></i><span>Multi-Region</span></div>
+                                    <div class="resource-item"><i class="fas fa-shield-alt"></i><span>Dedicated Cluster</span></div>
+                                    <div class="resource-item"><i class="fas fa-cubes"></i><span>Unlimited Namespaces</span></div>
+                                </div>
+
+                                <ul class="feature-list flex-grow-1">
+                                    <li><i class="fas fa-check text-success me-2"></i>Everything in Business</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>Multi-cluster Federation</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>GitOps (ArgoCD/Flux)</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>Service Mesh (Istio)</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>99.99% SLA</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>Compliance (SOC2, HIPAA)</li>
+                                </ul>
+
+                                <a href="/contact?plan=k8s-enterprise" class="btn btn-outline-primary btn-lg w-100 mt-4">Contact Sales</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Managed Services Tab -->
+            <div class="tab-pane fade" id="managed-services">
+                <div class="row justify-content-center g-4">
+                    <!-- DevOps Consulting -->
+                    <div class="col-lg-4 col-md-6">
+                        <div class="card pricing-card h-100 shadow-sm">
+                            <div class="card-header text-center">
+                                <div class="mb-3">
+                                    <i class="fas fa-users-cog fa-3x text-primary"></i>
+                                </div>
+                                <h4 class="mb-1">DevOps Consulting</h4>
+                                <p class="text-muted mb-0">Expert guidance</p>
+                            </div>
+                            <div class="card-body d-flex flex-column">
+                                <div class="text-center mb-4">
+                                    <span class="price-tag">$150</span>
+                                    <small>/hour</small>
+                                </div>
+
+                                <ul class="feature-list flex-grow-1">
+                                    <li><i class="fas fa-check text-success me-2"></i>Architecture Review</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>CI/CD Pipeline Design</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>Security Audits</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>Performance Optimization</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>Migration Planning</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>Training & Workshops</li>
+                                </ul>
+
+                                <a href="/contact?service=consulting" class="btn btn-outline-primary btn-lg w-100 mt-4">Book Consultation</a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 24/7 Management -->
+                    <div class="col-lg-4 col-md-6">
+                        <div class="card pricing-card featured h-100 shadow">
+                            <div class="card-header text-center">
+                                <div class="mb-3">
+                                    <i class="fas fa-headset fa-3x text-primary"></i>
+                                </div>
+                                <h4 class="mb-1">24/7 Management</h4>
+                                <p class="text-muted mb-0">We handle everything</p>
+                            </div>
+                            <div class="card-body d-flex flex-column">
+                                <div class="text-center mb-4">
+                                    <span class="price-tag monthly-price">$999</span>
+                                    <span class="price-tag yearly-price d-none">$799</span>
+                                    <small>/month</small>
+                                </div>
+
+                                <ul class="feature-list flex-grow-1">
+                                    <li><i class="fas fa-check text-success me-2"></i>24/7 Monitoring</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>Incident Response</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>Security Patching</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>Backup Management</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>Performance Tuning</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>Monthly Reports</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>War Room Coordination</li>
+                                </ul>
+
+                                <a href="/contact?service=managed" class="btn btn-primary btn-lg w-100 mt-4">Get Started</a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Migration Service -->
+                    <div class="col-lg-4 col-md-6">
+                        <div class="card pricing-card h-100 shadow-sm">
+                            <div class="card-header text-center">
+                                <div class="mb-3">
+                                    <i class="fas fa-truck-loading fa-3x text-primary"></i>
+                                </div>
+                                <h4 class="mb-1">Migration Service</h4>
+                                <p class="text-muted mb-0">Seamless transitions</p>
+                            </div>
+                            <div class="card-body d-flex flex-column">
+                                <div class="text-center mb-4">
+                                    <span class="price-tag">From $2,500</span>
+                                    <small class="d-block mt-2 text-muted">One-time project</small>
+                                </div>
+
+                                <ul class="feature-list flex-grow-1">
+                                    <li><i class="fas fa-check text-success me-2"></i>Assessment & Planning</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>Resource Inventory</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>Zero-Downtime Migration</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>Data Transfer</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>Testing & Validation</li>
+                                    <li><i class="fas fa-check text-success me-2"></i>Post-Migration Support</li>
+                                </ul>
+
+                                <a href="/contact?service=migration" class="btn btn-outline-primary btn-lg w-100 mt-4">Get Quote</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Platform Features -->
+    <section class="py-5 mt-5" style="background: linear-gradient(180deg, #f8f9fa 0%, #fff 100%);">
+        <div class="container">
+            <h2 class="text-center mb-2">Platform Features</h2>
+            <p class="text-center text-muted mb-5">Everything you need to manage your cloud infrastructure</p>
+
+            <div class="row g-4">
+                <div class="col-lg-4 col-md-6">
+                    <div class="feature-highlight">
+                        <div class="feature-icon-lg">
+                            <i class="fas fa-tachometer-alt"></i>
+                        </div>
+                        <h5>Real-time Dashboard</h5>
+                        <p class="text-muted mb-0">Monitor CPU, memory, and network usage with live charts. Get instant visibility into your container performance.</p>
+                    </div>
+                </div>
+                <div class="col-lg-4 col-md-6">
+                    <div class="feature-highlight">
+                        <div class="feature-icon-lg">
+                            <i class="fas fa-rocket"></i>
+                        </div>
+                        <h5>One-Click Deploy</h5>
+                        <p class="text-muted mb-0">Deploy WordPress, MySQL, Redis, and 50+ apps instantly from our template marketplace.</p>
+                    </div>
+                </div>
+                <div class="col-lg-4 col-md-6">
+                    <div class="feature-highlight">
+                        <div class="feature-icon-lg">
+                            <i class="fas fa-terminal"></i>
+                        </div>
+                        <h5>Container Logs</h5>
+                        <p class="text-muted mb-0">Stream container logs in real-time with search, filtering, and download capabilities.</p>
+                    </div>
+                </div>
+                <div class="col-lg-4 col-md-6">
+                    <div class="feature-highlight">
+                        <div class="feature-icon-lg">
+                            <i class="fas fa-code-branch"></i>
+                        </div>
+                        <h5>CI/CD Integration</h5>
+                        <p class="text-muted mb-0">Connect GitLab, Jenkins, or GitHub Actions. Auto-deploy on push with pipeline visualization.</p>
+                    </div>
+                </div>
+                <div class="col-lg-4 col-md-6">
+                    <div class="feature-highlight">
+                        <div class="feature-icon-lg">
+                            <i class="fas fa-satellite-dish"></i>
+                        </div>
+                        <h5>War Room</h5>
+                        <p class="text-muted mb-0">Coordinate migrations and incidents with real-time team collaboration, approval workflows, and notifications.</p>
+                    </div>
+                </div>
+                <div class="col-lg-4 col-md-6">
+                    <div class="feature-highlight">
+                        <div class="feature-icon-lg">
+                            <i class="fas fa-bell"></i>
+                        </div>
+                        <h5>Multi-Channel Alerts</h5>
+                        <p class="text-muted mb-0">Get notified via Slack, Microsoft Teams, Discord, or email when something needs attention.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Add-ons -->
     <section class="container my-5">
-        <div class="row justify-content-center">
-            <div class="col-lg-4 col-md-6 mb-4 scroll-animation">
-                <div class="card pricing-card h-100 text-center">
-                    <div class="card-header">
-                        <i class="fas fa-seedling" style="font-size: 2.5rem; margin-bottom: 10px;"></i>
-                        <h4>Basic</h4>
-                    </div>
-                    <div class="card-body d-flex flex-column">
-                        <div class="mb-4">
-                            <h2 class="display-4" style="color: #0066ff;">$150</h2>
-                            <p class="text-muted">One-time setup</p>
-                        </div>
-                        <ul class="list-unstyled text-start mb-4">
-                            <li class="mb-3"><i class="fas fa-check text-success me-2"></i> Initial assessment</li>
-                            <li class="mb-3"><i class="fas fa-check text-success me-2"></i> Basic automation setup</li>
-                            <li class="mb-3"><i class="fas fa-check text-success me-2"></i> 2 hours of support</li>
-                            <li class="mb-3"><i class="fas fa-check text-success me-2"></i> Documentation</li>
-                            <li class="mb-3"><i class="fas fa-check text-success me-2"></i> Email support</li>
-                        </ul>
-                        <div class="mt-auto">
-                            <p class="mb-3"><i class="fas fa-clock text-primary"></i> <strong>Delivery:</strong> 3-5 days</p>
-                            <a href="/contact" class="btn btn-outline-primary btn-lg w-100">Get Started</a>
-                        </div>
-                    </div>
+        <h2 class="text-center mb-2">Add-ons & Extras</h2>
+        <p class="text-center text-muted mb-5">Enhance your plan with additional features</p>
+
+        <div class="row g-4">
+            <div class="col-lg-3 col-md-6">
+                <div class="addon-card text-center">
+                    <i class="fas fa-shield-alt fa-2x text-primary mb-3"></i>
+                    <h6>DDoS Protection</h6>
+                    <p class="text-muted small mb-2">Enterprise-grade protection</p>
+                    <strong class="text-primary">$29/mo</strong>
                 </div>
             </div>
-
-            <div class="col-lg-4 col-md-6 mb-4 scroll-animation">
-                <div class="card pricing-card featured h-100 text-center" style="border: 3px solid #0066ff;">
-                    <div class="position-absolute top-0 start-50 translate-middle">
-                        <span class="badge" style="background: linear-gradient(135deg, #0066ff 0%, #00d4ff 100%); padding: 8px 20px;">POPULAR</span>
-                    </div>
-                    <div class="card-header">
-                        <i class="fas fa-star" style="font-size: 2.5rem; margin-bottom: 10px;"></i>
-                        <h4>Standard</h4>
-                    </div>
-                    <div class="card-body d-flex flex-column">
-                        <div class="mb-4">
-                            <h2 class="display-4" style="color: #0066ff;">$500</h2>
-                            <p class="text-muted">Mid-level project</p>
-                        </div>
-                        <ul class="list-unstyled text-start mb-4">
-                            <li class="mb-3"><i class="fas fa-check text-success me-2"></i> Full CI/CD pipeline</li>
-                            <li class="mb-3"><i class="fas fa-check text-success me-2"></i> Containerization setup</li>
-                            <li class="mb-3"><i class="fas fa-check text-success me-2"></i> Monitoring implementation</li>
-                            <li class="mb-3"><i class="fas fa-check text-success me-2"></i> 5 hours of support</li>
-                            <li class="mb-3"><i class="fas fa-check text-success me-2"></i> Priority support</li>
-                            <li class="mb-3"><i class="fas fa-check text-success me-2"></i> Performance optimization</li>
-                        </ul>
-                        <div class="mt-auto">
-                            <p class="mb-3"><i class="fas fa-clock text-primary"></i> <strong>Delivery:</strong> 7-10 days</p>
-                            <a href="/contact" class="btn btn-primary btn-lg w-100">Get Started</a>
-                        </div>
-                    </div>
+            <div class="col-lg-3 col-md-6">
+                <div class="addon-card text-center">
+                    <i class="fas fa-database fa-2x text-primary mb-3"></i>
+                    <h6>Extra Storage</h6>
+                    <p class="text-muted small mb-2">100 GB SSD block</p>
+                    <strong class="text-primary">$15/mo</strong>
                 </div>
             </div>
-
-            <div class="col-lg-4 col-md-6 mb-4 scroll-animation">
-                <div class="card pricing-card h-100 text-center">
-                    <div class="card-header">
-                        <i class="fas fa-crown" style="font-size: 2.5rem; margin-bottom: 10px;"></i>
-                        <h4>Premium</h4>
-                    </div>
-                    <div class="card-body d-flex flex-column">
-                        <div class="mb-4">
-                            <h2 class="display-4" style="color: #0066ff;">$1,200</h2>
-                            <p class="text-muted">Comprehensive solution</p>
-                        </div>
-                        <ul class="list-unstyled text-start mb-4">
-                            <li class="mb-3"><i class="fas fa-check text-success me-2"></i> End-to-end automation</li>
-                            <li class="mb-3"><i class="fas fa-check text-success me-2"></i> Security audits</li>
-                            <li class="mb-3"><i class="fas fa-check text-success me-2"></i> Disaster recovery plan</li>
-                            <li class="mb-3"><i class="fas fa-check text-success me-2"></i> 10 hours of support</li>
-                            <li class="mb-3"><i class="fas fa-check text-success me-2"></i> 24/7 priority support</li>
-                            <li class="mb-3"><i class="fas fa-check text-success me-2"></i> Custom integrations</li>
-                            <li class="mb-3"><i class="fas fa-check text-success me-2"></i> Training sessions</li>
-                        </ul>
-                        <div class="mt-auto">
-                            <p class="mb-3"><i class="fas fa-clock text-primary"></i> <strong>Delivery:</strong> 14-21 days</p>
-                            <a href="/contact" class="btn btn-outline-primary btn-lg w-100">Get Started</a>
-                        </div>
-                    </div>
+            <div class="col-lg-3 col-md-6">
+                <div class="addon-card text-center">
+                    <i class="fas fa-globe fa-2x text-primary mb-3"></i>
+                    <h6>Extra Domains</h6>
+                    <p class="text-muted small mb-2">5 additional domains</p>
+                    <strong class="text-primary">$10/mo</strong>
                 </div>
             </div>
-        </div>
-    </section>
-
-    <!-- Hourly Rate -->
-    <section class="py-5" style="background-color: #f8f9fa;">
-        <div class="container text-center">
-            <div class="scroll-animation">
-                <i class="fas fa-clock" style="font-size: 4rem; color: #0066ff; margin-bottom: 20px;"></i>
-                <h2 class="mb-3">Flexible Hourly Rate</h2>
-                <h3 class="display-4 mb-3" style="color: #0066ff;">$50<span class="h4 text-muted">/hour</span></h3>
-                <p class="lead mb-4">For ongoing maintenance or custom requests</p>
-                <ul class="list-unstyled mb-4">
-                    <li class="mb-2"><i class="fas fa-check text-success me-2"></i> Pay only for what you need</li>
-                    <li class="mb-2"><i class="fas fa-check text-success me-2"></i> No long-term commitment</li>
-                    <li class="mb-2"><i class="fas fa-check text-success me-2"></i> Flexible scheduling</li>
-                    <li class="mb-2"><i class="fas fa-check text-success me-2"></i> Expert consultation</li>
-                </ul>
-                <a href="/contact" class="btn btn-primary btn-lg">Request a Quote</a>
+            <div class="col-lg-3 col-md-6">
+                <div class="addon-card text-center">
+                    <i class="fas fa-history fa-2x text-primary mb-3"></i>
+                    <h6>Extended Backups</h6>
+                    <p class="text-muted small mb-2">30-day retention</p>
+                    <strong class="text-primary">$19/mo</strong>
+                </div>
             </div>
-        </div>
-    </section>
-
-    <!-- Features Comparison -->
-    <section class="container my-5">
-        <h2 class="text-center section-title scroll-animation">What's Included</h2>
-        <div class="table-responsive mt-5 scroll-animation">
-            <table class="table table-hover">
-                <thead style="background: linear-gradient(135deg, #0066ff 0%, #00d4ff 100%); color: white;">
-                    <tr>
-                        <th>Feature</th>
-                        <th class="text-center">Basic</th>
-                        <th class="text-center">Standard</th>
-                        <th class="text-center">Premium</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td><i class="fas fa-code-branch text-primary me-2"></i> CI/CD Pipeline</td>
-                        <td class="text-center"><i class="fas fa-minus text-muted"></i></td>
-                        <td class="text-center"><i class="fas fa-check text-success"></i></td>
-                        <td class="text-center"><i class="fas fa-check text-success"></i></td>
-                    </tr>
-                    <tr>
-                        <td><i class="fab fa-docker text-primary me-2"></i> Containerization</td>
-                        <td class="text-center"><i class="fas fa-minus text-muted"></i></td>
-                        <td class="text-center"><i class="fas fa-check text-success"></i></td>
-                        <td class="text-center"><i class="fas fa-check text-success"></i></td>
-                    </tr>
-                    <tr>
-                        <td><i class="fas fa-shield-alt text-primary me-2"></i> Security Audit</td>
-                        <td class="text-center"><i class="fas fa-minus text-muted"></i></td>
-                        <td class="text-center"><i class="fas fa-minus text-muted"></i></td>
-                        <td class="text-center"><i class="fas fa-check text-success"></i></td>
-                    </tr>
-                    <tr>
-                        <td><i class="fas fa-chart-line text-primary me-2"></i> Monitoring Setup</td>
-                        <td class="text-center"><i class="fas fa-minus text-muted"></i></td>
-                        <td class="text-center"><i class="fas fa-check text-success"></i></td>
-                        <td class="text-center"><i class="fas fa-check text-success"></i></td>
-                    </tr>
-                    <tr>
-                        <td><i class="fas fa-life-ring text-primary me-2"></i> Support Hours</td>
-                        <td class="text-center">2 hours</td>
-                        <td class="text-center">5 hours</td>
-                        <td class="text-center">10 hours</td>
-                    </tr>
-                    <tr>
-                        <td><i class="fas fa-headset text-primary me-2"></i> 24/7 Support</td>
-                        <td class="text-center"><i class="fas fa-minus text-muted"></i></td>
-                        <td class="text-center"><i class="fas fa-minus text-muted"></i></td>
-                        <td class="text-center"><i class="fas fa-check text-success"></i></td>
-                    </tr>
-                </tbody>
-            </table>
         </div>
     </section>
 
     <!-- FAQ -->
     <section class="container my-5">
-        <h2 class="text-center section-title scroll-animation">Frequently Asked Questions</h2>
-        <div class="row justify-content-center mt-5">
+        <h2 class="text-center mb-5">Frequently Asked Questions</h2>
+        <div class="row justify-content-center">
             <div class="col-lg-8">
-                <div class="accordion scroll-animation" id="pricingFAQ">
-                    <div class="accordion-item mb-3">
+                <div class="accordion" id="pricingFAQ">
+                    <div class="accordion-item mb-3 border rounded">
                         <h2 class="accordion-header">
                             <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#faq1">
-                                Can I upgrade my plan later?
+                                Can I upgrade or downgrade my plan?
                             </button>
                         </h2>
                         <div id="faq1" class="accordion-collapse collapse show" data-bs-parent="#pricingFAQ">
                             <div class="accordion-body">
-                                Yes! You can upgrade to any plan at any time. We'll credit your previous payment towards the new plan.
+                                Yes! You can upgrade or downgrade at any time. When upgrading, you'll be charged the prorated difference. When downgrading, the credit will be applied to your next billing cycle.
                             </div>
                         </div>
                     </div>
-                    <div class="accordion-item mb-3">
+                    <div class="accordion-item mb-3 border rounded">
                         <h2 class="accordion-header">
                             <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq2">
-                                What if I need more hours?
+                                What payment methods do you accept?
                             </button>
                         </h2>
                         <div id="faq2" class="accordion-collapse collapse" data-bs-parent="#pricingFAQ">
                             <div class="accordion-body">
-                                Additional hours can be purchased at our hourly rate of $50/hour. We're flexible and can accommodate your needs.
+                                We accept all major credit cards (Visa, MasterCard, American Express), PayPal, and bank transfers for annual plans. Enterprise customers can also pay via invoice.
                             </div>
                         </div>
                     </div>
-                    <div class="accordion-item mb-3">
+                    <div class="accordion-item mb-3 border rounded">
                         <h2 class="accordion-header">
                             <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq3">
-                                Do you offer custom packages?
+                                Is there a free trial?
                             </button>
                         </h2>
                         <div id="faq3" class="accordion-collapse collapse" data-bs-parent="#pricingFAQ">
                             <div class="accordion-body">
-                                Absolutely! Contact us to discuss your specific requirements, and we'll create a tailored solution for your business.
+                                Yes! We offer a 14-day free trial on all Docker and Kubernetes hosting plans. No credit card required to start. You can explore all features before committing.
+                            </div>
+                        </div>
+                    </div>
+                    <div class="accordion-item mb-3 border rounded">
+                        <h2 class="accordion-header">
+                            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq4">
+                                What's included in the SLA?
+                            </button>
+                        </h2>
+                        <div id="faq4" class="accordion-collapse collapse" data-bs-parent="#pricingFAQ">
+                            <div class="accordion-body">
+                                Our SLA guarantees 99.9% uptime for Professional plans and 99.99% for Enterprise. If we fail to meet these targets, you'll receive service credits automatically applied to your account.
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
+        </div>
+    </section>
+
+    <!-- CTA -->
+    <section class="py-5" style="background: linear-gradient(135deg, #0066ff 0%, #00d4ff 100%); color: white;">
+        <div class="container text-center">
+            <h2 class="mb-3">Ready to Get Started?</h2>
+            <p class="lead mb-4">Start your 14-day free trial today. No credit card required.</p>
+            <a href="/contact" class="btn btn-light btn-lg me-3"><i class="fas fa-rocket me-2"></i>Start Free Trial</a>
+            <a href="/contact" class="btn btn-outline-light btn-lg"><i class="fas fa-phone me-2"></i>Talk to Sales</a>
         </div>
     </section>
 
@@ -235,5 +606,25 @@
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="/js/main.js"></script>
+    <script>
+        function toggleBilling(type) {
+            const monthlyPrices = document.querySelectorAll('.monthly-price');
+            const yearlyPrices = document.querySelectorAll('.yearly-price');
+            const monthlyBtn = document.getElementById('monthlyBtn');
+            const yearlyBtn = document.getElementById('yearlyBtn');
+
+            if (type === 'yearly') {
+                monthlyPrices.forEach(el => el.classList.add('d-none'));
+                yearlyPrices.forEach(el => el.classList.remove('d-none'));
+                monthlyBtn.classList.remove('active');
+                yearlyBtn.classList.add('active');
+            } else {
+                monthlyPrices.forEach(el => el.classList.remove('d-none'));
+                yearlyPrices.forEach(el => el.classList.add('d-none'));
+                monthlyBtn.classList.add('active');
+                yearlyBtn.classList.remove('active');
+            }
+        }
+    </script>
 </body>
 </html>

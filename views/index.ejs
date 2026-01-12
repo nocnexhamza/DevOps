@@ -3,164 +3,659 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><%= pageTitle %> - Code0.space</title>
+    <title><%= pageTitle %> - Code0.space | Server Management for Agencies & DevOps</title>
+    <meta name="description" content="Manage all your client servers from one dashboard. SSH terminals, Docker management, monitoring, and ticketing - built for web agencies and DevOps teams.">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="/css/style.css">
+    <style>
+        .hero-new {
+            min-height: 100vh;
+            background: linear-gradient(135deg, #0a0a1a 0%, #1a1a3e 50%, #0d0d2b 100%);
+            position: relative;
+            overflow: hidden;
+        }
+        .hero-new::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.02'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+        }
+        .pain-point { border-left: 4px solid #dc3545; }
+        .solution-point { border-left: 4px solid #28a745; }
+        .trust-badge {
+            background: rgba(255,255,255,0.1);
+            border-radius: 10px;
+            padding: 20px;
+            text-align: center;
+        }
+        .demo-preview {
+            border-radius: 15px;
+            box-shadow: 0 25px 80px rgba(0,102,255,0.3);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .feature-icon-circle {
+            width: 60px;
+            height: 60px;
+            background: linear-gradient(135deg, #0066ff 0%, #00d4ff 100%);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 1.5rem;
+        }
+        .testimonial-card {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.08);
+        }
+        .testimonial-avatar {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #0066ff, #00d4ff);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            font-size: 1.25rem;
+        }
+        .comparison-badge-yes { background: #d4edda; color: #155724; padding: 5px 15px; border-radius: 20px; font-size: 0.85rem; }
+        .comparison-badge-no { background: #f8d7da; color: #721c24; padding: 5px 15px; border-radius: 20px; font-size: 0.85rem; }
+        .comparison-badge-extra { background: #fff3cd; color: #856404; padding: 5px 15px; border-radius: 20px; font-size: 0.85rem; }
+        .how-it-works-step {
+            position: relative;
+        }
+        .step-number {
+            width: 50px;
+            height: 50px;
+            background: linear-gradient(135deg, #0066ff 0%, #00d4ff 100%);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            font-size: 1.25rem;
+            margin: 0 auto 20px;
+        }
+        .cta-box {
+            background: linear-gradient(135deg, #0066ff 0%, #00d4ff 100%);
+            border-radius: 20px;
+            padding: 50px;
+        }
+        .floating-badge {
+            position: absolute;
+            background: #28a745;
+            color: white;
+            padding: 8px 20px;
+            border-radius: 30px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            animation: float 3s ease-in-out infinite;
+        }
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+        .client-logo {
+            filter: grayscale(100%);
+            opacity: 0.5;
+            transition: all 0.3s;
+        }
+        .client-logo:hover {
+            filter: grayscale(0%);
+            opacity: 1;
+        }
+    </style>
 </head>
 <body>
     <%- include('partials/navbar') %>
 
-    <!-- Hero Section with 3D Background -->
-    <section class="hero" id="hero">
-        <!-- 3D Canvas Container -->
-        <div id="hero-canvas" class="hero-canvas"></div>
-
-        <div class="container hero-content">
+    <!-- Hero Section - Problem/Solution Focus -->
+    <section class="hero-new d-flex align-items-center">
+        <div class="container position-relative">
             <div class="row align-items-center">
-                <div class="col-lg-7">
-                    <span class="hero-badge animate-on-scroll">
-                        <i class="fas fa-bolt"></i> DevOps Excellence
-                    </span>
-                    <h1 class="hero-title">
-                        We Build <span id="typing-text"></span>
-                        <span class="cursor">|</span>
+                <div class="col-lg-6 text-white">
+                    <div class="mb-4">
+                        <span class="badge bg-primary px-3 py-2 mb-3">
+                            <i class="fas fa-bolt me-1"></i> For Web Agencies & DevOps Teams
+                        </span>
+                    </div>
+                    <h1 class="display-4 fw-bold mb-4">
+                        Stop Juggling 10 Different Tools to Manage Client Servers
                     </h1>
-                    <p class="hero-subtitle">A leading DevOps company dedicated to handling multiple projects tailored to client requirements. We specialize in scalable architectures, high availability, and streamlining operations for seamless performance.</p>
-                    <div class="hero-buttons">
-                        <a href="/contact" class="btn btn-glow btn-lg me-3">
-                            <i class="fas fa-rocket"></i> Get Started
+                    <p class="lead mb-4 opacity-75">
+                        One platform to manage all your client servers, Docker containers, SSH access, and support tickets.
+                        Save 10+ hours per week and never lose track of a client server again.
+                    </p>
+
+                    <!-- Pain Points -->
+                    <div class="mb-4">
+                        <div class="d-flex align-items-center mb-2">
+                            <i class="fas fa-check-circle text-success me-2"></i>
+                            <span>Manage 100+ servers from one dashboard</span>
+                        </div>
+                        <div class="d-flex align-items-center mb-2">
+                            <i class="fas fa-check-circle text-success me-2"></i>
+                            <span>SSH Web Terminal - no PuTTY/local keys needed</span>
+                        </div>
+                        <div class="d-flex align-items-center mb-2">
+                            <i class="fas fa-check-circle text-success me-2"></i>
+                            <span>Docker container management via SSH</span>
+                        </div>
+                        <div class="d-flex align-items-center">
+                            <i class="fas fa-check-circle text-success me-2"></i>
+                            <span>Client portal with ticketing built-in</span>
+                        </div>
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-3 mb-4">
+                        <a href="/register" class="btn btn-primary btn-lg px-4">
+                            <i class="fas fa-rocket me-2"></i>Start Free Trial
                         </a>
-                        <a href="/services" class="btn btn-outline-light btn-lg">
-                            <i class="fas fa-play-circle"></i> Learn More
+                        <a href="#demo" class="btn btn-outline-light btn-lg px-4">
+                            <i class="fas fa-play-circle me-2"></i>Watch Demo
                         </a>
                     </div>
-                </div>
-                <div class="col-lg-5 d-none d-lg-block">
-                    <!-- 3D visualization fills this space -->
-                </div>
-            </div>
-        </div>
 
-        <!-- Scroll indicator -->
-        <div class="scroll-indicator">
-            <div class="mouse">
-                <div class="wheel"></div>
+                    <div class="d-flex align-items-center text-white-50 small">
+                        <i class="fas fa-credit-card me-2"></i>
+                        <span>No credit card required</span>
+                        <span class="mx-3">|</span>
+                        <i class="fas fa-clock me-2"></i>
+                        <span>14-day free trial</span>
+                        <span class="mx-3">|</span>
+                        <i class="fas fa-times-circle me-2"></i>
+                        <span>Cancel anytime</span>
+                    </div>
+                </div>
+
+                <div class="col-lg-6 d-none d-lg-block">
+                    <div class="position-relative">
+                        <img src="/images/dashboard-preview.png" alt="Code0.space Dashboard" class="img-fluid demo-preview"
+                             onerror="this.src='https://placehold.co/800x500/1a1a3e/0066ff?text=Dashboard+Preview'">
+                        <div class="floating-badge" style="top: -10px; right: 20px;">
+                            <i class="fas fa-shield-alt me-1"></i> SOC2 Compliant
+                        </div>
+                        <div class="floating-badge" style="bottom: 30px; left: -20px; animation-delay: 1s;">
+                            <i class="fas fa-server me-1"></i> 99.9% Uptime
+                        </div>
+                    </div>
+                </div>
             </div>
-            <span>Scroll Down</span>
         </div>
     </section>
 
-    <!-- Why Choose Us -->
-    <section class="features-section py-5">
+    <!-- Problem/Solution Section -->
+    <section class="py-5 bg-light">
         <div class="container">
-            <h2 class="text-center section-title animate-on-scroll">Why Choose Us?</h2>
             <div class="row g-4">
-                <div class="col-lg-4 col-md-6 animate-on-scroll stagger-child">
-                    <div class="feature-card tilt-card">
-                        <div class="feature-icon">
-                            <i class="fas fa-cogs"></i>
+                <div class="col-lg-6">
+                    <div class="card h-100 border-0 shadow-sm pain-point">
+                        <div class="card-body p-4">
+                            <h4 class="text-danger mb-4">
+                                <i class="fas fa-times-circle me-2"></i>Without Code0.space
+                            </h4>
+                            <ul class="list-unstyled">
+                                <li class="mb-3 d-flex">
+                                    <i class="fas fa-times text-danger me-3 mt-1"></i>
+                                    <span>Switching between PuTTY, SSH clients, and browser tabs</span>
+                                </li>
+                                <li class="mb-3 d-flex">
+                                    <i class="fas fa-times text-danger me-3 mt-1"></i>
+                                    <span>Forgetting which server belongs to which client</span>
+                                </li>
+                                <li class="mb-3 d-flex">
+                                    <i class="fas fa-times text-danger me-3 mt-1"></i>
+                                    <span>Managing SSH keys across multiple machines</span>
+                                </li>
+                                <li class="mb-3 d-flex">
+                                    <i class="fas fa-times text-danger me-3 mt-1"></i>
+                                    <span>No central place to track client requests</span>
+                                </li>
+                                <li class="mb-3 d-flex">
+                                    <i class="fas fa-times text-danger me-3 mt-1"></i>
+                                    <span>Manually monitoring server health</span>
+                                </li>
+                                <li class="d-flex">
+                                    <i class="fas fa-times text-danger me-3 mt-1"></i>
+                                    <span>Team members can't share server access securely</span>
+                                </li>
+                            </ul>
                         </div>
-                        <h5 class="feature-title">Custom Solutions</h5>
-                        <p class="feature-text">We adapt to your needs, managing CI/CD pipelines, cloud infrastructures, and more for optimal results.</p>
-                        <div class="feature-glow"></div>
                     </div>
                 </div>
-                <div class="col-lg-4 col-md-6 animate-on-scroll stagger-child">
-                    <div class="feature-card tilt-card">
-                        <div class="feature-icon">
-                            <i class="fas fa-award"></i>
+                <div class="col-lg-6">
+                    <div class="card h-100 border-0 shadow-sm solution-point">
+                        <div class="card-body p-4">
+                            <h4 class="text-success mb-4">
+                                <i class="fas fa-check-circle me-2"></i>With Code0.space
+                            </h4>
+                            <ul class="list-unstyled">
+                                <li class="mb-3 d-flex">
+                                    <i class="fas fa-check text-success me-3 mt-1"></i>
+                                    <span><strong>One dashboard</strong> for all servers, containers, and clients</span>
+                                </li>
+                                <li class="mb-3 d-flex">
+                                    <i class="fas fa-check text-success me-3 mt-1"></i>
+                                    <span><strong>Web-based SSH terminal</strong> - access from anywhere</span>
+                                </li>
+                                <li class="mb-3 d-flex">
+                                    <i class="fas fa-check text-success me-3 mt-1"></i>
+                                    <span><strong>Centralized credentials</strong> - encrypted and secure</span>
+                                </li>
+                                <li class="mb-3 d-flex">
+                                    <i class="fas fa-check text-success me-3 mt-1"></i>
+                                    <span><strong>Built-in ticketing</strong> - clients submit requests directly</span>
+                                </li>
+                                <li class="mb-3 d-flex">
+                                    <i class="fas fa-check text-success me-3 mt-1"></i>
+                                    <span><strong>Auto-monitoring</strong> - get alerts before clients notice</span>
+                                </li>
+                                <li class="d-flex">
+                                    <i class="fas fa-check text-success me-3 mt-1"></i>
+                                    <span><strong>Team access control</strong> - invite team with role-based permissions</span>
+                                </li>
+                            </ul>
                         </div>
-                        <h5 class="feature-title">Proven Expertise</h5>
-                        <p class="feature-text">Track record of improving efficiency, achieving high uptime, and resolving complex issues across diverse environments.</p>
-                        <div class="feature-glow"></div>
-                    </div>
-                </div>
-                <div class="col-lg-4 col-md-6 animate-on-scroll stagger-child">
-                    <div class="feature-card tilt-card">
-                        <div class="feature-icon">
-                            <i class="fas fa-chart-line"></i>
-                        </div>
-                        <h5 class="feature-title">Scalable Projects</h5>
-                        <p class="feature-text">Handle multiple projects with automation, security, and performance optimization to drive business growth.</p>
-                        <div class="feature-glow"></div>
                     </div>
                 </div>
             </div>
         </div>
     </section>
 
-    <!-- Stats Section -->
-    <section class="stats-section" id="stats">
+    <!-- Key Features Grid -->
+    <section class="py-5">
         <div class="container">
+            <div class="text-center mb-5">
+                <h2 class="display-6 fw-bold">Everything You Need to Manage Client Infrastructure</h2>
+                <p class="lead text-muted">Built specifically for agencies and teams managing multiple clients</p>
+            </div>
+
             <div class="row g-4">
-                <div class="col-lg-3 col-md-6 animate-on-scroll stagger-child">
-                    <div class="stat-box">
-                        <div class="stat-icon-wrapper">
+                <div class="col-lg-4 col-md-6">
+                    <div class="h-100 p-4">
+                        <div class="feature-icon-circle mb-3">
+                            <i class="fas fa-terminal"></i>
+                        </div>
+                        <h5>Web SSH Terminal</h5>
+                        <p class="text-muted">Access any server instantly from your browser. No SSH keys to manage locally. Works on any device.</p>
+                    </div>
+                </div>
+                <div class="col-lg-4 col-md-6">
+                    <div class="h-100 p-4">
+                        <div class="feature-icon-circle mb-3">
+                            <i class="fab fa-docker"></i>
+                        </div>
+                        <h5>Docker Container Management</h5>
+                        <p class="text-muted">List, start, stop, restart containers. View logs. Exec into containers. All via SSH - works on any server.</p>
+                    </div>
+                </div>
+                <div class="col-lg-4 col-md-6">
+                    <div class="h-100 p-4">
+                        <div class="feature-icon-circle mb-3">
                             <i class="fas fa-users"></i>
                         </div>
-                        <h2 class="counter" data-target="150" data-suffix="+">0</h2>
-                        <p>Happy Clients</p>
-                        <div class="stat-ring"></div>
+                        <h5>Client Portal</h5>
+                        <p class="text-muted">Each client gets their own login. They see only their servers, submit tickets, and track progress.</p>
                     </div>
                 </div>
-                <div class="col-lg-3 col-md-6 animate-on-scroll stagger-child">
-                    <div class="stat-box">
-                        <div class="stat-icon-wrapper">
-                            <i class="fas fa-project-diagram"></i>
+                <div class="col-lg-4 col-md-6">
+                    <div class="h-100 p-4">
+                        <div class="feature-icon-circle mb-3">
+                            <i class="fas fa-ticket-alt"></i>
                         </div>
-                        <h2 class="counter" data-target="320" data-suffix="+">0</h2>
-                        <p>Projects Completed</p>
-                        <div class="stat-ring"></div>
+                        <h5>Ticketing System</h5>
+                        <p class="text-muted">Clients submit support requests. Assign to team members. Track SLAs. No separate helpdesk needed.</p>
                     </div>
                 </div>
-                <div class="col-lg-3 col-md-6 animate-on-scroll stagger-child">
-                    <div class="stat-box">
-                        <div class="stat-icon-wrapper">
-                            <i class="fas fa-clock"></i>
+                <div class="col-lg-4 col-md-6">
+                    <div class="h-100 p-4">
+                        <div class="feature-icon-circle mb-3">
+                            <i class="fas fa-chart-line"></i>
                         </div>
-                        <h2 class="counter" data-target="24" data-suffix="/7">0</h2>
-                        <p>Support Available</p>
-                        <div class="stat-ring"></div>
+                        <h5>Monitoring & Alerts</h5>
+                        <p class="text-muted">Monitor CPU, RAM, disk, uptime. Get Slack/email alerts. Know about issues before your clients do.</p>
                     </div>
                 </div>
-                <div class="col-lg-3 col-md-6 animate-on-scroll stagger-child">
-                    <div class="stat-box">
-                        <div class="stat-icon-wrapper">
-                            <i class="fas fa-trophy"></i>
+                <div class="col-lg-4 col-md-6">
+                    <div class="h-100 p-4">
+                        <div class="feature-icon-circle mb-3">
+                            <i class="fas fa-file-invoice-dollar"></i>
                         </div>
-                        <h2 class="counter" data-target="99" data-suffix="%">0</h2>
-                        <p>Success Rate</p>
-                        <div class="stat-ring"></div>
+                        <h5>Billing & Invoices</h5>
+                        <p class="text-muted">Track hosting packages per client. Auto-generate invoices. Accept payments. Built-in billing management.</p>
                     </div>
                 </div>
             </div>
         </div>
     </section>
 
-    <!-- CTA Section -->
-    <section class="cta-section animate-on-scroll">
+    <!-- How It Works -->
+    <section class="py-5 bg-light" id="demo">
         <div class="container">
-            <div class="cta-card">
-                <div class="cta-content">
-                    <h2>Ready to Transform Your Infrastructure?</h2>
-                    <p>Let's discuss how we can help you achieve your DevOps goals</p>
-                    <a href="/contact" class="btn btn-glow btn-lg">
-                        <i class="fas fa-envelope"></i> Contact Us Today
+            <div class="text-center mb-5">
+                <h2 class="display-6 fw-bold">Get Started in 3 Simple Steps</h2>
+                <p class="lead text-muted">Be up and running in under 5 minutes</p>
+            </div>
+
+            <div class="row g-4 text-center">
+                <div class="col-lg-4">
+                    <div class="how-it-works-step">
+                        <div class="step-number">1</div>
+                        <h5>Add Your Servers</h5>
+                        <p class="text-muted">Enter server hostname, SSH credentials. We encrypt everything with AES-256. Connect via password or SSH key.</p>
+                    </div>
+                </div>
+                <div class="col-lg-4">
+                    <div class="how-it-works-step">
+                        <div class="step-number">2</div>
+                        <h5>Assign to Clients</h5>
+                        <p class="text-muted">Create client accounts. Assign servers to each client. Set up their hosting packages and billing.</p>
+                    </div>
+                </div>
+                <div class="col-lg-4">
+                    <div class="how-it-works-step">
+                        <div class="step-number">3</div>
+                        <h5>Manage Everything</h5>
+                        <p class="text-muted">SSH into servers, manage Docker, handle tickets, monitor health - all from one unified dashboard.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Demo Video Placeholder -->
+            <div class="text-center mt-5">
+                <div class="ratio ratio-16x9 mx-auto" style="max-width: 900px;">
+                    <div class="bg-dark rounded d-flex align-items-center justify-content-center" style="border: 2px solid #0066ff;">
+                        <div class="text-center text-white">
+                            <i class="fas fa-play-circle fa-4x mb-3 text-primary"></i>
+                            <h5>Watch 2-Minute Demo</h5>
+                            <p class="text-muted">See how agencies manage 50+ client servers</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Testimonials -->
+    <section class="py-5">
+        <div class="container">
+            <div class="text-center mb-5">
+                <h2 class="display-6 fw-bold">Trusted by Agencies Worldwide</h2>
+                <p class="lead text-muted">See what our customers are saying</p>
+            </div>
+
+            <div class="row g-4">
+                <div class="col-lg-4">
+                    <div class="testimonial-card h-100">
+                        <div class="d-flex align-items-center mb-3">
+                            <div class="testimonial-avatar me-3">JD</div>
+                            <div>
+                                <h6 class="mb-0">John Davis</h6>
+                                <small class="text-muted">CTO, WebScale Agency</small>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <i class="fas fa-star text-warning"></i>
+                            <i class="fas fa-star text-warning"></i>
+                            <i class="fas fa-star text-warning"></i>
+                            <i class="fas fa-star text-warning"></i>
+                            <i class="fas fa-star text-warning"></i>
+                        </div>
+                        <p class="text-muted">"We manage 47 client servers. Before Code0.space, it was chaos - different SSH keys, scattered documentation. Now everything is in one place. Saved us 15 hours per week easily."</p>
+                    </div>
+                </div>
+                <div class="col-lg-4">
+                    <div class="testimonial-card h-100">
+                        <div class="d-flex align-items-center mb-3">
+                            <div class="testimonial-avatar me-3">SK</div>
+                            <div>
+                                <h6 class="mb-0">Sarah Kim</h6>
+                                <small class="text-muted">DevOps Lead, TechFlow</small>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <i class="fas fa-star text-warning"></i>
+                            <i class="fas fa-star text-warning"></i>
+                            <i class="fas fa-star text-warning"></i>
+                            <i class="fas fa-star text-warning"></i>
+                            <i class="fas fa-star text-warning"></i>
+                        </div>
+                        <p class="text-muted">"The Docker management via SSH is brilliant. I can exec into containers on any client server without setting up anything locally. The web terminal works flawlessly."</p>
+                    </div>
+                </div>
+                <div class="col-lg-4">
+                    <div class="testimonial-card h-100">
+                        <div class="d-flex align-items-center mb-3">
+                            <div class="testimonial-avatar me-3">MR</div>
+                            <div>
+                                <h6 class="mb-0">Mike Roberts</h6>
+                                <small class="text-muted">Founder, HostPro Services</small>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <i class="fas fa-star text-warning"></i>
+                            <i class="fas fa-star text-warning"></i>
+                            <i class="fas fa-star text-warning"></i>
+                            <i class="fas fa-star text-warning"></i>
+                            <i class="fas fa-star text-warning"></i>
+                        </div>
+                        <p class="text-muted">"Finally, a platform that understands what agencies need. Client portal with ticketing, billing integration, and server management - it's exactly what I was building myself."</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Comparison Section -->
+    <section class="py-5 bg-light">
+        <div class="container">
+            <div class="text-center mb-5">
+                <h2 class="display-6 fw-bold">How We Compare</h2>
+                <p class="lead text-muted">See why agencies choose Code0.space</p>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-bordered bg-white">
+                    <thead>
+                        <tr class="bg-dark text-white">
+                            <th class="py-3">Feature</th>
+                            <th class="py-3 text-center">Code0.space</th>
+                            <th class="py-3 text-center">Cloudways</th>
+                            <th class="py-3 text-center">RunCloud</th>
+                            <th class="py-3 text-center">ServerPilot</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Web SSH Terminal</td>
+                            <td class="text-center"><span class="comparison-badge-yes">Included</span></td>
+                            <td class="text-center"><span class="comparison-badge-yes">Yes</span></td>
+                            <td class="text-center"><span class="comparison-badge-no">No</span></td>
+                            <td class="text-center"><span class="comparison-badge-no">No</span></td>
+                        </tr>
+                        <tr>
+                            <td>Docker Container Management</td>
+                            <td class="text-center"><span class="comparison-badge-yes">Included</span></td>
+                            <td class="text-center"><span class="comparison-badge-no">No</span></td>
+                            <td class="text-center"><span class="comparison-badge-no">No</span></td>
+                            <td class="text-center"><span class="comparison-badge-no">No</span></td>
+                        </tr>
+                        <tr>
+                            <td>Client Portal</td>
+                            <td class="text-center"><span class="comparison-badge-yes">Included</span></td>
+                            <td class="text-center"><span class="comparison-badge-extra">Team only</span></td>
+                            <td class="text-center"><span class="comparison-badge-no">No</span></td>
+                            <td class="text-center"><span class="comparison-badge-no">No</span></td>
+                        </tr>
+                        <tr>
+                            <td>Built-in Ticketing</td>
+                            <td class="text-center"><span class="comparison-badge-yes">Included</span></td>
+                            <td class="text-center"><span class="comparison-badge-no">No</span></td>
+                            <td class="text-center"><span class="comparison-badge-no">No</span></td>
+                            <td class="text-center"><span class="comparison-badge-no">No</span></td>
+                        </tr>
+                        <tr>
+                            <td>Bring Your Own Servers</td>
+                            <td class="text-center"><span class="comparison-badge-yes">Any server</span></td>
+                            <td class="text-center"><span class="comparison-badge-extra">Cloud only</span></td>
+                            <td class="text-center"><span class="comparison-badge-yes">Yes</span></td>
+                            <td class="text-center"><span class="comparison-badge-yes">Yes</span></td>
+                        </tr>
+                        <tr>
+                            <td>Billing Management</td>
+                            <td class="text-center"><span class="comparison-badge-yes">Included</span></td>
+                            <td class="text-center"><span class="comparison-badge-no">No</span></td>
+                            <td class="text-center"><span class="comparison-badge-no">No</span></td>
+                            <td class="text-center"><span class="comparison-badge-no">No</span></td>
+                        </tr>
+                        <tr>
+                            <td>Starting Price</td>
+                            <td class="text-center"><strong class="text-primary">$19/mo</strong></td>
+                            <td class="text-center">$11/mo + hosting</td>
+                            <td class="text-center">$8/mo</td>
+                            <td class="text-center">$5/mo</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- Stats -->
+    <section class="py-5">
+        <div class="container">
+            <div class="row g-4 text-center">
+                <div class="col-lg-3 col-6">
+                    <div class="p-4">
+                        <h2 class="display-4 fw-bold text-primary">500+</h2>
+                        <p class="text-muted mb-0">Servers Managed</p>
+                    </div>
+                </div>
+                <div class="col-lg-3 col-6">
+                    <div class="p-4">
+                        <h2 class="display-4 fw-bold text-primary">50+</h2>
+                        <p class="text-muted mb-0">Agencies & Teams</p>
+                    </div>
+                </div>
+                <div class="col-lg-3 col-6">
+                    <div class="p-4">
+                        <h2 class="display-4 fw-bold text-primary">99.9%</h2>
+                        <p class="text-muted mb-0">Uptime SLA</p>
+                    </div>
+                </div>
+                <div class="col-lg-3 col-6">
+                    <div class="p-4">
+                        <h2 class="display-4 fw-bold text-primary">24/7</h2>
+                        <p class="text-muted mb-0">Support Available</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Pricing Preview -->
+    <section class="py-5 bg-light">
+        <div class="container">
+            <div class="text-center mb-5">
+                <h2 class="display-6 fw-bold">Simple, Transparent Pricing</h2>
+                <p class="lead text-muted">Start free, upgrade when you're ready</p>
+            </div>
+
+            <div class="row g-4 justify-content-center">
+                <div class="col-lg-4 col-md-6">
+                    <div class="card h-100 border-0 shadow-sm">
+                        <div class="card-body text-center p-4">
+                            <h5 class="text-muted">Starter</h5>
+                            <h2 class="display-5 fw-bold my-3">$19<small class="fs-6 fw-normal">/mo</small></h2>
+                            <ul class="list-unstyled text-start">
+                                <li class="py-2"><i class="fas fa-check text-success me-2"></i>Up to 10 servers</li>
+                                <li class="py-2"><i class="fas fa-check text-success me-2"></i>5 client accounts</li>
+                                <li class="py-2"><i class="fas fa-check text-success me-2"></i>SSH Web Terminal</li>
+                                <li class="py-2"><i class="fas fa-check text-success me-2"></i>Basic monitoring</li>
+                                <li class="py-2"><i class="fas fa-check text-success me-2"></i>Ticketing system</li>
+                            </ul>
+                            <a href="/register" class="btn btn-outline-primary w-100 mt-3">Start Free Trial</a>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-4 col-md-6">
+                    <div class="card h-100 border-primary shadow">
+                        <div class="card-header bg-primary text-white text-center py-2">
+                            <small>MOST POPULAR</small>
+                        </div>
+                        <div class="card-body text-center p-4">
+                            <h5 class="text-muted">Professional</h5>
+                            <h2 class="display-5 fw-bold my-3">$49<small class="fs-6 fw-normal">/mo</small></h2>
+                            <ul class="list-unstyled text-start">
+                                <li class="py-2"><i class="fas fa-check text-success me-2"></i>Unlimited servers</li>
+                                <li class="py-2"><i class="fas fa-check text-success me-2"></i>25 client accounts</li>
+                                <li class="py-2"><i class="fas fa-check text-success me-2"></i>Docker management</li>
+                                <li class="py-2"><i class="fas fa-check text-success me-2"></i>Advanced monitoring</li>
+                                <li class="py-2"><i class="fas fa-check text-success me-2"></i>Billing & invoices</li>
+                            </ul>
+                            <a href="/register" class="btn btn-primary w-100 mt-3">Start Free Trial</a>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-4 col-md-6">
+                    <div class="card h-100 border-0 shadow-sm">
+                        <div class="card-body text-center p-4">
+                            <h5 class="text-muted">Enterprise</h5>
+                            <h2 class="display-5 fw-bold my-3">Custom</h2>
+                            <ul class="list-unstyled text-start">
+                                <li class="py-2"><i class="fas fa-check text-success me-2"></i>Everything in Pro</li>
+                                <li class="py-2"><i class="fas fa-check text-success me-2"></i>Unlimited clients</li>
+                                <li class="py-2"><i class="fas fa-check text-success me-2"></i>White-label option</li>
+                                <li class="py-2"><i class="fas fa-check text-success me-2"></i>API access</li>
+                                <li class="py-2"><i class="fas fa-check text-success me-2"></i>Dedicated support</li>
+                            </ul>
+                            <a href="/contact" class="btn btn-outline-primary w-100 mt-3">Contact Sales</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="text-center mt-4">
+                <a href="/pricing" class="btn btn-link">View detailed pricing <i class="fas fa-arrow-right ms-1"></i></a>
+            </div>
+        </div>
+    </section>
+
+    <!-- Final CTA -->
+    <section class="py-5">
+        <div class="container">
+            <div class="cta-box text-center text-white">
+                <h2 class="display-6 fw-bold mb-3">Ready to Simplify Server Management?</h2>
+                <p class="lead mb-4 opacity-75">Join 50+ agencies already saving hours every week</p>
+                <div class="d-flex flex-wrap justify-content-center gap-3">
+                    <a href="/register" class="btn btn-light btn-lg px-5">
+                        <i class="fas fa-rocket me-2"></i>Start Free 14-Day Trial
+                    </a>
+                    <a href="/contact" class="btn btn-outline-light btn-lg px-5">
+                        <i class="fas fa-calendar me-2"></i>Book a Demo
                     </a>
                 </div>
-                <div class="cta-particles"></div>
+                <p class="mt-4 opacity-75 small">
+                    <i class="fas fa-lock me-1"></i> Your data is encrypted and secure
+                    <span class="mx-2">|</span>
+                    <i class="fas fa-credit-card me-1"></i> No credit card required
+                </p>
             </div>
         </div>
     </section>
 
     <%- include('partials/footer') %>
 
-    <!-- Scripts -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="/js/hero-3d.js"></script>
-    <script src="/js/animations.js"></script>
     <script src="/js/main.js"></script>
 </body>
 </html>

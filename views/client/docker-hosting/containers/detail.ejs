@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= container.name %> - Docker Hosting</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { font-family: 'Inter', sans-serif; background: #f8f9fa; }
+        .docker-layout { display: flex; }
+        .docker-content { flex: 1; padding: 20px; margin-left: 200px; }
+        .card { border: none; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .status-dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+        .status-running { background: #198754; }
+        .status-stopped { background: #dc3545; }
+        .status-paused { background: #ffc107; }
+        .log-container { background: #1e1e1e; color: #d4d4d4; font-family: 'Consolas', monospace; font-size: 12px; max-height: 400px; overflow-y: auto; padding: 15px; border-radius: 8px; }
+        .log-line { margin: 0; white-space: pre-wrap; word-break: break-all; }
+        .resource-bar { height: 8px; border-radius: 4px; background: #e9ecef; }
+        .resource-fill { height: 100%; border-radius: 4px; }
+        .info-label { color: #6c757d; font-size: 0.85rem; }
+        .info-value { font-weight: 500; }
+        .nav-tabs .nav-link { border: none; color: #6c757d; }
+        .nav-tabs .nav-link.active { color: #0d6efd; border-bottom: 2px solid #0d6efd; }
+        @media (max-width: 768px) { .docker-content { margin-left: 0; } }
+    </style>
+</head>
+<body>
+    <div class="docker-layout">
+        <%- include('../partials/docker-sidebar', { currentPage: 'containers', assignment }) %>
+
+        <div class="docker-content">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div>
+                    <nav aria-label="breadcrumb">
+                        <ol class="breadcrumb mb-1">
+                            <li class="breadcrumb-item"><a href="/client/docker-hosting">Dashboard</a></li>
+                            <li class="breadcrumb-item"><a href="/client/docker-hosting/containers">Containers</a></li>
+                            <li class="breadcrumb-item active"><%= container.name %></li>
+                        </ol>
+                    </nav>
+                    <h4 class="mb-0">
+                        <span class="status-dot status-<%= container.state === 'running' ? 'running' : container.state === 'paused' ? 'paused' : 'stopped' %> me-2"></span>
+                        <%= container.name %>
+                    </h4>
+                </div>
+                <div class="btn-group">
+                    <% if (container.state === 'running') { %>
+                    <button type="button" class="btn btn-warning" onclick="containerAction('stop')">
+                        <i class="fas fa-stop me-1"></i>Stop
+                    </button>
+                    <button type="button" class="btn btn-info" onclick="containerAction('restart')">
+                        <i class="fas fa-redo me-1"></i>Restart
+                    </button>
+                    <% } else { %>
+                    <button type="button" class="btn btn-success" onclick="containerAction('start')">
+                        <i class="fas fa-play me-1"></i>Start
+                    </button>
+                    <% } %>
+                    <button type="button" class="btn btn-outline-danger" onclick="deleteContainer()">
+                        <i class="fas fa-trash me-1"></i>Delete
+                    </button>
+                </div>
+            </div>
+
+            <% if (typeof messages !== 'undefined') { %>
+                <% if (messages.success) { %>
+                    <div class="alert alert-success alert-dismissible fade show"><%= messages.success %><button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+                <% } %>
+                <% if (messages.error) { %>
+                    <div class="alert alert-danger alert-dismissible fade show"><%= messages.error %><button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+                <% } %>
+            <% } %>
+
+            <div class="row">
+                <!-- Container Info -->
+                <div class="col-lg-4 mb-4">
+                    <div class="card h-100">
+                        <div class="card-header bg-white">
+                            <i class="fas fa-info-circle me-2"></i>Container Info
+                        </div>
+                        <div class="card-body">
+                            <div class="mb-3">
+                                <div class="info-label">Status</div>
+                                <div class="info-value">
+                                    <span class="badge bg-<%= container.state === 'running' ? 'success' : container.state === 'paused' ? 'warning' : 'secondary' %> me-1">
+                                        <%= container.state %>
+                                    </span>
+                                    <% if (container.health) { %>
+                                    <span class="badge bg-<%= container.health === 'healthy' ? 'success' : 'danger' %>"><%= container.health %></span>
+                                    <% } %>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <div class="info-label">Container ID</div>
+                                <div class="info-value"><code><%= container.id.substring(0, 12) %></code></div>
+                            </div>
+                            <div class="mb-3">
+                                <div class="info-label">Image</div>
+                                <div class="info-value"><code><%= container.image %></code></div>
+                            </div>
+                            <div class="mb-3">
+                                <div class="info-label">Created</div>
+                                <div class="info-value"><%= new Date(container.created).toLocaleString() %></div>
+                            </div>
+                            <% if (container.started) { %>
+                            <div class="mb-3">
+                                <div class="info-label">Started</div>
+                                <div class="info-value"><%= new Date(container.started).toLocaleString() %></div>
+                            </div>
+                            <% } %>
+                            <% if (container.command) { %>
+                            <div class="mb-0">
+                                <div class="info-label">Command</div>
+                                <div class="info-value"><code class="small"><%= container.command %></code></div>
+                            </div>
+                            <% } %>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Resource Usage -->
+                <div class="col-lg-4 mb-4">
+                    <div class="card h-100">
+                        <div class="card-header bg-white">
+                            <i class="fas fa-chart-bar me-2"></i>Resource Usage
+                        </div>
+                        <div class="card-body">
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between mb-1">
+                                    <span class="info-label">CPU Usage</span>
+                                    <span class="small fw-bold"><%= container.cpu || '0%' %></span>
+                                </div>
+                                <div class="resource-bar">
+                                    <div class="resource-fill bg-primary" style="width: <%= parseFloat(container.cpu) || 0 %>%"></div>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between mb-1">
+                                    <span class="info-label">Memory</span>
+                                    <span class="small fw-bold"><%= container.memory || '0 MB' %> / <%= container.memoryLimit || 'Unlimited' %></span>
+                                </div>
+                                <div class="resource-bar">
+                                    <div class="resource-fill bg-success" style="width: <%= container.memoryPercent || 0 %>%"></div>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <div class="d-flex justify-content-between mb-1">
+                                    <span class="info-label">Network I/O</span>
+                                    <span class="small fw-bold"><%= container.networkRx || '0 B' %> / <%= container.networkTx || '0 B' %></span>
+                                </div>
+                            </div>
+                            <div class="mb-0">
+                                <div class="d-flex justify-content-between mb-1">
+                                    <span class="info-label">Block I/O</span>
+                                    <span class="small fw-bold"><%= container.blockRead || '0 B' %> / <%= container.blockWrite || '0 B' %></span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Network & Ports -->
+                <div class="col-lg-4 mb-4">
+                    <div class="card h-100">
+                        <div class="card-header bg-white">
+                            <i class="fas fa-network-wired me-2"></i>Network & Ports
+                        </div>
+                        <div class="card-body">
+                            <% if (container.ports && container.ports.length > 0) { %>
+                            <div class="mb-3">
+                                <div class="info-label mb-2">Exposed Ports</div>
+                                <% container.ports.forEach(port => { %>
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="badge bg-primary"><%= port.public || port.private %></span>
+                                    <% if (port.public) { %>
+                                    <a href="http://<%= port.public %>" target="_blank" class="btn btn-sm btn-outline-primary">
+                                        <i class="fas fa-external-link-alt"></i>
+                                    </a>
+                                    <% } %>
+                                </div>
+                                <% }); %>
+                            </div>
+                            <% } else { %>
+                            <p class="text-muted small">No ports exposed</p>
+                            <% } %>
+
+                            <% if (container.networks) { %>
+                            <div class="mb-0">
+                                <div class="info-label mb-2">Networks</div>
+                                <% Object.keys(container.networks).forEach(network => { %>
+                                <div class="small mb-1">
+                                    <strong><%= network %>:</strong>
+                                    <code><%= container.networks[network].IPAddress || 'N/A' %></code>
+                                </div>
+                                <% }); %>
+                            </div>
+                            <% } %>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tabs for Logs, Env, Volumes -->
+            <div class="card">
+                <div class="card-header bg-white">
+                    <ul class="nav nav-tabs card-header-tabs" role="tablist">
+                        <li class="nav-item">
+                            <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#logs">
+                                <i class="fas fa-file-alt me-1"></i>Logs
+                            </button>
+                        </li>
+                        <li class="nav-item">
+                            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#env">
+                                <i class="fas fa-cog me-1"></i>Environment
+                            </button>
+                        </li>
+                        <li class="nav-item">
+                            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#volumes">
+                                <i class="fas fa-hdd me-1"></i>Volumes
+                            </button>
+                        </li>
+                    </ul>
+                </div>
+                <div class="card-body">
+                    <div class="tab-content">
+                        <!-- Logs Tab -->
+                        <div class="tab-pane fade show active" id="logs">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <div class="btn-group btn-group-sm">
+                                    <button class="btn btn-outline-secondary active" onclick="setLogLines(100)">100</button>
+                                    <button class="btn btn-outline-secondary" onclick="setLogLines(500)">500</button>
+                                    <button class="btn btn-outline-secondary" onclick="setLogLines(1000)">1000</button>
+                                </div>
+                                <div>
+                                    <button class="btn btn-sm btn-outline-primary" onclick="refreshLogs()">
+                                        <i class="fas fa-sync-alt me-1"></i>Refresh
+                                    </button>
+                                    <button class="btn btn-sm btn-outline-secondary" onclick="downloadLogs()">
+                                        <i class="fas fa-download me-1"></i>Download
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="log-container" id="logContainer">
+                                <% if (logs && logs.length > 0) { %>
+                                    <% logs.forEach(line => { %>
+                                <p class="log-line"><%= line %></p>
+                                    <% }); %>
+                                <% } else { %>
+                                <p class="text-muted">No logs available</p>
+                                <% } %>
+                            </div>
+                        </div>
+
+                        <!-- Environment Tab -->
+                        <div class="tab-pane fade" id="env">
+                            <% if (container.env && container.env.length > 0) { %>
+                            <table class="table table-sm">
+                                <thead>
+                                    <tr><th>Variable</th><th>Value</th></tr>
+                                </thead>
+                                <tbody>
+                                    <% container.env.forEach(e => {
+                                        const parts = e.split('=');
+                                        const key = parts[0];
+                                        const value = parts.slice(1).join('=');
+                                    %>
+                                    <tr>
+                                        <td><code><%= key %></code></td>
+                                        <td><code class="text-muted"><%= value.length > 50 ? value.substring(0, 50) + '...' : value %></code></td>
+                                    </tr>
+                                    <% }); %>
+                                </tbody>
+                            </table>
+                            <% } else { %>
+                            <p class="text-muted">No environment variables</p>
+                            <% } %>
+                        </div>
+
+                        <!-- Volumes Tab -->
+                        <div class="tab-pane fade" id="volumes">
+                            <% if (container.mounts && container.mounts.length > 0) { %>
+                            <table class="table table-sm">
+                                <thead>
+                                    <tr><th>Source</th><th>Destination</th><th>Mode</th></tr>
+                                </thead>
+                                <tbody>
+                                    <% container.mounts.forEach(mount => { %>
+                                    <tr>
+                                        <td><code class="small"><%= mount.Source || mount.Name %></code></td>
+                                        <td><code class="small"><%= mount.Destination %></code></td>
+                                        <td><span class="badge bg-<%= mount.RW ? 'success' : 'secondary' %>"><%= mount.RW ? 'rw' : 'ro' %></span></td>
+                                    </tr>
+                                    <% }); %>
+                                </tbody>
+                            </table>
+                            <% } else { %>
+                            <p class="text-muted">No volumes mounted</p>
+                            <% } %>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const containerId = '<%= container.id %>';
+        let logLines = 100;
+
+        async function containerAction(action) {
+            if (!confirm(`Are you sure you want to ${action} this container?`)) return;
+
+            try {
+                const response = await fetch(`/client/docker-hosting/containers/${containerId}/${action}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': '<%= typeof csrfToken !== "undefined" ? csrfToken : "" %>' }
+                });
+                const data = await response.json();
+                if (data.success) location.reload();
+                else alert('Error: ' + (data.message || 'Action failed'));
+            } catch (err) { alert('Error: ' + err.message); }
+        }
+
+        async function deleteContainer() {
+            if (!confirm('Are you sure you want to DELETE this container? This cannot be undone.')) return;
+
+            try {
+                const response = await fetch(`/client/docker-hosting/containers/${containerId}/delete`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': '<%= typeof csrfToken !== "undefined" ? csrfToken : "" %>' }
+                });
+                const data = await response.json();
+                if (data.success) window.location.href = '/client/docker-hosting/containers';
+                else alert('Error: ' + (data.message || 'Delete failed'));
+            } catch (err) { alert('Error: ' + err.message); }
+        }
+
+        function setLogLines(lines) {
+            logLines = lines;
+            document.querySelectorAll('.btn-group .btn').forEach(b => b.classList.remove('active'));
+            event.target.classList.add('active');
+            refreshLogs();
+        }
+
+        async function refreshLogs() {
+            try {
+                const response = await fetch(`/client/docker-hosting/containers/${containerId}/logs?lines=${logLines}`);
+                const data = await response.json();
+                if (data.success) {
+                    document.getElementById('logContainer').innerHTML = data.logs.map(l => `<p class="log-line">${escapeHtml(l)}</p>`).join('');
+                }
+            } catch (err) { console.error(err); }
+        }
+
+        function downloadLogs() {
+            window.open(`/client/docker-hosting/containers/${containerId}/logs/download`, '_blank');
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>

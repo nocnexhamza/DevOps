@@ -47,6 +47,15 @@ router.get('/', (req, res) => {
     res.redirect('/admin/login');
 });
 
+// Two-Factor Authentication routes
+router.get('/verify-2fa', adminController.verify2FA);
+router.post('/verify-2fa', authLimiter, adminController.verify2FAPost);
+router.get('/settings/two-factor', isAdminAuthenticated, adminController.twoFactorSettings);
+router.get('/settings/two-factor/enable', isAdminAuthenticated, adminController.enable2FA);
+router.post('/settings/two-factor/verify', isAdminAuthenticated, adminController.verify2FASetup);
+router.post('/settings/two-factor/disable', isAdminAuthenticated, adminController.disable2FA);
+router.post('/settings/two-factor/recovery-codes', isAdminAuthenticated, adminController.regenerateRecoveryCodes);
+
 // Dashboard
 router.get('/dashboard', isAdminAuthenticated, adminController.dashboard);
 
@@ -194,6 +203,50 @@ router.post('/settings/update', isAdminAuthenticated, adminController.settingsUp
 // Activity Logs
 router.get('/logs', isAdminAuthenticated, adminController.logs);
 
+// Audit Log Export Routes
+router.get('/logs/export', isAdminAuthenticated, adminController.exportActivityLogs);
+router.get('/logs/export/ssh', isAdminAuthenticated, adminController.exportSSHLogs);
+router.get('/logs/export/ssh-commands', isAdminAuthenticated, adminController.exportSSHCommands);
+router.get('/logs/export/docker', isAdminAuthenticated, adminController.exportDockerLogs);
+router.get('/logs/export/monitoring', isAdminAuthenticated, adminController.exportMonitoringLogs);
+router.get('/logs/export/2fa', isAdminAuthenticated, adminController.export2FALogs);
+
+// ==================== SCHEDULED TASKS ====================
+router.get('/scheduled-tasks', isAdminAuthenticated, adminController.scheduledTasksList);
+router.get('/scheduled-tasks/create', isAdminAuthenticated, adminController.scheduledTasksCreate);
+router.post('/scheduled-tasks/create', isAdminAuthenticated, adminController.scheduledTasksStore);
+router.get('/scheduled-tasks/logs', isAdminAuthenticated, adminController.scheduledTasksAllLogs);
+router.get('/scheduled-tasks/:id/edit', isAdminAuthenticated, adminController.scheduledTasksEdit);
+router.post('/scheduled-tasks/:id/update', isAdminAuthenticated, adminController.scheduledTasksUpdate);
+router.post('/scheduled-tasks/:id/delete', isAdminAuthenticated, adminController.scheduledTasksDelete);
+router.post('/scheduled-tasks/:id/toggle', isAdminAuthenticated, adminController.scheduledTasksToggle);
+router.post('/scheduled-tasks/:id/run', isAdminAuthenticated, adminController.scheduledTasksRun);
+router.get('/scheduled-tasks/:id/logs', isAdminAuthenticated, adminController.scheduledTasksLogs);
+
+// ==================== SESSION MANAGEMENT ====================
+// Admin: View all active sessions
+router.get('/sessions', isAdminAuthenticated, adminController.sessionsList);
+router.post('/sessions/:id/terminate', isAdminAuthenticated, adminController.sessionsTerminate);
+router.post('/sessions/user/:userId/terminate', isAdminAuthenticated, adminController.sessionsTerminateUser);
+// User: Manage own sessions
+router.get('/settings/sessions', isAdminAuthenticated, adminController.mySessions);
+router.post('/settings/sessions/:id/terminate', isAdminAuthenticated, adminController.mySessionsTerminate);
+router.post('/settings/sessions/terminate-all', isAdminAuthenticated, adminController.mySessionsTerminateAll);
+
+// ==================== DOMAIN MANAGEMENT ====================
+router.get('/domains', isAdminAuthenticated, adminController.domainsList);
+router.get('/domains/new', isAdminAuthenticated, adminController.domainsNew);
+router.post('/domains/new', isAdminAuthenticated, adminController.domainsCreate);
+router.get('/domains/:id', isAdminAuthenticated, adminController.domainsView);
+router.get('/domains/:id/edit', isAdminAuthenticated, adminController.domainsEdit);
+router.post('/domains/:id/edit', isAdminAuthenticated, adminController.domainsUpdate);
+router.post('/domains/:id/verify', isAdminAuthenticated, adminController.domainsVerify);
+router.post('/domains/:id/delete', isAdminAuthenticated, adminController.domainsDelete);
+// DNS Records
+router.get('/domains/:id/dns', isAdminAuthenticated, adminController.domainsDns);
+router.post('/domains/:id/dns', isAdminAuthenticated, adminController.domainsDnsAdd);
+router.post('/domains/:id/dns/:recordId/delete', isAdminAuthenticated, adminController.domainsDnsDelete);
+
 // Servers
 router.get('/servers', isAdminAuthenticated, adminController.servers);
 router.get('/servers/new', isAdminAuthenticated, adminController.serverNew);
@@ -255,6 +308,176 @@ router.get('/k8s-hosting/usage', isAdminAuthenticated, adminK8sHostingController
 // OAuth Settings
 router.get('/k8s-hosting/oauth', isAdminAuthenticated, adminK8sHostingController.oauthSettings);
 router.post('/k8s-hosting/oauth/:provider', isAdminAuthenticated, adminK8sHostingController.oauthConfigure);
+
+// ==================== DOCKER HOSTING ====================
+const adminDockerHostingController = require('../controllers/admin/adminDockerHostingController');
+
+// Dashboard
+router.get('/docker-hosting', isAdminAuthenticated, adminDockerHostingController.dashboard);
+
+// Packages
+router.get('/docker-hosting/packages', isAdminAuthenticated, adminDockerHostingController.packages);
+router.get('/docker-hosting/packages/new', isAdminAuthenticated, adminDockerHostingController.packageForm);
+router.post('/docker-hosting/packages', isAdminAuthenticated, adminDockerHostingController.packageCreate);
+router.get('/docker-hosting/packages/:id/edit', isAdminAuthenticated, adminDockerHostingController.packageForm);
+router.post('/docker-hosting/packages/:id', isAdminAuthenticated, adminDockerHostingController.packageUpdate);
+router.post('/docker-hosting/packages/:id/delete', isAdminAuthenticated, adminDockerHostingController.packageDelete);
+
+// Assignments
+router.get('/docker-hosting/assignments', isAdminAuthenticated, adminDockerHostingController.assignments);
+router.get('/docker-hosting/assignments/new', isAdminAuthenticated, adminDockerHostingController.assignmentNew);
+router.post('/docker-hosting/assignments', isAdminAuthenticated, adminDockerHostingController.assignmentCreate);
+router.get('/docker-hosting/assignments/:id', isAdminAuthenticated, adminDockerHostingController.assignmentView);
+router.post('/docker-hosting/assignments/:id/provision', isAdminAuthenticated, adminDockerHostingController.assignmentProvision);
+router.post('/docker-hosting/assignments/:id/suspend', isAdminAuthenticated, adminDockerHostingController.assignmentSuspend);
+router.post('/docker-hosting/assignments/:id/reactivate', isAdminAuthenticated, adminDockerHostingController.assignmentReactivate);
+router.post('/docker-hosting/assignments/:id/delete', isAdminAuthenticated, adminDockerHostingController.assignmentDelete);
+
+// Usage Reports
+router.get('/docker-hosting/usage', isAdminAuthenticated, adminDockerHostingController.usageReport);
+
+// ==================== K8S MIGRATIONS ====================
+const migrationController = require('../controllers/admin/migrationController');
+
+router.get('/migrations', isAdminAuthenticated, migrationController.list);
+router.get('/migrations/new', isAdminAuthenticated, migrationController.create);
+router.post('/migrations', isAdminAuthenticated, migrationController.store);
+router.get('/migrations/:id', isAdminAuthenticated, migrationController.show);
+router.post('/migrations/:id/status', isAdminAuthenticated, migrationController.updateStatus);
+router.get('/migrations/:id/inventory', isAdminAuthenticated, migrationController.inventory);
+router.post('/migrations/:id/scan', isAdminAuthenticated, migrationController.scanCluster);
+router.post('/migrations/:id/compare', isAdminAuthenticated, migrationController.compareCluster);
+router.post('/migrations/:id/checklist/:taskId', isAdminAuthenticated, migrationController.updateChecklist);
+router.get('/migrations/:id/inventory/export', isAdminAuthenticated, migrationController.exportInventory);
+router.post('/migrations/:id/delete', isAdminAuthenticated, migrationController.delete);
+
+// ==================== CI/CD INTEGRATIONS ====================
+const cicdController = require('../controllers/admin/cicdController');
+
+// Dashboard
+router.get('/integrations/dashboard', isAdminAuthenticated, cicdController.dashboard);
+
+// Integration CRUD
+router.get('/integrations', isAdminAuthenticated, cicdController.list);
+router.get('/integrations/new', isAdminAuthenticated, cicdController.create);
+router.post('/integrations', isAdminAuthenticated, cicdController.store);
+router.get('/integrations/:id', isAdminAuthenticated, cicdController.show);
+router.get('/integrations/:id/edit', isAdminAuthenticated, cicdController.edit);
+router.post('/integrations/:id', isAdminAuthenticated, cicdController.update);
+router.post('/integrations/:id/delete', isAdminAuthenticated, cicdController.delete);
+
+// Integration Actions
+router.post('/integrations/:id/test', isAdminAuthenticated, cicdController.testConnection);
+router.get('/integrations/:id/projects', isAdminAuthenticated, cicdController.getProjects);
+router.get('/integrations/:id/pipelines', isAdminAuthenticated, cicdController.getPipelines);
+router.post('/integrations/:id/trigger', isAdminAuthenticated, cicdController.triggerPipeline);
+router.post('/integrations/:id/regenerate-secret', isAdminAuthenticated, cicdController.regenerateWebhookSecret);
+
+// Pipeline Details
+router.get('/integrations/:id/pipeline/:eventId', isAdminAuthenticated, cicdController.pipelineDetails);
+
+// ==================== WAR ROOM COMMAND CENTER ====================
+const warroomController = require('../controllers/admin/warroomController');
+
+// Dashboard
+router.get('/warroom', isAdminAuthenticated, warroomController.dashboard);
+
+// Sessions
+router.get('/warroom/sessions', isAdminAuthenticated, warroomController.sessions);
+router.get('/warroom/sessions/create', isAdminAuthenticated, warroomController.createSession);
+router.post('/warroom/sessions', isAdminAuthenticated, warroomController.storeSession);
+router.get('/warroom/sessions/:id', isAdminAuthenticated, warroomController.showSession);
+router.post('/warroom/sessions/:id/status', isAdminAuthenticated, warroomController.updateSessionStatus);
+router.post('/warroom/sessions/:id/timeline', isAdminAuthenticated, warroomController.addTimelineEvent);
+router.post('/warroom/sessions/:id/communicate', isAdminAuthenticated, warroomController.postCommunication);
+
+// Migration Timeline
+router.get('/warroom/timeline', isAdminAuthenticated, warroomController.migrationTimeline);
+
+// Notification Channels
+router.get('/warroom/notifications', isAdminAuthenticated, warroomController.notificationChannels);
+router.get('/warroom/notifications/create', isAdminAuthenticated, warroomController.createChannel);
+router.post('/warroom/notifications', isAdminAuthenticated, warroomController.storeChannel);
+router.post('/warroom/notifications/:id/test', isAdminAuthenticated, warroomController.testChannel);
+router.post('/warroom/notifications/:id/toggle', isAdminAuthenticated, warroomController.toggleChannel);
+router.post('/warroom/notifications/:id/delete', isAdminAuthenticated, warroomController.deleteChannel);
+
+// Approvals
+router.get('/warroom/approvals', isAdminAuthenticated, warroomController.approvals);
+router.get('/warroom/approvals/create', isAdminAuthenticated, warroomController.createApproval);
+router.post('/warroom/approvals', isAdminAuthenticated, warroomController.storeApproval);
+router.get('/warroom/approvals/:id', isAdminAuthenticated, warroomController.showApproval);
+router.post('/warroom/approvals/:id/respond', isAdminAuthenticated, warroomController.respondToApproval);
+
+// Real-time API
+router.get('/warroom/api/events', isAdminAuthenticated, warroomController.getEvents);
+router.post('/warroom/api/events/read', isAdminAuthenticated, warroomController.markEventsRead);
+router.get('/warroom/api/cluster-health', isAdminAuthenticated, warroomController.getClusterHealth);
+router.post('/warroom/api/broadcast-test', isAdminAuthenticated, warroomController.sendTestBroadcast);
+
+// ==================== K8S NAT MANAGEMENT ====================
+router.get('/k8s-nat', isAdminAuthenticated, adminController.k8sNatDashboard);
+router.get('/k8s-nat/rules', isAdminAuthenticated, adminController.k8sNatRulesList);
+router.get('/k8s-nat/rules/new', isAdminAuthenticated, adminController.k8sNatRuleNew);
+router.post('/k8s-nat/rules', isAdminAuthenticated, adminController.k8sNatRuleCreate);
+router.get('/k8s-nat/rules/:id', isAdminAuthenticated, adminController.k8sNatRuleView);
+router.get('/k8s-nat/rules/:id/edit', isAdminAuthenticated, adminController.k8sNatRuleEdit);
+router.post('/k8s-nat/rules/:id', isAdminAuthenticated, adminController.k8sNatRuleUpdate);
+router.post('/k8s-nat/rules/:id/toggle', isAdminAuthenticated, adminController.k8sNatRuleToggle);
+router.post('/k8s-nat/rules/:id/apply', isAdminAuthenticated, adminController.k8sNatRuleApply);
+router.post('/k8s-nat/rules/:id/delete', isAdminAuthenticated, adminController.k8sNatRuleDelete);
+// Port Forwards
+router.get('/k8s-nat/port-forwards', isAdminAuthenticated, adminController.k8sPortForwardsList);
+router.post('/k8s-nat/port-forwards/:id/stop', isAdminAuthenticated, adminController.k8sPortForwardStop);
+// Ingress Rules
+router.get('/k8s-nat/ingress', isAdminAuthenticated, adminController.k8sIngressRulesList);
+router.get('/k8s-nat/ingress/new', isAdminAuthenticated, adminController.k8sIngressRuleNew);
+router.post('/k8s-nat/ingress', isAdminAuthenticated, adminController.k8sIngressRuleCreate);
+// Network Policies
+router.get('/k8s-nat/network-policies', isAdminAuthenticated, adminController.k8sNetworkPoliciesList);
+// Activity Log
+router.get('/k8s-nat/activity-log', isAdminAuthenticated, adminController.k8sNatActivityLog);
+
+// ==================== SSL CERTIFICATE MANAGER ====================
+router.get('/ssl', isAdminAuthenticated, adminController.sslDashboard);
+router.get('/ssl/certificates', isAdminAuthenticated, adminController.sslCertificatesList);
+router.get('/ssl/certificates/new', isAdminAuthenticated, adminController.sslCertificateNew);
+router.post('/ssl/certificates', isAdminAuthenticated, adminController.sslCertificateCreate);
+router.get('/ssl/certificates/:id', isAdminAuthenticated, adminController.sslCertificateView);
+router.post('/ssl/certificates/:id/renew', isAdminAuthenticated, adminController.sslCertificateRenew);
+router.post('/ssl/certificates/:id/delete', isAdminAuthenticated, adminController.sslCertificateDelete);
+router.post('/ssl/check-remote', isAdminAuthenticated, adminController.sslCheckRemote);
+router.get('/ssl/expiring', isAdminAuthenticated, adminController.sslExpiringList);
+router.get('/ssl/acme-accounts', isAdminAuthenticated, adminController.sslAcmeAccounts);
+router.get('/ssl/renewal-log', isAdminAuthenticated, adminController.sslRenewalLog);
+
+// ==================== API KEY MANAGEMENT ====================
+router.get('/api-keys', isAdminAuthenticated, adminController.apiKeysDashboard);
+router.get('/api-keys/list', isAdminAuthenticated, adminController.apiKeysList);
+router.get('/api-keys/usage-logs', isAdminAuthenticated, adminController.apiUsageLogs);
+router.get('/api-keys/scopes', isAdminAuthenticated, adminController.apiScopesList);
+router.get('/api-keys/:id', isAdminAuthenticated, adminController.apiKeyView);
+router.post('/api-keys/:id/revoke', isAdminAuthenticated, adminController.apiKeyRevoke);
+router.post('/api-keys/:id/delete', isAdminAuthenticated, adminController.apiKeyDelete);
+
+// ==================== WEBHOOK MANAGEMENT ====================
+router.get('/webhooks', isAdminAuthenticated, adminController.webhooksDashboard);
+router.get('/webhooks/list', isAdminAuthenticated, adminController.webhooksList);
+router.get('/webhooks/deliveries', isAdminAuthenticated, adminController.webhookDeliveries);
+router.get('/webhooks/event-types', isAdminAuthenticated, adminController.webhookEventTypes);
+router.post('/webhooks/:id/delete', isAdminAuthenticated, adminController.webhookDelete);
+router.post('/webhooks/process-retries', isAdminAuthenticated, adminController.webhookProcessRetries);
+
+// ==================== BACKUP MANAGEMENT ====================
+router.get('/backups', isAdminAuthenticated, adminController.backupDashboard);
+router.get('/backups/list', isAdminAuthenticated, adminController.backupsList);
+router.get('/backups/schedules', isAdminAuthenticated, adminController.backupSchedules);
+router.get('/backups/storage', isAdminAuthenticated, adminController.backupStorageProviders);
+router.get('/backups/restores', isAdminAuthenticated, adminController.backupRestores);
+router.get('/backups/logs', isAdminAuthenticated, adminController.backupLogs);
+router.post('/backups/:id/delete', isAdminAuthenticated, adminController.backupDelete);
+router.post('/backups/run-retention', isAdminAuthenticated, adminController.backupRunRetention);
+router.post('/backups/schedules/:id/toggle', isAdminAuthenticated, adminController.backupToggleSchedule);
 
 module.exports = router;
 

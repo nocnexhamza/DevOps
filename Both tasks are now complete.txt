@@ -1,0 +1,575 @@
+● Both tasks are now complete. Here's a summary of the changes made:
+
+  Changes Summary
+
+  1. Fixed Docker Template Click Functionality (Client Deploy Page)
+
+  File: views/client/monitoring/deploy.ejs
+  - Changed onclick="selectTemplate(<%= template.id %>, '<%= template.name %>')" to onclick="selectTemplate(<%= template.id %>, this)" to avoid quote escaping issues
+  - Added data-template-name and data-template-icon attributes to template cards
+  - Updated selectTemplate() function to read template name from data attribute
+
+  2. Added Docker Hub Search Feature
+
+  Client Side:
+  - views/client/monitoring/deploy.ejs: Added Docker Hub search card, modal, and JavaScript functions
+  - routes/client.js: Added route /monitoring/docker-hub/search
+  - controllers/clientController.js: Added dockerHubSearch method
+
+  Admin Side:
+  - views/admin/monitoring/deployment-form.ejs: Added Docker Hub search card, modal, and JavaScript functions
+  - routes/monitoring.js: Added route /docker-hub/search
+  - controllers/monitoringController.js: Added dockerHubSearch method
+
+  How Docker Hub Search Works:
+
+  1. Click on the "Docker Hub" card (dashed border) on the deploy page
+  2. A modal opens where you can search for any Docker image
+  3. Search results show:
+    - Image name
+    - Description
+    - Star count
+    - Pull count
+    - Official badge if applicable
+  4. Click on an image to select it for deployment
+  5. For clients: Sets the custom image field
+  6. For admins: Auto-generates a basic docker-compose template
+
+  The server should be restarted to apply these changes. You can now test the template click functionality and Docker Hub search on both /client/monitoring/deploy and /admin/monitoring/deployments/create.
+
+> check the screenshot it still not workig on clieny side, docker hub option is added, i need to add an option for custom repo, 
+like sometime client use their own private repo to store the docker images which will be able to pull using token ot user name and
+ password auth, we need to add this option as well, and on admin panel when we select the deployment templates, it should auto 
+fill the forms, check the screenshot as well, on client side improve this auto form fill option if it is deploy as well 
+
+● Let me check the screenshots you mentioned and examine the current state of the files:
+
+● Read(views/client/monitoring/deploy.ejs)
+  ⎿  Read 40 lines
+
+● Search(pattern: "/home/hamza/Pictures/Screenshots/*")
+  ⎿  Found 43 files (ctrl+o to expand)
+
+● Read(~/Pictures/Screenshots/Screenshot from 2025-12-28 11-36-57.png)
+  ⎿  Read image (160.1KB)
+
+● Read(~/Pictures/Screenshots/Screenshot from 2025-12-28 11-37-17.png)
+  ⎿  Read image (174KB)
+
+● Read(~/Pictures/Screenshots/Screenshot from 2025-12-28 11-34-02.png)
+  ⎿  Read image (173.1KB)
+
+● Read(~/Pictures/Screenshots/Screenshot from 2025-12-28 11-18-54.png)
+  ⎿  Read image (158.1KB)
+
+● Read(~/Pictures/Screenshots/Screenshot from 2025-12-28 11-18-40.png)
+  ⎿  Read image (120.2KB)
+
+● Now I understand the issues. Let me create a todo list and fix them:
+
+● Read(views/client/monitoring/deploy.ejs)
+  ⎿  Read 80 lines
+
+● Let me check the full current state of the client deploy page:
+
+● Read(views/client/monitoring/deploy.ejs)
+  ⎿  Read 462 lines
+
+● I see the issue now. The screenshots are from before my changes, and there may be escaping issues. Let me completely rewrite the client deploy page to fix all issues and add the private registry feature:
+
+● Write(views/client/monitoring/deploy.ejs)
+  ⎿  Added 250 lines, removed 64 lines                                                                                         
+      60              border-radius: 10px;                                                                                     
+      61              font-weight: bold;                                                                                       
+      62          }                                                                                                            
+      63 +        .template-card.special {                                                                                     
+      64 +            border-style: dashed;                                                                                    
+      65 +            border-color: #17a2b8;                                                                                   
+      66 +        }                                                                                                            
+      67 +        .template-card.special:hover {                                                                               
+      68 +            border-color: #17a2b8;                                                                                   
+      69 +            background: rgba(23, 162, 184, 0.05);                                                                    
+      70 +        }                                                                                                            
+      71      </style>                                                                                                         
+      72  </head>                                                                                                              
+      73  <body>                                                                                                               
+     ...
+      107              <form action="/client/monitoring/deploy" method="POST" id="deployForm">                                 
+      108                  <input type="hidden" name="_csrf" value="<%= csrfToken %>">                                         
+      109                  <input type="hidden" name="template_id" id="templateId" value="">                                   
+      110 +                <input type="hidden" name="custom_docker_image" id="customDockerImage" value="">                    
+      111 +                <input type="hidden" name="registry_url" id="registryUrl" value="">                                 
+      112 +                <input type="hidden" name="registry_username" id="registryUsername" value="">                       
+      113 +                <input type="hidden" name="registry_password" id="registryPassword" value="">                       
+      114                                                                                                                      
+      115                  <div class="table-card mb-4">                                                                       
+      116                      <h5 class="mb-4"><i class="fas fa-layer-group me-2 text-info"></i>Step 1: Choose Template</h5>  
+      117                                                                                                                      
+      118 -                    <div class="row g-4">                                                                           
+      119 -                        <% templates.forEach(template => { %>                                                       
+      118 +                    <div class="row g-4" id="templateGrid">                                                         
+      119 +                        <% templates.forEach(function(template, index) { %>                                         
+      120                              <div class="col-md-3">                                                                  
+      121                                  <div class="template-card position-relative <%= template.is_featured ? 'featured' : 
+            '' %>"                                                                                                             
+      122 -                                     onclick="selectTemplate(<%= template.id %>, this)"                             
+      123 -                                     data-template-name="<%= template.name %>"                                      
+      122 +                                     data-template-id="<%= template.id %>"                                          
+      123 +                                     data-template-name="<%- template.name.replace(/"/g, '&quot;') %>"              
+      124                                       data-template-icon="<%= template.icon %>"                                      
+      125                                       id="template-<%= template.id %>">                                              
+      126                                      <i class="<%= template.icon %> text-primary"></i>                               
+      127 -                                    <h6><%= template.name %></h6>                                                   
+      127 +                                    <h6><%- template.name %></h6>                                                   
+      128                                      <small class="text-muted"><%= template.category %></small>                      
+      129                                      <p class="small mt-2 mb-0"><%= template.description ?                           
+           template.description.substring(0, 60) + '...' : '' %></p>                                                           
+      130                                  </div>                                                                              
+     ...
+      129                                                                                                                      
+      130                          <!-- Docker Hub Search Card -->                                                             
+      131                          <div class="col-md-3">                                                                      
+      132 -                            <div class="template-card position-relative" onclick="openDockerHubSearch()" style="    
+          -border-style: dashed;">                                                                                             
+      133 -                                <i class="fab fa-docker text-info" style="font-size: 3rem; margin-bottom: 15px;"    
+          -></i>                                                                                                               
+      132 +                            <div class="template-card position-relative special" id="dockerHubCard">                
+      133 +                                <i class="fab fa-docker text-info"></i>                                             
+      134                                  <h6>Docker Hub</h6>                                                                 
+      135                                  <small class="text-muted">Search & Pull</small>                                     
+      136                                  <p class="small mt-2 mb-0">Search Docker Hub for any container image</p>            
+      137                              </div>                                                                                  
+      138                          </div>                                                                                      
+      139 +                                                                                                                    
+      140 +                        <!-- Private Registry Card -->                                                              
+      141 +                        <div class="col-md-3">                                                                      
+      142 +                            <div class="template-card position-relative special" id="privateRegistryCard">          
+      143 +                                <i class="fas fa-lock text-warning"></i>                                            
+      144 +                                <h6>Private Registry</h6>                                                           
+      145 +                                <small class="text-muted">Custom Repo</small>                                       
+      146 +                                <p class="small mt-2 mb-0">Pull from private Docker registry with auth</p>          
+      147 +                            </div>                                                                                  
+      148 +                        </div>                                                                                      
+      149                      </div>                                                                                          
+      150                                                                                                                      
+      151                      <% if (templates.length === 0) { %>                                                             
+      152                          <div class="text-center py-4 text-muted">                                                   
+      153                              <i class="fas fa-cube fa-3x mb-3"></i>                                                  
+      154 -                            <p>No deployment templates available. Try searching Docker Hub!</p>                     
+      154 +                            <p>No deployment templates available. Try Docker Hub or Private Registry!</p>           
+      155                          </div>                                                                                      
+      156                      <% } %>                                                                                         
+      157                  </div>                                                                                              
+     ...
+      248                  <div class="modal-body">                                                                            
+      249                      <div class="input-group mb-4">                                                                  
+      250                          <input type="text" class="form-control form-control-lg" id="dockerHubSearch"                
+      251 -                               placeholder="Search for images (e.g., nginx, redis, mysql...)"                       
+      252 -                               onkeypress="if(event.key==='Enter'){event.preventDefault();searchDockerHub();}">     
+      253 -                        <button class="btn btn-primary btn-lg" type="button" onclick="searchDockerHub()">           
+      251 +                               placeholder="Search for images (e.g., nginx, redis, mysql...)">                      
+      252 +                        <button class="btn btn-primary btn-lg" type="button" id="dockerSearchBtn">                  
+      253                              <i class="fas fa-search me-1"></i>Search                                                
+      254                          </button>                                                                                   
+      255                      </div>                                                                                          
+     ...
+      269          </div>                                                                                                      
+      270      </div>                                                                                                          
+      271                                                                                                                      
+      272 +    <!-- Private Registry Modal -->                                                                                 
+      273 +    <div class="modal fade" id="privateRegistryModal" tabindex="-1">                                                
+      274 +        <div class="modal-dialog modal-dialog-centered">                                                            
+      275 +            <div class="modal-content">                                                                             
+      276 +                <div class="modal-header">                                                                          
+      277 +                    <h5 class="modal-title"><i class="fas fa-lock me-2 text-warning"></i>Private Registry</h5>      
+      278 +                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>                       
+      279 +                </div>                                                                                              
+      280 +                <div class="modal-body">                                                                            
+      281 +                    <div class="mb-3">                                                                              
+      282 +                        <label class="form-label">Registry URL</label>                                              
+      283 +                        <input type="text" class="form-control" id="privateRegUrl" placeholder="e.g.,               
+          +registry.example.com or ghcr.io">                                                                                   
+      284 +                        <small class="text-muted">Leave empty for Docker Hub private repos</small>                  
+      285 +                    </div>                                                                                          
+      286 +                    <div class="mb-3">                                                                              
+      287 +                        <label class="form-label">Image Name <span class="text-danger">*</span></label>             
+      288 +                        <input type="text" class="form-control" id="privateRegImage" placeholder="e.g.,             
+          +myorg/myapp:latest" required>                                                                                       
+      289 +                    </div>                                                                                          
+      290 +                    <div class="mb-3">                                                                              
+      291 +                        <label class="form-label">Authentication Method</label>                                     
+      292 +                        <select class="form-select" id="authMethod">                                                
+      293 +                            <option value="none">No Authentication</option>                                         
+      294 +                            <option value="credentials">Username & Password</option>                                
+      295 +                            <option value="token">Access Token</option>                                             
+      296 +                        </select>                                                                                   
+      297 +                    </div>                                                                                          
+      298 +                    <div id="credentialsAuth" style="display: none;">                                               
+      299 +                        <div class="mb-3">                                                                          
+      300 +                            <label class="form-label">Username</label>                                              
+      301 +                            <input type="text" class="form-control" id="privateRegUsername" placeholder="Username"> 
+      302 +                        </div>                                                                                      
+      303 +                        <div class="mb-3">                                                                          
+      304 +                            <label class="form-label">Password</label>                                              
+      305 +                            <input type="password" class="form-control" id="privateRegPassword"                     
+          +placeholder="Password">                                                                                             
+      306 +                        </div>                                                                                      
+      307 +                    </div>                                                                                          
+      308 +                    <div id="tokenAuth" style="display: none;">                                                     
+      309 +                        <div class="mb-3">                                                                          
+      310 +                            <label class="form-label">Access Token</label>                                          
+      311 +                            <input type="password" class="form-control" id="privateRegToken" placeholder="Access    
+          +token or PAT">                                                                                                      
+      312 +                            <small class="text-muted">For GitHub (ghcr.io), GitLab, or other registries</small>     
+      313 +                        </div>                                                                                      
+      314 +                    </div>                                                                                          
+      315 +                    <div class="alert alert-info small mb-0">                                                       
+      316 +                        <i class="fas fa-info-circle me-1"></i>                                                     
+      317 +                        <strong>Common registries:</strong><br>                                                     
+      318 +                        - Docker Hub: leave URL empty<br>                                                           
+      319 +                        - GitHub: ghcr.io<br>                                                                       
+      320 +                        - GitLab: registry.gitlab.com<br>                                                           
+      321 +                        - AWS ECR: [account].dkr.ecr.[region].amazonaws.com                                         
+      322 +                    </div>                                                                                          
+      323 +                </div>                                                                                              
+      324 +                <div class="modal-footer">                                                                          
+      325 +                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>         
+      326 +                    <button type="button" class="btn btn-primary" id="usePrivateRegBtn">                            
+      327 +                        <i class="fas fa-check me-1"></i>Use This Image                                             
+      328 +                    </button>                                                                                       
+      329 +                </div>                                                                                              
+      330 +            </div>                                                                                                  
+      331 +        </div>                                                                                                      
+      332 +    </div>                                                                                                          
+      333 +                                                                                                                    
+      334      <script>                                                                                                        
+      335          // Socket.io for real-time deployment updates                                                               
+      336          const socket = io();                                                                                        
+      337 -        const deploymentModal = new bootstrap.Modal(document.getElementById('deploymentModal'));                    
+      338 -        let currentDeploymentId = null;                                                                             
+      337 +        let deploymentModal, dockerHubModal, privateRegistryModal;                                                  
+      338                                                                                                                      
+      339 -        <% if (environment && environment.id) { %>                                                                  
+      340 -        socket.emit('join:environment', <%= environment.id %>);                                                     
+      339 +        document.addEventListener('DOMContentLoaded', function() {                                                  
+      340 +            deploymentModal = new bootstrap.Modal(document.getElementById('deploymentModal'));                      
+      341 +            dockerHubModal = new bootstrap.Modal(document.getElementById('dockerHubModal'));                        
+      342 +            privateRegistryModal = new bootstrap.Modal(document.getElementById('privateRegistryModal'));            
+      343                                                                                                                      
+      344 -        socket.on('deployment:status', (data) => {                                                                  
+      345 -            if (currentDeploymentId && data.deploymentId) {                                                         
+      344 +            // Template card click handlers                                                                         
+      345 +            document.querySelectorAll('.template-card[data-template-id]').forEach(card => {                         
+      346 +                card.addEventListener('click', function() {                                                         
+      347 +                    const id = this.getAttribute('data-template-id');                                               
+      348 +                    const name = this.getAttribute('data-template-name');                                           
+      349 +                    selectTemplate(id, name, this);                                                                 
+      350 +                });                                                                                                 
+      351 +            });                                                                                                     
+      352 +                                                                                                                    
+      353 +            // Docker Hub card click                                                                                
+      354 +            document.getElementById('dockerHubCard')?.addEventListener('click', function() {                        
+      355 +                dockerHubModal.show();                                                                              
+      356 +                setTimeout(() => document.getElementById('dockerHubSearch').focus(), 300);                          
+      357 +            });                                                                                                     
+      358 +                                                                                                                    
+      359 +            // Private Registry card click                                                                          
+      360 +            document.getElementById('privateRegistryCard')?.addEventListener('click', function() {                  
+      361 +                privateRegistryModal.show();                                                                        
+      362 +            });                                                                                                     
+      363 +                                                                                                                    
+      364 +            // Docker Hub search                                                                                    
+      365 +            document.getElementById('dockerSearchBtn')?.addEventListener('click', searchDockerHub);                 
+      366 +            document.getElementById('dockerHubSearch')?.addEventListener('keypress', function(e) {                  
+      367 +                if (e.key === 'Enter') {                                                                            
+      368 +                    e.preventDefault();                                                                             
+      369 +                    searchDockerHub();                                                                              
+      370 +                }                                                                                                   
+      371 +            });                                                                                                     
+      372 +                                                                                                                    
+      373 +            // Auth method change                                                                                   
+      374 +            document.getElementById('authMethod')?.addEventListener('change', function() {                          
+      375 +                document.getElementById('credentialsAuth').style.display = this.value === 'credentials' ? 'block' : 
+          + 'none';                                                                                                            
+      376 +                document.getElementById('tokenAuth').style.display = this.value === 'token' ? 'block' : 'none';     
+      377 +            });                                                                                                     
+      378 +                                                                                                                    
+      379 +            // Use private registry button                                                                          
+      380 +            document.getElementById('usePrivateRegBtn')?.addEventListener('click', usePrivateRegistry);             
+      381 +                                                                                                                    
+      382 +            // Form submission                                                                                      
+      383 +            document.getElementById('deployForm')?.addEventListener('submit', handleFormSubmit);                    
+      384 +                                                                                                                    
+      385 +            <% if (environment && environment.id) { %>                                                              
+      386 +            // Join environment room for real-time updates                                                          
+      387 +            socket.emit('join:environment', <%= environment.id %>);                                                 
+      388 +                                                                                                                    
+      389 +            socket.on('deployment:status', function(data) {                                                         
+      390                  const progressBar = document.getElementById('deploymentProgress');                                  
+      391                  const statusText = document.getElementById('deploymentStatus');                                     
+      392                  const messageText = document.getElementById('deploymentMessage');                                   
+      393                                                                                                                      
+      394 -                progressBar.style.width = data.progress + '%';                                                      
+      395 -                statusText.textContent = data.status === 'completed' ? 'Deployment Complete!' : 'Deploying...';     
+      396 -                messageText.textContent = data.message || 'Processing...';                                          
+      394 +                if (progressBar) progressBar.style.width = data.progress + '%';                                     
+      395 +                if (statusText) statusText                                                                          
+          +.textContent = data.status === 'completed' ? 'Deployment Complete!' : 'Deploying...';                               
+      396 +                if (messageText) messageText.textContent = data.message || 'Processing...';                         
+      397                                                                                                                      
+      398                  if (data.status === 'completed' || data.status === 'running') {                                     
+      399                      document.getElementById('deploymentSpinner').style.display = 'none';                            
+     ...
+      296                      document.getElementById('deploymentError').style.display = 'block';                             
+      297                      document.getElementById('deploymentErrorMessage').textContent = data.message || 'Deployment     
+           failed';                                                                                                            
+      298                  }                                                                                                   
+      299 -            }                                                                                                       
+      299 +            });                                                                                                     
+      300 +            <% } %>                                                                                                 
+      301          });                                                                                                         
+      302 -        <% } %>                                                                                                     
+      302                                                                                                                      
+      303 -        function selectTemplate(id, element) {                                                                      
+      304 -            // Get the template name from data attribute                                                            
+      305 -            const name = element.getAttribute('data-template-name');                                                
+      306 -                                                                                                                    
+      303 +        function selectTemplate(id, name, element) {                                                                
+      304              // Remove previous selection                                                                            
+      305              document.querySelectorAll('.template-card').forEach(card => {                                           
+      306                  card.classList.remove('selected');                                                                  
+      307              });                                                                                                     
+      308                                                                                                                      
+      309              // Add selection to clicked card                                                                        
+      310 -            element.classList.add('selected');                                                                      
+      310 +            if (element) element.classList.add('selected');                                                         
+      311                                                                                                                      
+      312 -            // Update hidden field and display                                                                      
+      312 +            // Update hidden fields                                                                                 
+      313              document.getElementById('templateId').value = id;                                                       
+      314              document.getElementById('selectedTemplateName').value = name;                                           
+      315 +            document.getElementById('customDockerImage').value = '';                                                
+      316 +            document.getElementById('registryUrl').value = '';                                                      
+      317 +            document.getElementById('registryUsername').value = '';                                                 
+      318 +            document.getElementById('registryPassword').value = '';                                                 
+      319                                                                                                                      
+      320              // Show config section                                                                                  
+      321              document.getElementById('configSection').style.display = 'block';                                       
+      322              document.getElementById('submitSection').style.display = 'block';                                       
+      323                                                                                                                      
+      324              // Auto-generate deployment name                                                                        
+      325 -            const slug = name.toLowerCase().replace(/[^a-z0-9]/g, '-');                                             
+      325 +            const slug = name.toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-');                         
+      326              document.getElementById('deploymentName').value = slug + '-' + Date.now().toString().slice(-6);         
+      327 -        }                                                                                                           
+      327                                                                                                                      
+      328 -        // Docker Hub Search                                                                                        
+      329 -        let dockerHubModal;                                                                                         
+      330 -                                                                                                                    
+      331 -        function openDockerHubSearch() {                                                                            
+      332 -            if (!dockerHubModal) {                                                                                  
+      333 -                dockerHubModal = new bootstrap.Modal(document.getElementById('dockerHubModal'));                    
+      334 -            }                                                                                                       
+      335 -            dockerHubModal.show();                                                                                  
+      336 -            document.getElementById('dockerHubSearch').focus();                                                     
+      328 +            // Scroll to config section                                                                             
+      329 +            document.getElementById('configSection').scrollIntoView({ behavior: 'smooth', block: 'start' });        
+      330          }                                                                                                           
+      331                                                                                                                      
+      332          async function searchDockerHub() {                                                                          
+     ...
+      349                                                                                                                      
+      350                  if (data.success && data.results && data.results.length > 0) {                                      
+      351                      resultsDiv.innerHTML = data.results.map(img => `                                                
+      352 -                        <div class="docker-image-card p-3 border rounded mb-2" style="cursor: pointer;" onclick="   
+          -selectDockerImage('${img.name}', '${img.description ? img.description.replace(/'/g, "                               
+          -\\'").substring(0, 100) : ''}')">                                                                                   
+      352 +                        <div class="docker-image-card p-3 border rounded mb-2" style="cursor: pointer;" data-image="
+          +${img.name}">                                                                                                       
+      353                              <div class="d-flex align-items-center">                                                 
+      354                                  <i class="fab fa-docker fa-2x text-info me-3"></i>                                  
+      355                                  <div class="flex-grow-1">                                                           
+      356 -                                    <h6 class="mb-0">${img.name}</h6>                                               
+      357 -                                    <small class="text-muted">${img.description ? img.description.substring(0, 80)  
+          - + '...' : 'No description'}</small>                                                                                
+      356 +                                    <h6 class="mb-0">${escapeHtml(img.name)}</h6>                                   
+      357 +                                    <small class="text-muted">${img.description ? escapeHtml(                       
+          +img.description.substring(0, 80)) + '...' : 'No description'}</small>                                               
+      358                                      <div class="mt-1">                                                              
+      359                                          <span class="badge bg-secondary"><i class="fas fa-star                      
+           me-1"></i>${img.star_count || 0}</span>                                                                             
+      360 -                                        <span class="badge bg-info"><i class="fas fa-download me-1"></i>${          
+          -img.pull_count ? (img.pull_count > 1000000 ? Math.floor(img.pull_count/1000000)                                     
+          - + 'M' : img.pull_count > 1000 ? Math.floor(img.pull_count/1000) + 'K' : img.pull_count) : '0'}</span>              
+      360 +                                        <span class="badge bg-info"><i class="fas fa-download me-1"></i>${          
+          +formatPullCount(img.pull_count)}</span>                                                                             
+      361                                          ${img.is_official ? '<span class="badge bg-success">Official</span>' : ''}  
+      362                                      </div>                                                                          
+      363                                  </div>                                                                              
+      364                              </div>                                                                                  
+      365                          </div>                                                                                      
+      366                      `).join('');                                                                                    
+      367 +                                                                                                                    
+      368 +                    // Add click handlers to results                                                                
+      369 +                    resultsDiv.querySelectorAll('.docker-image-card').forEach(card => {                             
+      370 +                        card.addEventListener('click', function() {                                                 
+      371 +                            selectDockerImage(this.getAttribute('data-image'));                                     
+      372 +                        });                                                                                         
+      373 +                    });                                                                                             
+      374                  } else {                                                                                            
+      375 -                    resultsDiv.innerHTML = '<div class="text-center py-4 text-muted"><i class="fas fa-search fa-3x  
+          -mb-3"></i><p>No images found for "' + query + '"</p></div>';                                                        
+      375 +                    resultsDiv.innerHTML = '<div class="text-center py-4 text-muted"><i class="fas fa-search fa-3x  
+          +mb-3"></i><p>No images found for "' + escapeHtml(query) + '"</p></div>';                                            
+      376                  }                                                                                                   
+      377              } catch (err) {                                                                                         
+      378                  resultsDiv.innerHTML = '<div class="text-center py-4 text-danger"><i class="fas                     
+           fa-exclamation-circle fa-3x mb-3"></i><p>Error searching Docker Hub</p></div>';                                     
+      379              }                                                                                                       
+      380          }                                                                                                           
+      381                                                                                                                      
+      382 -        function selectDockerImage(imageName, description) {                                                        
+      383 -            // Close Docker Hub modal                                                                               
+      382 +        function selectDockerImage(imageName) {                                                                     
+      383              dockerHubModal.hide();                                                                                  
+      384                                                                                                                      
+      385 -            // Set custom image mode                                                                                
+      385 +            // Clear previous selection                                                                             
+      386 +            document.querySelectorAll('.template-card').forEach(card => {                                           
+      387 +                card.classList.remove('selected');                                                                  
+      388 +            });                                                                                                     
+      389 +            document.getElementById('dockerHubCard').classList.add('selected');                                     
+      390 +                                                                                                                    
+      391 +            // Set custom image                                                                                     
+      392              document.getElementById('templateId').value = 'custom';                                                 
+      393 -            document.getElementById('selectedTemplateName').value = imageName;                                      
+      393 +            document.getElementById('selectedTemplateName').value = imageName + ' (Docker Hub)';                    
+      394 +            document.getElementById('customDockerImage').value = imageName;                                         
+      395 +            document.getElementById('registryUrl').value = '';                                                      
+      396 +            document.getElementById('registryUsername').value = '';                                                 
+      397 +            document.getElementById('registryPassword').value = '';                                                 
+      398                                                                                                                      
+      399              // Show config section                                                                                  
+      400              document.getElementById('configSection').style.display = 'block';                                       
+      401              document.getElementById('submitSection').style.display = 'block';                                       
+      402                                                                                                                      
+      403              // Auto-generate deployment name                                                                        
+      404 -            const slug = imageName.split('/').pop().toLowerCase().replace(/[^a-z0-9]/g, '-');                       
+      404 +            const slug = imageName.split('/').pop().toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-');   
+      405              document.getElementById('deploymentName').value = slug + '-' + Date.now().toString().slice(-6);         
+      406                                                                                                                      
+      407 -            // Add a hidden field for custom image                                                                  
+      408 -            let customImageInput = document.getElementById('customDockerImage');                                    
+      409 -            if (!customImageInput) {                                                                                
+      410 -                customImageInput = document.createElement('input');                                                 
+      411 -                customImageInput.type = 'hidden';                                                                   
+      412 -                customImageInput.name = 'custom_docker_image';                                                      
+      413 -                customImageInput.id = 'customDockerImage';                                                          
+      414 -                document.getElementById('deployForm').appendChild(customImageInput);                                
+      407 +            document.getElementById('configSection').scrollIntoView({ behavior: 'smooth', block: 'start' });        
+      408 +        }                                                                                                           
+      409 +                                                                                                                    
+      410 +        function usePrivateRegistry() {                                                                             
+      411 +            const registryUrl = document.getElementById('privateRegUrl').value.trim();                              
+      412 +            const imageName = document.getElementById('privateRegImage').value.trim();                              
+      413 +            const authMethod = document.getElementById('authMethod').value;                                         
+      414 +                                                                                                                    
+      415 +            if (!imageName) {                                                                                       
+      416 +                alert('Please enter an image name');                                                                
+      417 +                return;                                                                                             
+      418              }                                                                                                       
+      419 -            customImageInput.value = imageName;                                                                     
+      419                                                                                                                      
+      420 -            // Remove template card selections and highlight Docker Hub card                                        
+      420 +            let username = '';                                                                                      
+      421 +            let password = '';                                                                                      
+      422 +                                                                                                                    
+      423 +            if (authMethod === 'credentials') {                                                                     
+      424 +                username = document.getElementById('privateRegUsername').value.trim();                              
+      425 +                password = document.getElementById('privateRegPassword').value;                                     
+      426 +            } else if (authMethod === 'token') {                                                                    
+      427 +                // For token auth, use token as password with empty username                                        
+      428 +                password = document.getElementById('privateRegToken').value;                                        
+      429 +            }                                                                                                       
+      430 +                                                                                                                    
+      431 +            privateRegistryModal.hide();                                                                            
+      432 +                                                                                                                    
+      433 +            // Clear previous selection                                                                             
+      434              document.querySelectorAll('.template-card').forEach(card => {                                           
+      435                  card.classList.remove('selected');                                                                  
+      436              });                                                                                                     
+      437 +            document.getElementById('privateRegistryCard').classList.add('selected');                               
+      438 +                                                                                                                    
+      439 +            // Build full image path                                                                                
+      440 +            const fullImage = registryUrl ? registryUrl + '/' + imageName : imageName;                              
+      441 +                                                                                                                    
+      442 +            // Set form values                                                                                      
+      443 +            document.getElementById('templateId').value = 'custom';                                                 
+      444 +            document.getElementById('selectedTemplateName').value = fullImage + ' (Private Registry)';              
+      445 +            document.getElementById('customDockerImage').value = fullImage;                                         
+      446 +            document.getElementById('registryUrl').value = registryUrl;                                             
+      447 +            document.getElementById('registryUsername').value = username;                                           
+      448 +            document.getElementById('registryPassword').value = password;                                           
+      449 +                                                                                                                    
+      450 +            // Show config section                                                                                  
+      451 +            document.getElementById('configSection').style.display = 'block';                                       
+      452 +            document.getElementById('submitSection').style.display = 'block';                                       
+      453 +                                                                                                                    
+      454 +            // Auto-generate deployment name                                                                        
+      455 +            const slug = imageName.split(':')[0].split('/').pop().toLowerCase().replace(/[^a-z0-9]/g,               
+          +'-').replace(/-+/g, '-');                                                                                           
+      456 +            document.getElementById('deploymentName').value = slug + '-' + Date.now().toString().slice(-6);         
+      457 +                                                                                                                    
+      458 +            document.getElementById('configSection').scrollIntoView({ behavior: 'smooth', block: 'start' });        
+      459          }                                                                                                           
+      460                                                                                                                      
+      461          function addEnvVar() {                                                                                      
+     ...
+      425              container.appendChild(row);                                                                             
+      426          }                                                                                                           
+      427                                                                                                                      
+      428 -        // Form submission with loading modal                                                                       
+      429 -        document.getElementById('deployForm')?.addEventListener('submit', function(e) {                             
+      428 +        function handleFormSubmit(e) {                                                                              
+      429              const templateId = document.getElementById('templateId').value;                                         
+      430              const deploymentName = document.getElementById('deploymentName').value;                                 
+      431                                                                                                                      
+     ...
+      445              // Show deployment modal                                                                                
+      446              deploymentModal.show();                                                                                 
+      447                                                                                                                      
+      448 -            // Simulate progress (actual progress would come from socket)                                           
+      448 +            // Simulate progress                                                                                    
+      449              let progress = 0;                                                                                       
+      450              const progressInterval = setInterval(() => {                                                            
+      451                  progress += Math.random() * 15;                                                                     
+     ...
+      453                  document.getElementById('deploymentProgress').style.width = progress + '%';                         
+      454              }, 500);                                                                                                
+      455                                                                                                                      
+      456 -            // Clear interval after 10 seconds (form will submit and redirect)                                      
+      456              setTimeout(() => clearInterval(progressInterval), 10000);                                               
+      457 -        });                                                                                                         
+      457 +        }                                                                                                           
+      458 +                                                                                                                    
+      459 +        function escapeHtml(text) {                                                                                 
+      460 +            const div = document.createElement('div');                                                              
+      461 +            div.textContent = text;                                                                                 
+      462 +            return div.innerHTML;                                                                                   
+      463 +        }                                                                                                           
+      464 +                                                                                                                    
+      465 +        function formatPullCount(count) {                                                                           
+      466 +            if (!count) return '0';                                                                                 
+      467 +            if (count > 1000000000) return Math.floor(count/1000000000) + 'B';                                      
+      468 +            if (count > 1000000) return Math.floor(count/1000000) + 'M';                                            
+      469 +            if (count > 1000) return Math.floor(count/1000) + 'K';                                                  
+      470 +            return count;                                                                                           
+      471 +        }                                                                                                           
+      472      </script>                                                                                                       
+      473  </body>                                                                                                             
+      474  </html>                                                                                                             
+
+● Now let me update the todo and fix the admin panel deployment form:
+  ⎿  You've hit your limit · resets Jan 1, 2026, 2pm (Asia/Karachi)
+     Opening your options…
+

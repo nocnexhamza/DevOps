@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Code0.space Admin</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/admin.css">
+    <style>
+        .content-card { background: white; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); overflow: hidden; }
+        .status-badge { font-size: 11px; padding: 4px 10px; border-radius: 15px; }
+        .status-success { background: #d4edda; color: #155724; }
+        .status-failed { background: #f8d7da; color: #721c24; }
+        .status-pending { background: #fff3cd; color: #856404; }
+        .status-retrying { background: #cce5ff; color: #004085; }
+    </style>
+</head>
+<body>
+    <div class="admin-wrapper">
+        <%- include('../partials/admin-sidebar') %>
+
+        <div class="admin-content">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div>
+                    <nav aria-label="breadcrumb">
+                        <ol class="breadcrumb mb-1">
+                            <li class="breadcrumb-item"><a href="/admin/webhooks">Webhooks</a></li>
+                            <li class="breadcrumb-item active">Deliveries</li>
+                        </ol>
+                    </nav>
+                    <h4 class="mb-0">Webhook Deliveries</h4>
+                </div>
+                <button type="button" class="btn btn-outline-primary" id="processRetries">
+                    <i class="fas fa-redo me-2"></i>Process Retries
+                </button>
+            </div>
+
+            <% if (typeof messages !== 'undefined') { %>
+                <% if (messages.success && messages.success.length) { %>
+                    <div class="alert alert-success alert-dismissible fade show">
+                        <%= messages.success %>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                <% } %>
+            <% } %>
+
+            <div class="content-card">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>ID</th>
+                                <th>Event</th>
+                                <th>Webhook</th>
+                                <th>User</th>
+                                <th>Status</th>
+                                <th>Response</th>
+                                <th>Attempt</th>
+                                <th>Time</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <% if (deliveries && deliveries.length > 0) { %>
+                                <% deliveries.forEach(delivery => { %>
+                                    <tr>
+                                        <td><code>#<%= delivery.id %></code></td>
+                                        <td><code class="small"><%= delivery.event_type %></code></td>
+                                        <td>
+                                            <strong><%= delivery.webhook_name %></strong>
+                                            <br><small class="text-muted"><%= delivery.webhook_url.substring(0, 30) %>...</small>
+                                        </td>
+                                        <td><small><%= delivery.user_email %></small></td>
+                                        <td>
+                                            <% if (delivery.status === 'success') { %>
+                                                <span class="status-badge status-success">Success</span>
+                                            <% } else if (delivery.status === 'failed') { %>
+                                                <span class="status-badge status-failed">Failed</span>
+                                            <% } else if (delivery.status === 'retrying') { %>
+                                                <span class="status-badge status-retrying">Retrying</span>
+                                            <% } else { %>
+                                                <span class="status-badge status-pending">Pending</span>
+                                            <% } %>
+                                        </td>
+                                        <td>
+                                            <% if (delivery.response_status) { %>
+                                                <span class="badge <%= delivery.response_status >= 200 && delivery.response_status < 300 ? 'bg-success' : 'bg-danger' %>">
+                                                    <%= delivery.response_status %>
+                                                </span>
+                                                <% if (delivery.response_time_ms) { %>
+                                                    <small class="text-muted ms-1"><%= delivery.response_time_ms %>ms</small>
+                                                <% } %>
+                                            <% } else if (delivery.error_message) { %>
+                                                <small class="text-danger" title="<%= delivery.error_message %>">
+                                                    <%= delivery.error_message.substring(0, 30) %>...
+                                                </small>
+                                            <% } else { %>
+                                                <span class="text-muted">-</span>
+                                            <% } %>
+                                        </td>
+                                        <td>
+                                            <span class="badge bg-light text-dark"><%= delivery.attempt_number %></span>
+                                        </td>
+                                        <td><small><%= new Date(delivery.created_at).toLocaleString() %></small></td>
+                                    </tr>
+                                <% }); %>
+                            <% } else { %>
+                                <tr>
+                                    <td colspan="8" class="text-center text-muted py-4">
+                                        <i class="fas fa-paper-plane fa-2x mb-2 d-block"></i>
+                                        No deliveries found
+                                    </td>
+                                </tr>
+                            <% } %>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        document.getElementById('processRetries').addEventListener('click', async function() {
+            this.disabled = true;
+            this.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Processing...';
+
+            try {
+                const res = await fetch('/admin/webhooks/process-retries', { method: 'POST' });
+                const data = await res.json();
+
+                if (data.success) {
+                    alert(`Processed ${data.processed} pending retries`);
+                    location.reload();
+                } else {
+                    alert('Error processing retries');
+                }
+            } catch (e) {
+                alert('Error processing retries');
+            }
+
+            this.disabled = false;
+            this.innerHTML = '<i class="fas fa-redo me-2"></i>Process Retries';
+        });
+    </script>
+</body>
+</html>

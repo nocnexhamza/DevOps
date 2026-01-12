@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>War Room - Admin Panel</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+<%- include("../../partials/admin-sidebar") %>
+
+<div class="main-content">
+    <div class="container-fluid py-4">
+        <!-- Header -->
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb mb-0">
+                        <li class="breadcrumb-item"><a href="/admin/warroom">War Room</a></li>
+                        <li class="breadcrumb-item active">Approval Requests</li>
+                    </ol>
+                </nav>
+                <h1 class="h3 mt-2">Approval Requests</h1>
+                <p class="text-muted">Manage approval workflows for critical operations</p>
+            </div>
+            <a href="/admin/warroom/approvals/create" class="btn btn-primary">
+                <i class="fas fa-plus me-1"></i> Request Approval
+            </a>
+        </div>
+
+        <!-- Filters -->
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body">
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="/admin/warroom/approvals?status=pending"
+                       class="btn btn-<%= currentStatus === 'pending' ? 'warning' : 'outline-warning' %>">
+                        <i class="fas fa-clock me-1"></i> Pending
+                    </a>
+                    <a href="/admin/warroom/approvals?status=approved"
+                       class="btn btn-<%= currentStatus === 'approved' ? 'success' : 'outline-success' %>">
+                        <i class="fas fa-check me-1"></i> Approved
+                    </a>
+                    <a href="/admin/warroom/approvals?status=rejected"
+                       class="btn btn-<%= currentStatus === 'rejected' ? 'danger' : 'outline-danger' %>">
+                        <i class="fas fa-times me-1"></i> Rejected
+                    </a>
+                    <a href="/admin/warroom/approvals?status=expired"
+                       class="btn btn-<%= currentStatus === 'expired' ? 'secondary' : 'outline-secondary' %>">
+                        <i class="fas fa-hourglass-end me-1"></i> Expired
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Approvals List -->
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-0">
+                <% if (approvals.length === 0) { %>
+                <div class="p-5 text-center text-muted">
+                    <i class="fas fa-clipboard-check fa-4x mb-3 opacity-25"></i>
+                    <h5>No Approval Requests</h5>
+                    <p>No <%= currentStatus %> approval requests found.</p>
+                    <a href="/admin/warroom/approvals/create" class="btn btn-primary">Create Request</a>
+                </div>
+                <% } else { %>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="bg-light">
+                            <tr>
+                                <th>Request</th>
+                                <th>Workflow</th>
+                                <th>Urgency</th>
+                                <th>Requested By</th>
+                                <th>Session</th>
+                                <th>Age</th>
+                                <th>Responses</th>
+                                <th width="150">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <% approvals.forEach(approval => { %>
+                            <tr>
+                                <td>
+                                    <a href="/admin/warroom/approvals/<%= approval.id %>" class="text-decoration-none">
+                                        <strong><%= approval.title %></strong>
+                                    </a>
+                                    <% if (approval.description) { %>
+                                    <br><small class="text-muted"><%= approval.description.substring(0, 50) %>...</small>
+                                    <% } %>
+                                </td>
+                                <td>
+                                    <span class="badge bg-secondary"><%= approval.workflow_name %></span>
+                                </td>
+                                <td>
+                                    <span class="badge
+                                        <%= approval.urgency === 'critical' ? 'bg-danger' :
+                                            approval.urgency === 'high' ? 'bg-warning' :
+                                            approval.urgency === 'normal' ? 'bg-info' : 'bg-secondary' %>">
+                                        <%= approval.urgency %>
+                                    </span>
+                                </td>
+                                <td><%= approval.requester_name %></td>
+                                <td>
+                                    <% if (approval.session_name) { %>
+                                    <a href="/admin/warroom/sessions/<%= approval.session_id %>"><%= approval.session_name %></a>
+                                    <% } else { %>
+                                    <span class="text-muted">-</span>
+                                    <% } %>
+                                </td>
+                                <td>
+                                    <% if (approval.hours_pending !== null) { %>
+                                    <span class="<%= approval.hours_pending > 24 ? 'text-danger' : '' %>">
+                                        <%= approval.hours_pending %>h
+                                    </span>
+                                    <% } %>
+                                </td>
+                                <td>
+                                    <span class="badge bg-light text-dark"><%= approval.response_count || 0 %> responses</span>
+                                </td>
+                                <td>
+                                    <a href="/admin/warroom/approvals/<%= approval.id %>" class="btn btn-sm btn-outline-primary me-1">
+                                        <i class="fas fa-eye"></i>
+                                    </a>
+                                    <% if (currentStatus === 'pending') { %>
+                                    <button class="btn btn-sm btn-success me-1" onclick="quickApprove(<%= approval.id %>)">
+                                        <i class="fas fa-check"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-danger" onclick="quickReject(<%= approval.id %>)">
+                                        <i class="fas fa-times"></i>
+                                    </button>
+                                    <% } %>
+                                </td>
+                            </tr>
+                            <% }) %>
+                        </tbody>
+                    </table>
+                </div>
+                <% } %>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const csrfToken = '<%= csrfToken %>';
+
+function quickApprove(id) {
+    if (confirm('Approve this request?')) {
+        submitResponse(id, 'approved');
+    }
+}
+
+function quickReject(id) {
+    if (confirm('Reject this request?')) {
+        submitResponse(id, 'rejected');
+    }
+}
+
+function submitResponse(id, decision) {
+    fetch(`/admin/warroom/approvals/${id}/respond`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-Token': csrfToken
+        },
+        body: JSON.stringify({ decision })
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.success) {
+            location.reload();
+        } else {
+            alert('Error: ' + data.error);
+        }
+    })
+    .catch(err => alert('Error submitting response'));
+}
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

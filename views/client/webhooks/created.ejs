@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Code0.space</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/client.css">
+    <style>
+        .content-card { background: white; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); overflow: hidden; }
+        .secret-display { background: #1e1e1e; color: #00ff00; font-family: 'Courier New', monospace; padding: 20px; border-radius: 8px; word-break: break-all; font-size: 14px; position: relative; }
+        .copy-btn { position: absolute; top: 10px; right: 10px; }
+        .success-icon { font-size: 60px; color: #28a745; }
+    </style>
+</head>
+<body>
+    <div class="client-wrapper">
+        <%- include('../partials/client-sidebar') %>
+
+        <div class="client-content">
+            <div class="row justify-content-center">
+                <div class="col-lg-8">
+                    <div class="content-card text-center p-5">
+                        <div class="success-icon mb-4">
+                            <i class="fas fa-check-circle"></i>
+                        </div>
+                        <h3 class="mb-2">Webhook Created Successfully!</h3>
+                        <p class="text-muted mb-4">Your webhook "<strong><%= webhookName %></strong>" is now active.</p>
+
+                        <div class="alert alert-danger mb-4">
+                            <i class="fas fa-exclamation-triangle me-2"></i>
+                            <strong>Important:</strong> This is the only time you will see the signing secret. Copy it now and store it securely.
+                        </div>
+
+                        <div class="mb-4 text-start">
+                            <label class="form-label"><strong>Signing Secret:</strong></label>
+                            <div class="secret-display" id="secretDisplay">
+                                <%= secret %>
+                                <button type="button" class="btn btn-sm btn-light copy-btn" onclick="copySecret()" title="Copy to clipboard">
+                                    <i class="fas fa-copy"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="d-flex gap-3 justify-content-center mb-4">
+                            <button type="button" class="btn btn-primary" onclick="copySecret()">
+                                <i class="fas fa-copy me-2"></i>Copy Secret
+                            </button>
+                        </div>
+
+                        <div class="bg-light p-4 rounded text-start mb-4">
+                            <h6 class="mb-3">Verifying Webhook Signatures</h6>
+                            <p class="text-muted small mb-2">Each webhook request includes an <code>X-Webhook-Signature</code> header. Verify it like this:</p>
+                            <pre class="bg-dark text-light p-3 rounded mb-0"><code>const crypto = require('crypto');
+
+function verifySignature(payload, signature, secret) {
+    const expected = 'sha256=' + crypto
+        .createHmac('sha256', secret)
+        .update(JSON.stringify(payload))
+        .digest('hex');
+    return signature === expected;
+}</code></pre>
+                        </div>
+
+                        <div class="d-flex gap-3 justify-content-center">
+                            <a href="/client/webhooks/<%= webhookId %>" class="btn btn-outline-primary">
+                                <i class="fas fa-eye me-2"></i>View Webhook
+                            </a>
+                            <a href="/client/webhooks" class="btn btn-success">
+                                <i class="fas fa-check me-2"></i>Done
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const secret = '<%= secret %>';
+
+        function copySecret() {
+            navigator.clipboard.writeText(secret).then(() => {
+                const btn = event.target.closest('button');
+                const originalHtml = btn.innerHTML;
+                btn.innerHTML = '<i class="fas fa-check me-2"></i>Copied!';
+                btn.classList.remove('btn-primary', 'btn-light');
+                btn.classList.add('btn-success');
+                setTimeout(() => {
+                    btn.innerHTML = originalHtml;
+                    btn.classList.remove('btn-success');
+                    btn.classList.add('btn-primary');
+                }, 2000);
+            }).catch(err => {
+                alert('Failed to copy. Please select and copy manually.');
+            });
+        }
+
+        // Warn before leaving
+        window.addEventListener('beforeunload', function(e) {
+            e.preventDefault();
+            e.returnValue = 'Have you copied your webhook secret? You won\'t be able to see it again!';
+            return e.returnValue;
+        });
+    </script>
+</body>
+</html>

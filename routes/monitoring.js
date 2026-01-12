@@ -41,6 +41,13 @@ router.post('/containers/:id/action', isAdminAuthenticated, monitoringController
 router.get('/containers/:id/logs', isAdminAuthenticated, monitoringController.containerLogs);
 router.get('/containers/:id/stats', isAdminAuthenticated, monitoringController.containerStats);
 
+// SSH Docker Hosts - Scan and Terminal
+router.get('/docker-hosts/scan', isAdminAuthenticated, monitoringController.scanDockerHosts);
+router.get('/docker-hosts/:serverId/check', isAdminAuthenticated, monitoringController.checkServerDocker);
+router.get('/docker-hosts/:serverId/containers/:containerId/logs', isAdminAuthenticated, monitoringController.sshContainerLogs);
+router.get('/docker-hosts/:serverId/containers/:containerId/stats', isAdminAuthenticated, monitoringController.sshContainerStats);
+router.get('/docker-hosts/:serverId/containers/:containerId/terminal', isAdminAuthenticated, monitoringController.dockerTerminal);
+
 // Templates
 router.get('/templates', isAdminAuthenticated, monitoringController.templatesIndex);
 router.get('/templates/create', isAdminAuthenticated, monitoringController.templateCreate);

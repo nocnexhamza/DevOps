@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Code0.space Admin</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/admin.css">
+    <style>
+        .detail-card { background: white; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); }
+        .status-badge { font-size: 12px; padding: 5px 12px; border-radius: 15px; }
+        .status-verified { background: #d4edda; color: #155724; }
+        .status-pending { background: #fff3cd; color: #856404; }
+        .verification-step { padding: 10px 15px; background: #f8f9fa; border-radius: 8px; margin-bottom: 10px; }
+        .verification-step code { background: #e9ecef; padding: 2px 6px; border-radius: 4px; }
+    </style>
+</head>
+<body>
+    <div class="admin-wrapper">
+        <%- include('../partials/admin-sidebar') %>
+
+        <div class="admin-content">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div>
+                    <h4 class="mb-1"><%= domain.domain_name %></h4>
+                    <p class="text-muted mb-0">
+                        <a href="/admin/domains" class="text-decoration-none">Domains</a>
+                        <i class="fas fa-chevron-right mx-2 small"></i>
+                        <%= domain.domain_name %>
+                    </p>
+                </div>
+                <div>
+                    <a href="/admin/domains/<%= domain.id %>/dns" class="btn btn-outline-info me-2">
+                        <i class="fas fa-server me-1"></i>DNS Records
+                    </a>
+                    <a href="/admin/domains/<%= domain.id %>/edit" class="btn btn-outline-primary">
+                        <i class="fas fa-edit me-1"></i>Edit
+                    </a>
+                </div>
+            </div>
+
+            <% if (typeof messages !== 'undefined') { %>
+                <% if (messages.success && messages.success.length) { %>
+                    <div class="alert alert-success alert-dismissible fade show">
+                        <%= messages.success %>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                <% } %>
+                <% if (messages.error && messages.error.length) { %>
+                    <div class="alert alert-danger alert-dismissible fade show">
+                        <%= messages.error %>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                <% } %>
+            <% } %>
+
+            <div class="row">
+                <div class="col-lg-8">
+                    <!-- Domain Details -->
+                    <div class="detail-card mb-4">
+                        <div class="p-4">
+                            <div class="d-flex justify-content-between align-items-start mb-4">
+                                <div>
+                                    <h5 class="mb-1">
+                                        <i class="fas fa-globe me-2 text-primary"></i><%= domain.domain_name %>
+                                    </h5>
+                                    <span class="status-badge status-<%= domain.status %>">
+                                        <%= domain.status.charAt(0).toUpperCase() + domain.status.slice(1) %>
+                                    </span>
+                                </div>
+                                <div class="text-end">
+                                    <% if (domain.ssl_enabled) { %>
+                                        <span class="badge bg-success"><i class="fas fa-lock me-1"></i>SSL Active</span>
+                                    <% } else { %>
+                                        <span class="badge bg-secondary"><i class="fas fa-unlock me-1"></i>No SSL</span>
+                                    <% } %>
+                                </div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <table class="table table-borderless table-sm">
+                                        <tr>
+                                            <td class="text-muted" style="width: 140px;">DNS Provider</td>
+                                            <td><strong class="text-capitalize"><%= domain.dns_provider || 'Manual' %></strong></td>
+                                        </tr>
+                                        <tr>
+                                            <td class="text-muted">Registrar</td>
+                                            <td><strong><%= domain.registrar || 'Not specified' %></strong></td>
+                                        </tr>
+                                        <tr>
+                                            <td class="text-muted">Registration Date</td>
+                                            <td><strong><%= domain.registration_date ? new Date(domain.registration_date).toLocaleDateString() : 'N/A' %></strong></td>
+                                        </tr>
+                                        <tr>
+                                            <td class="text-muted">Expiry Date</td>
+                                            <td>
+                                                <strong>
+                                                    <% if (domain.expiry_date) { %>
+                                                        <% const expiryDate = new Date(domain.expiry_date);
+                                                           const daysUntil = Math.ceil((expiryDate - new Date()) / (1000*60*60*24)); %>
+                                                        <%= expiryDate.toLocaleDateString() %>
+                                                        <% if (daysUntil < 30 && daysUntil > 0) { %>
+                                                            <span class="text-danger">(<%= daysUntil %> days left)</span>
+                                                        <% } %>
+                                                    <% } else { %>
+                                                        N/A
+                                                    <% } %>
+                                                </strong>
+                                            </td>
+                                        </tr>
+                                    </table>
+                                </div>
+                                <div class="col-md-6">
+                                    <table class="table table-borderless table-sm">
+                                        <tr>
+                                            <td class="text-muted" style="width: 140px;">Added</td>
+                                            <td><strong><%= new Date(domain.created_at).toLocaleString() %></strong></td>
+                                        </tr>
+                                        <tr>
+                                            <td class="text-muted">Verified At</td>
+                                            <td><strong><%= domain.verified_at ? new Date(domain.verified_at).toLocaleString() : 'Not verified' %></strong></td>
+                                        </tr>
+                                        <tr>
+                                            <td class="text-muted">Linked To</td>
+                                            <td>
+                                                <strong>
+                                                    <% if (domain.linked_to_type) { %>
+                                                        <%= domain.linked_to_type %> #<%= domain.linked_to_id %>
+                                                    <% } else { %>
+                                                        Not linked
+                                                    <% } %>
+                                                </strong>
+                                            </td>
+                                        </tr>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- DNS Records Summary -->
+                    <div class="detail-card">
+                        <div class="p-4">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <h6 class="mb-0"><i class="fas fa-server me-2"></i>DNS Records</h6>
+                                <a href="/admin/domains/<%= domain.id %>/dns" class="btn btn-sm btn-outline-primary">Manage</a>
+                            </div>
+
+                            <% if (dnsRecords.length === 0) { %>
+                                <div class="text-center py-4 text-muted">
+                                    <i class="fas fa-database fa-2x mb-2"></i>
+                                    <p class="mb-0">No DNS records configured</p>
+                                </div>
+                            <% } else { %>
+                                <div class="table-responsive">
+                                    <table class="table table-sm mb-0">
+                                        <thead>
+                                            <tr>
+                                                <th>Type</th>
+                                                <th>Name</th>
+                                                <th>Content</th>
+                                                <th>TTL</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <% dnsRecords.slice(0, 5).forEach(record => { %>
+                                                <tr>
+                                                    <td><span class="badge bg-secondary"><%= record.record_type %></span></td>
+                                                    <td><code><%= record.name %></code></td>
+                                                    <td class="text-truncate" style="max-width: 200px;"><%= record.content %></td>
+                                                    <td><%= record.ttl %></td>
+                                                </tr>
+                                            <% }); %>
+                                        </tbody>
+                                    </table>
+                                    <% if (dnsRecords.length > 5) { %>
+                                        <div class="text-center mt-2">
+                                            <a href="/admin/domains/<%= domain.id %>/dns" class="small">View all <%= dnsRecords.length %> records</a>
+                                        </div>
+                                    <% } %>
+                                </div>
+                            <% } %>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-lg-4">
+                    <!-- Verification -->
+                    <% if (domain.status !== 'verified') { %>
+                        <div class="detail-card mb-4">
+                            <div class="p-4">
+                                <h6><i class="fas fa-shield-alt me-2 text-warning"></i>Domain Verification</h6>
+                                <hr>
+                                <p class="small text-muted mb-3"><%= instructions.title %></p>
+
+                                <% instructions.steps.forEach((step, index) => { %>
+                                    <div class="verification-step">
+                                        <small><strong><%= index + 1 %>.</strong> <%- step %></small>
+                                    </div>
+                                <% }); %>
+
+                                <button class="btn btn-success w-100 mt-3" onclick="verifyDomain()">
+                                    <i class="fas fa-check-circle me-2"></i>Verify Domain
+                                </button>
+                                <div id="verifyResult" class="mt-3"></div>
+                            </div>
+                        </div>
+                    <% } else { %>
+                        <div class="detail-card mb-4">
+                            <div class="p-4 text-center">
+                                <i class="fas fa-check-circle fa-3x text-success mb-3"></i>
+                                <h6>Domain Verified</h6>
+                                <p class="small text-muted mb-0">
+                                    Verified on <%= new Date(domain.verified_at).toLocaleDateString() %>
+                                </p>
+                            </div>
+                        </div>
+                    <% } %>
+
+                    <!-- Quick Actions -->
+                    <div class="detail-card">
+                        <div class="p-4">
+                            <h6><i class="fas fa-bolt me-2"></i>Quick Actions</h6>
+                            <hr>
+                            <div class="d-grid gap-2">
+                                <a href="/admin/domains/<%= domain.id %>/dns" class="btn btn-outline-primary btn-sm">
+                                    <i class="fas fa-server me-2"></i>Manage DNS
+                                </a>
+                                <a href="/admin/domains/<%= domain.id %>/edit" class="btn btn-outline-secondary btn-sm">
+                                    <i class="fas fa-edit me-2"></i>Edit Domain
+                                </a>
+                                <button class="btn btn-outline-danger btn-sm" onclick="deleteDomain()">
+                                    <i class="fas fa-trash me-2"></i>Delete Domain
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function verifyDomain() {
+            const resultDiv = document.getElementById('verifyResult');
+            resultDiv.innerHTML = '<div class="alert alert-info"><i class="fas fa-spinner fa-spin me-2"></i>Verifying...</div>';
+
+            fetch('/admin/domains/<%= domain.id %>/verify', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' }
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    resultDiv.innerHTML = '<div class="alert alert-success"><i class="fas fa-check me-2"></i>' + data.message + '</div>';
+                    setTimeout(() => location.reload(), 1500);
+                } else {
+                    resultDiv.innerHTML = '<div class="alert alert-danger"><i class="fas fa-times me-2"></i>' + data.message + '<br><small>' + (data.details || '') + '</small></div>';
+                }
+            })
+            .catch(() => {
+                resultDiv.innerHTML = '<div class="alert alert-danger">Verification failed. Please try again.</div>';
+            });
+        }
+
+        function deleteDomain() {
+            if (confirm('Delete this domain? This action cannot be undone.')) {
+                const form = document.createElement('form');
+                form.method = 'POST';
+                form.action = '/admin/domains/<%= domain.id %>/delete';
+                document.body.appendChild(form);
+                form.submit();
+            }
+        }
+    </script>
+</body>
+</html>

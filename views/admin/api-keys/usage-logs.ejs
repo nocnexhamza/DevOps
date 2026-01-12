@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Code0.space Admin</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/admin.css">
+    <style>
+        .content-card { background: white; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); overflow: hidden; }
+        .method-badge { font-size: 10px; padding: 2px 6px; border-radius: 3px; font-weight: 600; }
+    </style>
+</head>
+<body>
+    <div class="admin-wrapper">
+        <%- include('../partials/admin-sidebar') %>
+
+        <div class="admin-content">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div>
+                    <nav aria-label="breadcrumb">
+                        <ol class="breadcrumb mb-1">
+                            <li class="breadcrumb-item"><a href="/admin/api-keys">API Keys</a></li>
+                            <li class="breadcrumb-item active">Usage Logs</li>
+                        </ol>
+                    </nav>
+                    <h4 class="mb-0">API Usage Logs</h4>
+                </div>
+            </div>
+
+            <% if (typeof messages !== 'undefined') { %>
+                <% if (messages.success && messages.success.length) { %>
+                    <div class="alert alert-success alert-dismissible fade show">
+                        <%= messages.success %>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                <% } %>
+            <% } %>
+
+            <div class="content-card">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Method</th>
+                                <th>Endpoint</th>
+                                <th>Key</th>
+                                <th>User</th>
+                                <th>IP Address</th>
+                                <th>Status</th>
+                                <th>Response Time</th>
+                                <th>Timestamp</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <% if (logs && logs.length > 0) { %>
+                                <% logs.forEach(log => { %>
+                                    <tr>
+                                        <td>
+                                            <% if (log.method === 'GET') { %>
+                                                <span class="method-badge bg-success text-white">GET</span>
+                                            <% } else if (log.method === 'POST') { %>
+                                                <span class="method-badge bg-primary text-white">POST</span>
+                                            <% } else if (log.method === 'PUT') { %>
+                                                <span class="method-badge bg-warning text-dark">PUT</span>
+                                            <% } else if (log.method === 'PATCH') { %>
+                                                <span class="method-badge bg-info text-white">PATCH</span>
+                                            <% } else if (log.method === 'DELETE') { %>
+                                                <span class="method-badge bg-danger text-white">DELETE</span>
+                                            <% } else { %>
+                                                <span class="method-badge bg-secondary text-white"><%= log.method %></span>
+                                            <% } %>
+                                        </td>
+                                        <td><code class="small"><%= log.endpoint %></code></td>
+                                        <td>
+                                            <a href="/admin/api-keys/<%= log.api_key_id %>">
+                                                <code><%= log.key_prefix %></code>
+                                            </a>
+                                            <br><small class="text-muted"><%= log.key_name %></small>
+                                        </td>
+                                        <td><small><%= log.user_email %></small></td>
+                                        <td><small><%= log.ip_address || '-' %></small></td>
+                                        <td>
+                                            <% if (log.response_status >= 200 && log.response_status < 300) { %>
+                                                <span class="badge bg-success"><%= log.response_status %></span>
+                                            <% } else if (log.response_status >= 400 && log.response_status < 500) { %>
+                                                <span class="badge bg-warning text-dark"><%= log.response_status %></span>
+                                            <% } else if (log.response_status >= 500) { %>
+                                                <span class="badge bg-danger"><%= log.response_status %></span>
+                                            <% } else { %>
+                                                <span class="badge bg-secondary"><%= log.response_status || '-' %></span>
+                                            <% } %>
+                                        </td>
+                                        <td>
+                                            <% if (log.response_time_ms) { %>
+                                                <% if (log.response_time_ms < 100) { %>
+                                                    <span class="text-success"><%= log.response_time_ms %> ms</span>
+                                                <% } else if (log.response_time_ms < 500) { %>
+                                                    <span class="text-warning"><%= log.response_time_ms %> ms</span>
+                                                <% } else { %>
+                                                    <span class="text-danger"><%= log.response_time_ms %> ms</span>
+                                                <% } %>
+                                            <% } else { %>
+                                                <span class="text-muted">-</span>
+                                            <% } %>
+                                        </td>
+                                        <td><small><%= new Date(log.created_at).toLocaleString() %></small></td>
+                                    </tr>
+                                <% }); %>
+                            <% } else { %>
+                                <tr>
+                                    <td colspan="8" class="text-center text-muted py-4">
+                                        <i class="fas fa-history fa-2x mb-2 d-block"></i>
+                                        No API usage logs found
+                                    </td>
+                                </tr>
+                            <% } %>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

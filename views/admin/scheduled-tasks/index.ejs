@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Code0.space Admin</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/admin.css">
+    <style>
+        .stats-row {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        .stat-card {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+            display: flex;
+            align-items: center;
+        }
+        .stat-card .icon {
+            width: 50px;
+            height: 50px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            margin-right: 15px;
+        }
+        .stat-card .icon.blue { background: rgba(13, 110, 253, 0.1); color: #0d6efd; }
+        .stat-card .icon.green { background: rgba(25, 135, 84, 0.1); color: #198754; }
+        .stat-card .icon.orange { background: rgba(255, 193, 7, 0.15); color: #fd7e14; }
+        .stat-card .icon.red { background: rgba(220, 53, 69, 0.1); color: #dc3545; }
+        .stat-card .icon.purple { background: rgba(111, 66, 193, 0.1); color: #6f42c1; }
+        .stat-card h3 { font-size: 1.8rem; margin: 0; font-weight: 700; }
+        .stat-card p { margin: 0; color: #6c757d; font-size: 13px; }
+
+        .tasks-container {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+            overflow: hidden;
+        }
+        .tasks-header {
+            padding: 15px 20px;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .table { margin: 0; font-size: 13px; }
+        .table thead th {
+            background: #f8f9fa;
+            font-weight: 600;
+            border-bottom: 2px solid #dee2e6;
+        }
+        .badge-task-type {
+            font-size: 11px;
+            padding: 4px 8px;
+        }
+        .status-badge {
+            font-size: 11px;
+            padding: 4px 8px;
+        }
+        .cron-badge {
+            font-family: monospace;
+            background: #e9ecef;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 12px;
+        }
+        .next-run {
+            font-size: 12px;
+            color: #6c757d;
+        }
+        .action-btn {
+            padding: 4px 8px;
+            font-size: 12px;
+        }
+        .form-check-input:checked {
+            background-color: #198754;
+            border-color: #198754;
+        }
+        @media (max-width: 1200px) {
+            .stats-row { grid-template-columns: repeat(3, 1fr); }
+        }
+        @media (max-width: 768px) {
+            .stats-row { grid-template-columns: repeat(2, 1fr); }
+        }
+    </style>
+</head>
+<body>
+    <div class="admin-wrapper">
+        <%- include('../partials/admin-sidebar') %>
+
+        <div class="admin-content">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div>
+                    <h4 class="mb-1">Scheduled Tasks</h4>
+                    <p class="text-muted mb-0">Manage automated backups, maintenance, and scripts</p>
+                </div>
+                <div>
+                    <a href="/admin/scheduled-tasks/logs" class="btn btn-outline-secondary me-2">
+                        <i class="fas fa-history me-1"></i> All Logs
+                    </a>
+                    <a href="/admin/scheduled-tasks/create" class="btn btn-primary">
+                        <i class="fas fa-plus me-1"></i> New Task
+                    </a>
+                </div>
+            </div>
+
+            <% if (typeof messages !== 'undefined') { %>
+                <% if (messages.success && messages.success.length) { %>
+                    <div class="alert alert-success alert-dismissible fade show">
+                        <%= messages.success %>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                <% } %>
+                <% if (messages.error && messages.error.length) { %>
+                    <div class="alert alert-danger alert-dismissible fade show">
+                        <%= messages.error %>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                <% } %>
+            <% } %>
+
+            <!-- Stats -->
+            <div class="stats-row">
+                <div class="stat-card">
+                    <div class="icon blue"><i class="fas fa-clock"></i></div>
+                    <div>
+                        <h3><%= stats.total_tasks || 0 %></h3>
+                        <p>Total Tasks</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="icon green"><i class="fas fa-play"></i></div>
+                    <div>
+                        <h3><%= stats.enabled_tasks || 0 %></h3>
+                        <p>Active Tasks</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="icon green"><i class="fas fa-check-circle"></i></div>
+                    <div>
+                        <h3><%= stats.successful_tasks || 0 %></h3>
+                        <p>Successful</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="icon red"><i class="fas fa-times-circle"></i></div>
+                    <div>
+                        <h3><%= stats.failed_tasks || 0 %></h3>
+                        <p>Failed</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="icon purple"><i class="fas fa-spinner"></i></div>
+                    <div>
+                        <h3><%= stats.running_tasks || 0 %></h3>
+                        <p>Running</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Filters -->
+            <div class="tasks-container mb-4">
+                <div class="tasks-header">
+                    <form method="GET" class="d-flex gap-2 flex-wrap">
+                        <select name="task_type" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
+                            <option value="">All Types</option>
+                            <option value="ssh_command" <%= filters.task_type === 'ssh_command' ? 'selected' : '' %>>SSH Command</option>
+                            <option value="backup" <%= filters.task_type === 'backup' ? 'selected' : '' %>>Backup</option>
+                            <option value="http_webhook" <%= filters.task_type === 'http_webhook' ? 'selected' : '' %>>HTTP Webhook</option>
+                            <option value="docker_action" <%= filters.task_type === 'docker_action' ? 'selected' : '' %>>Docker Action</option>
+                            <option value="notification" <%= filters.task_type === 'notification' ? 'selected' : '' %>>Notification</option>
+                        </select>
+                        <select name="is_enabled" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
+                            <option value="">All Status</option>
+                            <option value="true" <%= filters.is_enabled === 'true' ? 'selected' : '' %>>Enabled</option>
+                            <option value="false" <%= filters.is_enabled === 'false' ? 'selected' : '' %>>Disabled</option>
+                        </select>
+                        <% if (filters.task_type || filters.is_enabled || filters.user_id) { %>
+                            <a href="/admin/scheduled-tasks" class="btn btn-sm btn-outline-secondary">Clear</a>
+                        <% } %>
+                    </form>
+                    <span class="text-muted"><%= tasks.length %> task(s)</span>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead>
+                            <tr>
+                                <th>Status</th>
+                                <th>Name</th>
+                                <th>Type</th>
+                                <th>Schedule</th>
+                                <th>Last Run</th>
+                                <th>Next Run</th>
+                                <th>Owner</th>
+                                <th class="text-end">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <% if (tasks.length === 0) { %>
+                                <tr>
+                                    <td colspan="8" class="text-center py-5">
+                                        <i class="fas fa-clock fa-3x text-muted mb-3"></i>
+                                        <p class="mb-0">No scheduled tasks found</p>
+                                        <a href="/admin/scheduled-tasks/create" class="btn btn-primary btn-sm mt-2">Create your first task</a>
+                                    </td>
+                                </tr>
+                            <% } else { %>
+                                <% tasks.forEach(task => { %>
+                                    <tr>
+                                        <td>
+                                            <div class="form-check form-switch">
+                                                <input class="form-check-input" type="checkbox"
+                                                       <%= task.is_enabled ? 'checked' : '' %>
+                                                       onchange="toggleTask(<%= task.id %>, this.checked)">
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <strong><%= task.name %></strong>
+                                            <% if (task.description) { %>
+                                                <br><small class="text-muted"><%= task.description.substring(0, 50) %><%= task.description.length > 50 ? '...' : '' %></small>
+                                            <% } %>
+                                        </td>
+                                        <td>
+                                            <%
+                                                let typeColor = 'secondary';
+                                                let typeIcon = 'fa-cog';
+                                                switch(task.task_type) {
+                                                    case 'ssh_command': typeColor = 'primary'; typeIcon = 'fa-terminal'; break;
+                                                    case 'backup': typeColor = 'success'; typeIcon = 'fa-database'; break;
+                                                    case 'http_webhook': typeColor = 'info'; typeIcon = 'fa-globe'; break;
+                                                    case 'docker_action': typeColor = 'warning'; typeIcon = 'fa-docker'; break;
+                                                    case 'notification': typeColor = 'secondary'; typeIcon = 'fa-bell'; break;
+                                                }
+                                            %>
+                                            <span class="badge bg-<%= typeColor %> badge-task-type">
+                                                <i class="fas <%= typeIcon %> me-1"></i><%= task.task_type.replace('_', ' ') %>
+                                            </span>
+                                        </td>
+                                        <td>
+                                            <code class="cron-badge"><%= task.cron_expression %></code>
+                                            <br><small class="text-muted"><%= task.timezone %></small>
+                                        </td>
+                                        <td>
+                                            <% if (task.last_run_at) { %>
+                                                <%
+                                                    let statusColor = 'secondary';
+                                                    switch(task.last_run_status) {
+                                                        case 'success': statusColor = 'success'; break;
+                                                        case 'failed': statusColor = 'danger'; break;
+                                                        case 'running': statusColor = 'warning'; break;
+                                                    }
+                                                %>
+                                                <span class="badge bg-<%= statusColor %> status-badge"><%= task.last_run_status %></span>
+                                                <br><small class="text-muted"><%= new Date(task.last_run_at).toLocaleString() %></small>
+                                            <% } else { %>
+                                                <span class="text-muted">Never</span>
+                                            <% } %>
+                                        </td>
+                                        <td>
+                                            <% if (task.next_run_at && task.is_enabled) { %>
+                                                <span class="next-run"><%= new Date(task.next_run_at).toLocaleString() %></span>
+                                            <% } else { %>
+                                                <span class="text-muted">-</span>
+                                            <% } %>
+                                        </td>
+                                        <td>
+                                            <small><%= task.user_email || 'Unknown' %></small>
+                                        </td>
+                                        <td class="text-end">
+                                            <div class="btn-group">
+                                                <button type="button" class="btn btn-outline-success action-btn" onclick="runTask(<%= task.id %>)" title="Run Now">
+                                                    <i class="fas fa-play"></i>
+                                                </button>
+                                                <a href="/admin/scheduled-tasks/<%= task.id %>/logs" class="btn btn-outline-info action-btn" title="View Logs">
+                                                    <i class="fas fa-history"></i>
+                                                </a>
+                                                <a href="/admin/scheduled-tasks/<%= task.id %>/edit" class="btn btn-outline-primary action-btn" title="Edit">
+                                                    <i class="fas fa-edit"></i>
+                                                </a>
+                                                <button type="button" class="btn btn-outline-danger action-btn" onclick="deleteTask(<%= task.id %>, '<%= task.name %>')" title="Delete">
+                                                    <i class="fas fa-trash"></i>
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                <% }); %>
+                            <% } %>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Templates Section -->
+            <% if (templates && templates.length > 0) { %>
+                <div class="tasks-container">
+                    <div class="tasks-header">
+                        <h6 class="mb-0"><i class="fas fa-magic me-2"></i>Quick Start Templates</h6>
+                    </div>
+                    <div class="p-3">
+                        <div class="row g-3">
+                            <% templates.slice(0, 6).forEach(tpl => { %>
+                                <div class="col-md-4">
+                                    <div class="card h-100">
+                                        <div class="card-body">
+                                            <h6 class="card-title">
+                                                <i class="fas <%= tpl.icon %> me-2 text-primary"></i><%= tpl.name %>
+                                            </h6>
+                                            <p class="card-text small text-muted"><%= tpl.description %></p>
+                                            <div class="d-flex justify-content-between align-items-center">
+                                                <code class="small"><%= tpl.default_cron %></code>
+                                                <a href="/admin/scheduled-tasks/create?template=<%= tpl.id %>" class="btn btn-sm btn-outline-primary">Use</a>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            <% }); %>
+                        </div>
+                    </div>
+                </div>
+            <% } %>
+        </div>
+    </div>
+
+    <!-- Delete Confirmation Modal -->
+    <div class="modal fade" id="deleteModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Delete Task</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p>Are you sure you want to delete <strong id="deleteTaskName"></strong>?</p>
+                    <p class="text-muted small">This action cannot be undone. All execution logs will also be deleted.</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <form id="deleteForm" method="POST" style="display: inline;">
+                        <button type="submit" class="btn btn-danger">Delete</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function toggleTask(taskId, enabled) {
+            fetch(`/admin/scheduled-tasks/${taskId}/toggle`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ enabled })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (!data.success) {
+                    alert('Error: ' + data.message);
+                    location.reload();
+                }
+            })
+            .catch(err => {
+                alert('Error toggling task');
+                location.reload();
+            });
+        }
+
+        function runTask(taskId) {
+            if (!confirm('Run this task now?')) return;
+
+            fetch(`/admin/scheduled-tasks/${taskId}/run`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' }
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    alert('Task execution started. Check logs for results.');
+                } else {
+                    alert('Error: ' + data.message);
+                }
+            })
+            .catch(err => {
+                alert('Error running task');
+            });
+        }
+
+        function deleteTask(taskId, taskName) {
+            document.getElementById('deleteTaskName').textContent = taskName;
+            document.getElementById('deleteForm').action = `/admin/scheduled-tasks/${taskId}/delete`;
+            new bootstrap.Modal(document.getElementById('deleteModal')).show();
+        }
+    </script>
+</body>
+</html>

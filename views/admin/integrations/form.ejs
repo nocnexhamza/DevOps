@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Admin Panel</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/admin.css">
+    <style>
+        .card { border: none; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .provider-option { cursor: pointer; border: 2px solid #dee2e6; transition: all 0.2s; }
+        .provider-option:hover { border-color: #0d6efd; }
+        .provider-option.selected { border-color: #0d6efd; background: #f8f9ff; }
+        .provider-option input { display: none; }
+        .provider-icon { font-size: 2rem; }
+    </style>
+</head>
+<body>
+    <%- include('../partials/admin-sidebar') %>
+
+    <div class="main-content">
+        <div class="mb-4">
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-0">
+                    <li class="breadcrumb-item"><a href="/admin/k8s-hosting">K8s Hosting</a></li>
+                    <li class="breadcrumb-item"><a href="/admin/integrations">CI/CD Integrations</a></li>
+                    <li class="breadcrumb-item active"><%= integration ? 'Edit' : 'New' %></li>
+                </ol>
+            </nav>
+            <h4 class="mb-0 mt-2"><i class="fas fa-plug me-2 text-primary"></i><%= pageTitle %></h4>
+        </div>
+
+        <% if (typeof messages !== 'undefined' && messages.error) { %>
+            <div class="alert alert-danger alert-dismissible fade show"><%= messages.error %><button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+        <% } %>
+
+        <form action="<%= integration ? `/admin/integrations/${integration.id}` : '/admin/integrations' %>" method="POST">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+            <div class="row">
+                <div class="col-lg-8">
+                    <!-- Provider Selection -->
+                    <div class="card mb-4">
+                        <div class="card-header bg-white">
+                            <h6 class="mb-0"><i class="fas fa-server me-2"></i>Select Provider</h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="row g-3">
+                                <div class="col-md-4">
+                                    <label class="provider-option rounded p-3 text-center w-100 <%= (!integration && 'selected') || (integration?.provider === 'gitlab' && 'selected') %>" data-provider="gitlab">
+                                        <input type="radio" name="provider" value="gitlab" <%= (!integration || integration?.provider === 'gitlab') ? 'checked' : '' %>>
+                                        <i class="fab fa-gitlab provider-icon text-warning mb-2"></i>
+                                        <div class="fw-bold">GitLab</div>
+                                        <small class="text-muted">GitLab CI/CD</small>
+                                    </label>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="provider-option rounded p-3 text-center w-100 <%= integration?.provider === 'jenkins' ? 'selected' : '' %>" data-provider="jenkins">
+                                        <input type="radio" name="provider" value="jenkins" <%= integration?.provider === 'jenkins' ? 'checked' : '' %>>
+                                        <i class="fab fa-jenkins provider-icon text-danger mb-2"></i>
+                                        <div class="fw-bold">Jenkins</div>
+                                        <small class="text-muted">Jenkins Pipeline</small>
+                                    </label>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="provider-option rounded p-3 text-center w-100 <%= integration?.provider === 'github_actions' ? 'selected' : '' %>" data-provider="github_actions">
+                                        <input type="radio" name="provider" value="github_actions" <%= integration?.provider === 'github_actions' ? 'checked' : '' %>>
+                                        <i class="fab fa-github provider-icon text-dark mb-2"></i>
+                                        <div class="fw-bold">GitHub Actions</div>
+                                        <small class="text-muted">Coming soon</small>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Basic Info -->
+                    <div class="card mb-4">
+                        <div class="card-header bg-white">
+                            <h6 class="mb-0"><i class="fas fa-info-circle me-2"></i>Integration Details</h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="mb-3">
+                                <label class="form-label">Integration Name <span class="text-danger">*</span></label>
+                                <input type="text" name="name" class="form-control" required
+                                       value="<%= integration?.name || '' %>"
+                                       placeholder="e.g., Production GitLab CI">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Description</label>
+                                <textarea name="description" class="form-control" rows="2"
+                                          placeholder="Brief description of this integration..."><%= integration?.description || '' %></textarea>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Client (Optional)</label>
+                                <select name="client_id" class="form-select">
+                                    <option value="">No specific client</option>
+                                    <% clients.forEach(client => { %>
+                                    <option value="<%= client.id %>" <%= integration?.client_id == client.id ? 'selected' : '' %>><%= client.name %></option>
+                                    <% }); %>
+                                </select>
+                                <small class="text-muted">Associate this integration with a specific client</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Connection Settings -->
+                    <div class="card mb-4">
+                        <div class="card-header bg-white">
+                            <h6 class="mb-0"><i class="fas fa-link me-2"></i>Connection Settings</h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="mb-3">
+                                <label class="form-label">API URL <span class="text-danger">*</span></label>
+                                <input type="url" name="api_url" class="form-control" required
+                                       value="<%= integration?.api_url || '' %>"
+                                       placeholder="https://gitlab.example.com or https://jenkins.example.com">
+                            </div>
+
+                            <!-- GitLab specific -->
+                            <div class="provider-fields gitlab-fields">
+                                <div class="mb-3">
+                                    <label class="form-label">Access Token <span class="text-danger">*</span></label>
+                                    <input type="password" name="api_token" class="form-control"
+                                           placeholder="<%= integration ? '(unchanged)' : 'Enter GitLab personal access token' %>"
+                                           <%= !integration ? 'required' : '' %>>
+                                    <small class="text-muted">Personal access token with api scope</small>
+                                </div>
+                            </div>
+
+                            <!-- Jenkins specific -->
+                            <div class="provider-fields jenkins-fields" style="display: none;">
+                                <div class="mb-3">
+                                    <label class="form-label">Username</label>
+                                    <input type="text" name="username" class="form-control"
+                                           value=""
+                                           placeholder="Jenkins username">
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">API Token</label>
+                                    <input type="password" name="api_token_jenkins" class="form-control"
+                                           placeholder="<%= integration ? '(unchanged)' : 'Enter Jenkins API token' %>">
+                                    <small class="text-muted">Generate from Jenkins > User > Configure > API Token</small>
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Repository URL (Optional)</label>
+                                <input type="text" name="repo_url" class="form-control"
+                                       value="<%= integration?.repo_url || '' %>"
+                                       placeholder="https://gitlab.example.com/group/project">
+                                <small class="text-muted">Specific repository to monitor</small>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label">Branch Pattern</label>
+                                <input type="text" name="branch_pattern" class="form-control"
+                                       value="<%= integration?.branch_pattern || 'main' %>"
+                                       placeholder="main, develop, release/*">
+                                <small class="text-muted">Branches to trigger deployments (comma-separated, supports wildcards)</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Deployment Settings -->
+                    <div class="card mb-4">
+                        <div class="card-header bg-white">
+                            <h6 class="mb-0"><i class="fas fa-rocket me-2"></i>Deployment Settings</h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Target Cluster</label>
+                                    <select name="target_cluster_id" class="form-select">
+                                        <option value="">Select cluster...</option>
+                                        <% clusters.forEach(cluster => { %>
+                                        <option value="<%= cluster.id %>" <%= integration?.target_cluster_id == cluster.id ? 'selected' : '' %>><%= cluster.name %></option>
+                                        <% }); %>
+                                    </select>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label">Target Namespace</label>
+                                    <input type="text" name="target_namespace" class="form-control"
+                                           value="<%= integration?.target_namespace || '' %>"
+                                           placeholder="default">
+                                </div>
+                            </div>
+                            <div class="form-check">
+                                <input type="checkbox" name="auto_deploy" class="form-check-input" id="autoDeploy"
+                                       <%= integration?.auto_deploy ? 'checked' : '' %>>
+                                <label class="form-check-label" for="autoDeploy">
+                                    Enable automatic deployment on successful pipeline
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-lg-4">
+                    <!-- Status -->
+                    <% if (integration) { %>
+                    <div class="card mb-4">
+                        <div class="card-header bg-white">
+                            <h6 class="mb-0"><i class="fas fa-toggle-on me-2"></i>Status</h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="form-check form-switch">
+                                <input type="checkbox" name="is_enabled" class="form-check-input" id="isEnabled"
+                                       <%= integration?.is_enabled ? 'checked' : '' %>>
+                                <label class="form-check-label" for="isEnabled">Integration Enabled</label>
+                            </div>
+                        </div>
+                    </div>
+                    <% } %>
+
+                    <!-- Help -->
+                    <div class="card mb-4">
+                        <div class="card-header bg-white">
+                            <h6 class="mb-0"><i class="fas fa-question-circle me-2"></i>Setup Help</h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="provider-help gitlab-help">
+                                <h6 class="small fw-bold">GitLab Setup</h6>
+                                <ol class="small ps-3">
+                                    <li>Go to GitLab > Settings > Access Tokens</li>
+                                    <li>Create a token with <code>api</code> scope</li>
+                                    <li>Copy the token and paste above</li>
+                                    <li>Webhook will be configured automatically</li>
+                                </ol>
+                            </div>
+                            <div class="provider-help jenkins-help" style="display: none;">
+                                <h6 class="small fw-bold">Jenkins Setup</h6>
+                                <ol class="small ps-3">
+                                    <li>Go to Jenkins > User > Configure</li>
+                                    <li>Click "Add new Token" under API Token</li>
+                                    <li>Copy username and token</li>
+                                    <li>Configure Generic Webhook Trigger plugin</li>
+                                </ol>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Actions -->
+                    <div class="card">
+                        <div class="card-body">
+                            <div class="d-grid gap-2">
+                                <button type="submit" class="btn btn-primary btn-lg">
+                                    <i class="fas fa-save me-2"></i><%= integration ? 'Update' : 'Create' %> Integration
+                                </button>
+                                <a href="/admin/integrations" class="btn btn-outline-secondary">Cancel</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const providerOptions = document.querySelectorAll('.provider-option');
+
+            providerOptions.forEach(option => {
+                option.addEventListener('click', function() {
+                    // Remove selected class from all
+                    providerOptions.forEach(o => o.classList.remove('selected'));
+                    // Add to clicked
+                    this.classList.add('selected');
+
+                    // Show/hide provider-specific fields
+                    const provider = this.dataset.provider;
+                    updateProviderFields(provider);
+                });
+            });
+
+            function updateProviderFields(provider) {
+                // Hide all
+                document.querySelectorAll('.provider-fields').forEach(f => f.style.display = 'none');
+                document.querySelectorAll('.provider-help').forEach(h => h.style.display = 'none');
+
+                // Show selected
+                if (provider === 'gitlab') {
+                    document.querySelector('.gitlab-fields').style.display = 'block';
+                    document.querySelector('.gitlab-help').style.display = 'block';
+                } else if (provider === 'jenkins') {
+                    document.querySelector('.jenkins-fields').style.display = 'block';
+                    document.querySelector('.jenkins-help').style.display = 'block';
+                }
+            }
+
+            // Initialize based on current selection
+            const selected = document.querySelector('.provider-option.selected');
+            if (selected) {
+                updateProviderFields(selected.dataset.provider);
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Code0.space Admin</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/admin.css">
+    <style>
+        .content-card { background: white; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); overflow: hidden; }
+        .info-row { display: flex; padding: 12px 20px; border-bottom: 1px solid #eee; }
+        .info-row:last-child { border-bottom: none; }
+        .info-label { width: 140px; font-weight: 500; color: #6c757d; }
+        .info-value { flex: 1; }
+        .status-badge { font-size: 12px; padding: 5px 12px; border-radius: 15px; }
+        .status-active { background: #d4edda; color: #155724; }
+        .status-revoked { background: #e2e3e5; color: #6c757d; }
+        .status-expired { background: #f8d7da; color: #721c24; }
+        .scope-badge { font-size: 11px; padding: 3px 8px; border-radius: 4px; background: #e9ecef; margin: 2px; display: inline-block; }
+        .method-badge { font-size: 10px; padding: 2px 6px; border-radius: 3px; font-weight: 600; }
+    </style>
+</head>
+<body>
+    <div class="admin-wrapper">
+        <%- include('../partials/admin-sidebar') %>
+
+        <div class="admin-content">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div>
+                    <nav aria-label="breadcrumb">
+                        <ol class="breadcrumb mb-1">
+                            <li class="breadcrumb-item"><a href="/admin/api-keys">API Keys</a></li>
+                            <li class="breadcrumb-item"><a href="/admin/api-keys/list">All Keys</a></li>
+                            <li class="breadcrumb-item active"><%= key.name %></li>
+                        </ol>
+                    </nav>
+                    <h4 class="mb-0"><%= key.name %></h4>
+                </div>
+                <div class="d-flex gap-2">
+                    <% if (key.status === 'active') { %>
+                        <form action="/admin/api-keys/<%= key.id %>/revoke" method="POST" class="d-inline"
+                              onsubmit="return confirm('Revoke this API key?')">
+                            <button type="submit" class="btn btn-warning">
+                                <i class="fas fa-ban me-2"></i>Revoke
+                            </button>
+                        </form>
+                    <% } %>
+                    <form action="/admin/api-keys/<%= key.id %>/delete" method="POST" class="d-inline"
+                          onsubmit="return confirm('Permanently delete this API key and all its usage logs?')">
+                        <button type="submit" class="btn btn-outline-danger">
+                            <i class="fas fa-trash me-2"></i>Delete
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <% if (typeof messages !== 'undefined') { %>
+                <% if (messages.success && messages.success.length) { %>
+                    <div class="alert alert-success alert-dismissible fade show">
+                        <%= messages.success %>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                <% } %>
+                <% if (messages.error && messages.error.length) { %>
+                    <div class="alert alert-danger alert-dismissible fade show">
+                        <%= messages.error %>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                <% } %>
+            <% } %>
+
+            <div class="row">
+                <div class="col-lg-8">
+                    <!-- Key Details -->
+                    <div class="content-card mb-4">
+                        <div class="p-3 border-bottom">
+                            <h6 class="mb-0"><i class="fas fa-key me-2"></i>Key Details</h6>
+                        </div>
+                        <div class="info-row">
+                            <div class="info-label">Status</div>
+                            <div class="info-value">
+                                <% if (key.status === 'active') { %>
+                                    <span class="status-badge status-active">Active</span>
+                                <% } else if (key.status === 'revoked') { %>
+                                    <span class="status-badge status-revoked">Revoked</span>
+                                <% } else { %>
+                                    <span class="status-badge status-expired">Expired</span>
+                                <% } %>
+                            </div>
+                        </div>
+                        <div class="info-row">
+                            <div class="info-label">Key Prefix</div>
+                            <div class="info-value"><code><%= key.key_prefix %>...</code></div>
+                        </div>
+                        <div class="info-row">
+                            <div class="info-label">Owner</div>
+                            <div class="info-value">
+                                <strong><%= key.user_name %></strong>
+                                <br><small class="text-muted"><%= key.user_email %></small>
+                            </div>
+                        </div>
+                        <div class="info-row">
+                            <div class="info-label">Created</div>
+                            <div class="info-value"><%= new Date(key.created_at).toLocaleString() %></div>
+                        </div>
+                        <% if (key.expires_at) { %>
+                        <div class="info-row">
+                            <div class="info-label">Expires</div>
+                            <div class="info-value"><%= new Date(key.expires_at).toLocaleString() %></div>
+                        </div>
+                        <% } %>
+                    </div>
+
+                    <!-- Scopes -->
+                    <div class="content-card mb-4">
+                        <div class="p-3 border-bottom">
+                            <h6 class="mb-0"><i class="fas fa-lock me-2"></i>Scopes / Permissions</h6>
+                        </div>
+                        <div class="p-3">
+                            <% if (key.scopes && key.scopes.length > 0) { %>
+                                <% key.scopes.forEach(scope => { %>
+                                    <span class="scope-badge"><%= scope %></span>
+                                <% }); %>
+                            <% } else { %>
+                                <span class="text-muted">No scopes assigned</span>
+                            <% } %>
+                        </div>
+                    </div>
+
+                    <!-- Recent Usage Logs -->
+                    <div class="content-card">
+                        <div class="p-3 border-bottom">
+                            <h6 class="mb-0"><i class="fas fa-history me-2"></i>Recent Usage</h6>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Endpoint</th>
+                                        <th>IP</th>
+                                        <th>Status</th>
+                                        <th>Response Time</th>
+                                        <th>Time</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <% if (key.recentLogs && key.recentLogs.length > 0) { %>
+                                        <% key.recentLogs.forEach(log => { %>
+                                            <tr>
+                                                <td>
+                                                    <% if (log.method === 'GET') { %>
+                                                        <span class="method-badge bg-success text-white">GET</span>
+                                                    <% } else if (log.method === 'POST') { %>
+                                                        <span class="method-badge bg-primary text-white">POST</span>
+                                                    <% } else if (log.method === 'PUT') { %>
+                                                        <span class="method-badge bg-warning text-dark">PUT</span>
+                                                    <% } else if (log.method === 'DELETE') { %>
+                                                        <span class="method-badge bg-danger text-white">DEL</span>
+                                                    <% } else { %>
+                                                        <span class="method-badge bg-secondary text-white"><%= log.method %></span>
+                                                    <% } %>
+                                                    <code class="small ms-1"><%= log.endpoint %></code>
+                                                </td>
+                                                <td><small><%= log.ip_address || '-' %></small></td>
+                                                <td>
+                                                    <% if (log.response_status >= 200 && log.response_status < 300) { %>
+                                                        <span class="badge bg-success"><%= log.response_status %></span>
+                                                    <% } else if (log.response_status >= 400 && log.response_status < 500) { %>
+                                                        <span class="badge bg-warning"><%= log.response_status %></span>
+                                                    <% } else if (log.response_status >= 500) { %>
+                                                        <span class="badge bg-danger"><%= log.response_status %></span>
+                                                    <% } else { %>
+                                                        <span class="badge bg-secondary"><%= log.response_status || '-' %></span>
+                                                    <% } %>
+                                                </td>
+                                                <td><%= log.response_time_ms ? log.response_time_ms + 'ms' : '-' %></td>
+                                                <td><small><%= new Date(log.created_at).toLocaleString() %></small></td>
+                                            </tr>
+                                        <% }); %>
+                                    <% } else { %>
+                                        <tr>
+                                            <td colspan="5" class="text-center text-muted py-4">
+                                                No usage logs yet
+                                            </td>
+                                        </tr>
+                                    <% } %>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-lg-4">
+                    <!-- Usage Stats -->
+                    <div class="content-card mb-4">
+                        <div class="p-3 border-bottom">
+                            <h6 class="mb-0"><i class="fas fa-chart-bar me-2"></i>Usage Statistics</h6>
+                        </div>
+                        <div class="p-3">
+                            <div class="mb-3">
+                                <div class="text-muted small">Total Requests</div>
+                                <div class="h4 mb-0"><%= key.usageStats?.total_requests || 0 %></div>
+                            </div>
+                            <div class="mb-3">
+                                <div class="text-muted small">Avg Response Time</div>
+                                <div class="h5 mb-0"><%= Math.round(key.usageStats?.avg_response_time || 0) %> ms</div>
+                            </div>
+                            <% if (key.usageStats?.first_used) { %>
+                            <div class="mb-3">
+                                <div class="text-muted small">First Used</div>
+                                <div><%= new Date(key.usageStats.first_used).toLocaleDateString() %></div>
+                            </div>
+                            <% } %>
+                            <% if (key.usageStats?.last_used) { %>
+                            <div class="mb-0">
+                                <div class="text-muted small">Last Used</div>
+                                <div><%= new Date(key.usageStats.last_used).toLocaleString() %></div>
+                            </div>
+                            <% } %>
+                        </div>
+                    </div>
+
+                    <!-- Last Activity -->
+                    <div class="content-card">
+                        <div class="p-3 border-bottom">
+                            <h6 class="mb-0"><i class="fas fa-clock me-2"></i>Last Activity</h6>
+                        </div>
+                        <div class="p-3">
+                            <% if (key.last_used_at) { %>
+                                <p class="mb-2"><strong>Last Used:</strong> <%= new Date(key.last_used_at).toLocaleString() %></p>
+                                <% if (key.last_used_ip) { %>
+                                    <p class="mb-0"><strong>From IP:</strong> <code><%= key.last_used_ip %></code></p>
+                                <% } %>
+                            <% } else { %>
+                                <p class="text-muted mb-0">This key has never been used.</p>
+                            <% } %>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

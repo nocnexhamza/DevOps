@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Code0.space Admin</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .login-container {
+            max-width: 450px;
+            margin: 50px auto;
+        }
+        .login-card {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+            overflow: hidden;
+        }
+        .login-header {
+            background: linear-gradient(135deg, #1a1a2e 0%, #0f3460 100%);
+            color: white;
+            padding: 40px 30px;
+            text-align: center;
+        }
+        .login-body {
+            padding: 40px 30px;
+        }
+        .form-control {
+            border-radius: 10px;
+            border: 2px solid #e0e0e0;
+            padding: 12px 20px;
+            font-size: 15px;
+        }
+        .form-control:focus {
+            border-color: #1a1a2e;
+            box-shadow: 0 0 0 0.2rem rgba(26, 26, 46, 0.1);
+        }
+        .btn-login {
+            background: linear-gradient(135deg, #1a1a2e 0%, #0f3460 100%);
+            border: none;
+            color: white;
+            padding: 14px;
+            border-radius: 10px;
+            font-weight: 600;
+            width: 100%;
+            font-size: 16px;
+            transition: all 0.3s;
+        }
+        .btn-login:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(26, 26, 46, 0.3);
+            color: white;
+        }
+        .logo {
+            font-size: 3rem;
+            margin-bottom: 10px;
+        }
+        .code-input {
+            font-size: 24px;
+            text-align: center;
+            letter-spacing: 8px;
+            font-weight: bold;
+        }
+        .toggle-link {
+            cursor: pointer;
+            color: #0f3460;
+        }
+        .toggle-link:hover {
+            text-decoration: underline;
+        }
+        .admin-badge {
+            background: rgba(255,255,255,0.2);
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 12px;
+            display: inline-block;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="login-container">
+            <div class="login-card">
+                <div class="login-header">
+                    <div class="logo">
+                        <i class="fas fa-shield-alt"></i>
+                    </div>
+                    <h2 class="mb-2">Two-Factor Authentication</h2>
+                    <p class="mb-0">Enter your verification code</p>
+                    <div class="admin-badge">
+                        <i class="fas fa-user-shield me-1"></i>Admin Portal
+                    </div>
+                </div>
+                <div class="login-body">
+                    <% if (typeof error !== 'undefined' && error && error.length > 0) { %>
+                        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                            <i class="fas fa-exclamation-circle me-2"></i><%= error %>
+                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                        </div>
+                    <% } %>
+
+                    <% if (rateLimited) { %>
+                        <div class="alert alert-warning">
+                            <i class="fas fa-clock me-2"></i>
+                            Too many failed attempts. Please try again after <%= resetTime ? resetTime.toLocaleTimeString() : 'a few minutes' %>.
+                        </div>
+                    <% } else { %>
+                        <p class="text-muted text-center mb-4">
+                            <i class="fas fa-user me-1"></i> <%= email %>
+                        </p>
+
+                        <!-- TOTP Code Form -->
+                        <div id="totpForm">
+                            <form action="/admin/verify-2fa" method="POST">
+                                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                <div class="mb-4">
+                                    <label class="form-label">
+                                        <i class="fas fa-key text-secondary me-2"></i>Authentication Code
+                                    </label>
+                                    <input type="text" class="form-control code-input" name="code"
+                                           placeholder="000000" maxlength="6" pattern="[0-9]{6}"
+                                           autocomplete="one-time-code" autofocus required>
+                                    <small class="text-muted">Enter the 6-digit code from your authenticator app</small>
+                                </div>
+
+                                <button type="submit" class="btn btn-login">
+                                    <i class="fas fa-check-circle me-2"></i>Verify
+                                </button>
+                            </form>
+
+                            <div class="text-center mt-4">
+                                <span class="toggle-link" onclick="toggleRecoveryForm()">
+                                    <i class="fas fa-life-ring me-1"></i>Use a recovery code instead
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Recovery Code Form -->
+                        <div id="recoveryForm" style="display: none;">
+                            <form action="/admin/verify-2fa" method="POST">
+                                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                <div class="mb-4">
+                                    <label class="form-label">
+                                        <i class="fas fa-life-ring text-secondary me-2"></i>Recovery Code
+                                    </label>
+                                    <input type="text" class="form-control" name="recovery_code"
+                                           placeholder="XXXX-XXXX" maxlength="9" required>
+                                    <small class="text-muted">Enter one of your backup recovery codes</small>
+                                </div>
+
+                                <button type="submit" class="btn btn-login">
+                                    <i class="fas fa-check-circle me-2"></i>Verify
+                                </button>
+                            </form>
+
+                            <div class="text-center mt-4">
+                                <span class="toggle-link" onclick="toggleRecoveryForm()">
+                                    <i class="fas fa-mobile-alt me-1"></i>Use authenticator app instead
+                                </span>
+                            </div>
+                        </div>
+                    <% } %>
+
+                    <hr class="my-4">
+
+                    <div class="text-center">
+                        <a href="/admin/login" class="text-muted text-decoration-none">
+                            <i class="fas fa-arrow-left me-1"></i> Back to Login
+                        </a>
+                    </div>
+                </div>
+            </div>
+            <div class="text-center mt-3">
+                <small class="text-white-50">
+                    <i class="fas fa-shield-alt me-1"></i>
+                    Protected by Code0.space Security
+                </small>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function toggleRecoveryForm() {
+            const totpForm = document.getElementById('totpForm');
+            const recoveryForm = document.getElementById('recoveryForm');
+
+            if (totpForm.style.display === 'none') {
+                totpForm.style.display = 'block';
+                recoveryForm.style.display = 'none';
+            } else {
+                totpForm.style.display = 'none';
+                recoveryForm.style.display = 'block';
+            }
+        }
+
+        document.querySelector('input[name="code"]')?.addEventListener('input', function(e) {
+            this.value = this.value.replace(/[^0-9]/g, '').slice(0, 6);
+        });
+
+        document.querySelector('input[name="recovery_code"]')?.addEventListener('input', function(e) {
+            let value = this.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+            if (value.length > 4) {
+                value = value.slice(0, 4) + '-' + value.slice(4, 8);
+            }
+            this.value = value;
+        });
+    </script>
+</body>
+</html>

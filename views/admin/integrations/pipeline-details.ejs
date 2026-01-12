@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Admin Panel</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/admin.css">
+    <style>
+        .card { border: none; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .stage-card { border-left: 4px solid #6c757d; }
+        .stage-card.success { border-left-color: #198754; }
+        .stage-card.failed { border-left-color: #dc3545; }
+        .stage-card.running { border-left-color: #0d6efd; }
+        .job-item { padding: 8px 12px; border-radius: 4px; background: #f8f9fa; }
+        .timeline { position: relative; padding-left: 30px; }
+        .timeline::before { content: ''; position: absolute; left: 10px; top: 0; bottom: 0; width: 2px; background: #dee2e6; }
+        .timeline-item { position: relative; margin-bottom: 20px; }
+        .timeline-item::before { content: ''; position: absolute; left: -24px; top: 4px; width: 12px; height: 12px; border-radius: 50%; background: #6c757d; border: 2px solid #fff; }
+        .timeline-item.success::before { background: #198754; }
+        .timeline-item.failed::before { background: #dc3545; }
+        .timeline-item.running::before { background: #0d6efd; animation: pulse 2s infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+    </style>
+</head>
+<body>
+    <%- include('../partials/admin-sidebar') %>
+
+    <div class="main-content">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb mb-0">
+                        <li class="breadcrumb-item"><a href="/admin/k8s-hosting">Kubernetes</a></li>
+                        <li class="breadcrumb-item"><a href="/admin/integrations">CI/CD Integrations</a></li>
+                        <li class="breadcrumb-item"><a href="/admin/integrations/<%= event.integration_id %>"><%= event.integration_name %></a></li>
+                        <li class="breadcrumb-item active">Pipeline #<%= event.pipeline_id %></li>
+                    </ol>
+                </nav>
+                <h4 class="mb-0 mt-2">
+                    <i class="fas fa-stream me-2 text-primary"></i>
+                    Pipeline #<%= event.pipeline_id %>
+                    <% const statusColors = { pending: 'secondary', running: 'info', success: 'success', failed: 'danger', cancelled: 'warning' }; %>
+                    <span class="badge bg-<%= statusColors[event.status] || 'secondary' %> ms-2"><%= event.status.toUpperCase() %></span>
+                </h4>
+            </div>
+            <div>
+                <a href="/admin/integrations/<%= event.integration_id %>" class="btn btn-outline-secondary">
+                    <i class="fas fa-arrow-left me-1"></i>Back
+                </a>
+            </div>
+        </div>
+
+        <div class="row">
+            <!-- Pipeline Info -->
+            <div class="col-lg-4">
+                <div class="card mb-4">
+                    <div class="card-header bg-white">
+                        <h6 class="mb-0"><i class="fas fa-info-circle me-2"></i>Pipeline Details</h6>
+                    </div>
+                    <div class="card-body">
+                        <table class="table table-sm table-borderless mb-0">
+                            <tr>
+                                <td class="text-muted">Integration</td>
+                                <td>
+                                    <% if (event.provider === 'gitlab') { %>
+                                    <i class="fab fa-gitlab text-warning me-1"></i>
+                                    <% } else if (event.provider === 'jenkins') { %>
+                                    <i class="fab fa-jenkins text-danger me-1"></i>
+                                    <% } %>
+                                    <%= event.integration_name %>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="text-muted">Pipeline ID</td>
+                                <td><code>#<%= event.pipeline_id %></code></td>
+                            </tr>
+                            <tr>
+                                <td class="text-muted">Branch</td>
+                                <td><code><%= event.branch || '-' %></code></td>
+                            </tr>
+                            <tr>
+                                <td class="text-muted">Commit</td>
+                                <td>
+                                    <% if (event.commit_sha) { %>
+                                    <code title="<%= event.commit_sha %>"><%= event.commit_sha.substring(0, 8) %></code>
+                                    <% } else { %>
+                                    <span class="text-muted">-</span>
+                                    <% } %>
+                                </td>
+                            </tr>
+                            <% if (event.commit_message) { %>
+                            <tr>
+                                <td class="text-muted">Message</td>
+                                <td class="small"><%= event.commit_message %></td>
+                            </tr>
+                            <% } %>
+                            <tr>
+                                <td class="text-muted">Author</td>
+                                <td><%= event.author || '-' %></td>
+                            </tr>
+                            <tr>
+                                <td class="text-muted">Triggered</td>
+                                <td><%= event.triggered_at ? new Date(event.triggered_at).toLocaleString() : '-' %></td>
+                            </tr>
+                            <tr>
+                                <td class="text-muted">Started</td>
+                                <td><%= event.started_at ? new Date(event.started_at).toLocaleString() : '-' %></td>
+                            </tr>
+                            <tr>
+                                <td class="text-muted">Completed</td>
+                                <td><%= event.completed_at ? new Date(event.completed_at).toLocaleString() : '-' %></td>
+                            </tr>
+                            <tr>
+                                <td class="text-muted">Duration</td>
+                                <td>
+                                    <% if (event.duration_seconds) { %>
+                                    <%= Math.floor(event.duration_seconds / 60) %>m <%= event.duration_seconds % 60 %>s
+                                    <% } else { %>
+                                    <span class="text-muted">-</span>
+                                    <% } %>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="text-muted">Event Type</td>
+                                <td><span class="badge bg-light text-dark"><%= event.event_type %></span></td>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+
+                <% if (event.logs_url) { %>
+                <div class="card mb-4">
+                    <div class="card-body">
+                        <a href="<%= event.logs_url %>" target="_blank" class="btn btn-outline-primary w-100">
+                            <i class="fas fa-external-link-alt me-1"></i>View Full Logs
+                        </a>
+                    </div>
+                </div>
+                <% } %>
+            </div>
+
+            <!-- Stages -->
+            <div class="col-lg-8">
+                <div class="card">
+                    <div class="card-header bg-white">
+                        <h6 class="mb-0"><i class="fas fa-layer-group me-2"></i>Pipeline Stages</h6>
+                    </div>
+                    <div class="card-body">
+                        <% if (stages.length === 0) { %>
+                        <div class="text-center py-4">
+                            <i class="fas fa-info-circle fa-2x text-muted mb-2"></i>
+                            <p class="text-muted mb-0">No stage information available</p>
+                            <small class="text-muted">Stage data is collected from webhook events</small>
+                        </div>
+                        <% } else { %>
+                        <div class="timeline">
+                            <% stages.forEach(stage => {
+                                const stageStatusClass = stage.status === 'success' ? 'success' : stage.status === 'failed' ? 'failed' : stage.status === 'running' ? 'running' : '';
+                            %>
+                            <div class="timeline-item <%= stageStatusClass %>">
+                                <div class="card stage-card <%= stageStatusClass %> mb-3">
+                                    <div class="card-body py-2">
+                                        <div class="d-flex justify-content-between align-items-center mb-2">
+                                            <h6 class="mb-0">
+                                                <% if (stage.status === 'success') { %>
+                                                <i class="fas fa-check-circle text-success me-1"></i>
+                                                <% } else if (stage.status === 'failed') { %>
+                                                <i class="fas fa-times-circle text-danger me-1"></i>
+                                                <% } else if (stage.status === 'running') { %>
+                                                <i class="fas fa-spinner fa-spin text-info me-1"></i>
+                                                <% } else { %>
+                                                <i class="fas fa-clock text-muted me-1"></i>
+                                                <% } %>
+                                                <%= stage.stage_name %>
+                                            </h6>
+                                            <% if (stage.duration_seconds) { %>
+                                            <small class="text-muted"><%= Math.floor(stage.duration_seconds / 60) %>m <%= stage.duration_seconds % 60 %>s</small>
+                                            <% } %>
+                                        </div>
+
+                                        <% if (stage.jobs && stage.jobs.length > 0) { %>
+                                        <div class="d-flex flex-wrap gap-2">
+                                            <% stage.jobs.forEach(job => { %>
+                                            <div class="job-item">
+                                                <% if (job.status === 'success') { %>
+                                                <i class="fas fa-check text-success me-1"></i>
+                                                <% } else if (job.status === 'failed') { %>
+                                                <i class="fas fa-times text-danger me-1"></i>
+                                                <% } else if (job.status === 'running') { %>
+                                                <i class="fas fa-spinner fa-spin text-info me-1"></i>
+                                                <% } else { %>
+                                                <i class="fas fa-circle text-muted me-1"></i>
+                                                <% } %>
+                                                <span class="small"><%= job.job_name %></span>
+                                                <% if (job.duration_seconds) { %>
+                                                <span class="text-muted small ms-1">(<%= job.duration_seconds %>s)</span>
+                                                <% } %>
+                                            </div>
+                                            <% }); %>
+                                        </div>
+                                        <% } %>
+                                    </div>
+                                </div>
+                            </div>
+                            <% }); %>
+                        </div>
+                        <% } %>
+
+                        <%
+                        // Try to parse stages from stages_json if no stages in DB
+                        let parsedStages = [];
+                        try {
+                            if (event.stages_json) {
+                                parsedStages = JSON.parse(event.stages_json);
+                            }
+                        } catch(e) {}
+
+                        if (stages.length === 0 && parsedStages.length > 0) { %>
+                        <h6 class="mb-3"><i class="fas fa-tasks me-2"></i>Build Jobs</h6>
+                        <div class="row g-2">
+                            <% parsedStages.forEach(build => { %>
+                            <div class="col-md-6">
+                                <div class="job-item d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <% if (build.status === 'success') { %>
+                                        <i class="fas fa-check-circle text-success me-1"></i>
+                                        <% } else if (build.status === 'failed') { %>
+                                        <i class="fas fa-times-circle text-danger me-1"></i>
+                                        <% } else if (build.status === 'running') { %>
+                                        <i class="fas fa-spinner fa-spin text-info me-1"></i>
+                                        <% } else { %>
+                                        <i class="fas fa-clock text-muted me-1"></i>
+                                        <% } %>
+                                        <span class="small fw-bold"><%= build.name %></span>
+                                        <span class="badge bg-light text-dark ms-1"><%= build.stage %></span>
+                                    </div>
+                                    <span class="badge bg-<%= build.status === 'success' ? 'success' : build.status === 'failed' ? 'danger' : 'secondary' %>">
+                                        <%= build.status %>
+                                    </span>
+                                </div>
+                            </div>
+                            <% }); %>
+                        </div>
+                        <% } %>
+                    </div>
+                </div>
+
+                <% if (event.error_message) { %>
+                <div class="card mt-4">
+                    <div class="card-header bg-danger text-white">
+                        <h6 class="mb-0"><i class="fas fa-exclamation-triangle me-2"></i>Error Message</h6>
+                    </div>
+                    <div class="card-body">
+                        <pre class="mb-0 bg-dark text-light p-3 rounded"><%= event.error_message %></pre>
+                    </div>
+                </div>
+                <% } %>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

@@ -7,6 +7,19 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="/css/admin.css">
+    <style>
+        .template-item {
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .template-item:hover {
+            background-color: #f0f7ff;
+        }
+        .template-item.selected {
+            background-color: #e3f2fd;
+            border-left: 3px solid #0d6efd !important;
+        }
+    </style>
 </head>
 <body>
     <%- include('../partials/admin-sidebar', { activePage: 'deployments' }) %>
@@ -51,6 +64,39 @@
                                 </div>
 
                                 <div class="mb-3">
+                                    <label class="form-label">
+                                        <i class="fas fa-server me-1"></i>Deployment Target <span class="text-danger">*</span>
+                                    </label>
+                                    <select name="target_type" id="targetType" class="form-select" required onchange="updateTargetOptions()">
+                                        <option value="portainer">Portainer (Local)</option>
+                                        <option value="ssh">SSH Docker Host</option>
+                                    </select>
+                                </div>
+
+                                <div class="mb-3" id="sshHostSelection" style="display: none;">
+                                    <label class="form-label">
+                                        <i class="fab fa-docker me-1"></i>Select Docker Host <span class="text-danger">*</span>
+                                    </label>
+                                    <select name="server_id" id="serverId" class="form-select">
+                                        <option value="">Select SSH Server</option>
+                                        <% if (typeof dockerServers !== 'undefined' && dockerServers) { %>
+                                            <% dockerServers.forEach(server => { %>
+                                                <option value="<%= server.id %>">
+                                                    <%= server.name %> (<%= server.hostname %>)
+                                                    <% if (server.docker_scan_status === 'success') { %>
+                                                        - <%= server.docker_container_count %> containers
+                                                    <% } %>
+                                                </option>
+                                            <% }); %>
+                                        <% } %>
+                                    </select>
+                                    <small class="text-muted">
+                                        <a href="/admin/servers" target="_blank">Add more servers</a> or
+                                        <a href="/admin/monitoring/docker-hosts/scan">scan existing hosts</a>
+                                    </small>
+                                </div>
+
+                                <div class="mb-3">
                                     <label class="form-label">Deployment Name <span class="text-danger">*</span></label>
                                     <input type="text" name="deployment_name" class="form-control" required placeholder="e.g., my-wordpress-app">
                                 </div>
@@ -60,12 +106,24 @@
                                     <select name="template_id" id="templateSelect" class="form-select" onchange="loadTemplate()">
                                         <option value="">Custom Deployment</option>
                                         <% templates.forEach(template => { %>
-                                            <option value="<%= template.id %>" data-compose="<%= encodeURIComponent(template.docker_compose) %>">
-                                                <i class="<%= template.icon %>"></i> <%= template.name %>
+                                            <option value="<%= template.id %>" data-compose="<%= template.docker_compose ? encodeURIComponent(template.docker_compose) : '' %>">
+                                                <%= template.name %>
                                                 <% if (template.is_featured) { %>(Featured)<% } %>
                                             </option>
                                         <% }); %>
                                     </select>
+                                </div>
+
+                                <!-- Compose Preview Section -->
+                                <div class="mb-3" id="composePreviewSection" style="display: none;">
+                                    <label class="form-label">
+                                        <i class="fab fa-docker me-1"></i>Template Compose Preview
+                                        <span class="badge bg-secondary ms-2">Read Only</span>
+                                    </label>
+                                    <pre id="composePreview" class="bg-dark text-light p-3 rounded" style="max-height: 200px; overflow-y: auto; font-size: 0.8rem;"></pre>
+                                    <button type="button" class="btn btn-sm btn-outline-primary mt-2" onclick="useTemplateCompose()">
+                                        <i class="fas fa-copy me-1"></i>Use This Template
+                                    </button>
                                 </div>
 
                                 <div class="mb-3">
@@ -79,9 +137,25 @@ services:
                                 </div>
 
                                 <div class="mb-3">
-                                    <label class="form-label">Environment Variables (JSON)</label>
-                                    <textarea name="environment_variables" class="form-control font-monospace" rows="5" placeholder='[{"key": "DB_PASSWORD", "value": "secret"}]'></textarea>
-                                    <small class="text-muted">Optional: JSON array of key-value pairs</small>
+                                    <label class="form-label">
+                                        <i class="fas fa-cog me-1"></i>Environment Variables (Optional)
+                                    </label>
+                                    <div id="envVarsContainer">
+                                        <div class="row mb-2 env-var-row">
+                                            <div class="col-5">
+                                                <input type="text" class="form-control" placeholder="Variable name (e.g., DB_HOST)" name="env_key[]">
+                                            </div>
+                                            <div class="col-5">
+                                                <input type="text" class="form-control" placeholder="Value" name="env_value[]">
+                                            </div>
+                                            <div class="col-2">
+                                                <button type="button" class="btn btn-outline-success w-100" onclick="addEnvVar()" title="Add variable">
+                                                    <i class="fas fa-plus"></i>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <small class="text-muted">Add environment variables for your deployment containers</small>
                                 </div>
 
                                 <div class="d-flex justify-content-end gap-2">
@@ -109,19 +183,32 @@ services:
                         </div>
                     </div>
 
+                    <!-- Private Registry -->
+                    <div class="card shadow-sm border-0 mb-3">
+                        <div class="card-header bg-warning text-dark">
+                            <h6 class="mb-0"><i class="fas fa-lock me-2"></i>Private Registry</h6>
+                        </div>
+                        <div class="card-body text-center">
+                            <p class="small text-muted mb-3">Pull from private Docker registry with auth</p>
+                            <button type="button" class="btn btn-outline-warning" onclick="openPrivateRegistry()">
+                                <i class="fas fa-key me-1"></i>Configure Registry
+                            </button>
+                        </div>
+                    </div>
+
                     <div class="card shadow-sm border-0">
                         <div class="card-header bg-white">
                             <h6 class="mb-0"><i class="fas fa-layer-group me-2"></i>Available Templates</h6>
                         </div>
                         <div class="card-body">
                             <% templates.forEach(template => { %>
-                                <div class="d-flex align-items-center p-2 border-bottom cursor-pointer template-item" onclick="selectTemplate(<%= template.id %>)">
+                                <div class="d-flex align-items-center p-2 border-bottom template-item" data-template-id="<%= template.id %>" onclick="selectTemplate(<%= template.id %>)">
                                     <div class="me-3">
                                         <i class="<%= template.icon %> fa-2x text-primary"></i>
                                     </div>
                                     <div class="flex-grow-1">
                                         <strong><%= template.name %></strong>
-                                        <div class="small text-muted"><%= template.description ? template.description.substring(0, 50) : '' %></div>
+                                        <div class="small text-muted"><%= template.description ? template.description.substring(0, 50) + '...' : '' %></div>
                                     </div>
                                     <% if (template.is_featured) { %>
                                         <span class="badge bg-warning">Featured</span>
@@ -167,32 +254,183 @@ services:
         </div>
     </div>
 
+    <!-- Private Registry Modal -->
+    <div class="modal fade" id="privateRegistryModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fas fa-lock me-2 text-warning"></i>Private Registry</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Registry URL</label>
+                        <input type="text" class="form-control" id="privateRegUrl" placeholder="e.g., registry.example.com or ghcr.io">
+                        <small class="text-muted">Leave empty for Docker Hub private repos</small>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Image Name <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="privateRegImage" placeholder="e.g., myorg/myapp:latest" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Authentication Method</label>
+                        <select class="form-select" id="authMethod" onchange="toggleAuthFields()">
+                            <option value="none">No Authentication</option>
+                            <option value="credentials">Username & Password</option>
+                            <option value="token">Access Token</option>
+                        </select>
+                    </div>
+                    <div id="credentialsAuth" style="display: none;">
+                        <div class="mb-3">
+                            <label class="form-label">Username</label>
+                            <input type="text" class="form-control" id="privateRegUsername" placeholder="Username">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Password</label>
+                            <input type="password" class="form-control" id="privateRegPassword" placeholder="Password">
+                        </div>
+                    </div>
+                    <div id="tokenAuth" style="display: none;">
+                        <div class="mb-3">
+                            <label class="form-label">Access Token</label>
+                            <input type="password" class="form-control" id="privateRegToken" placeholder="Access token or PAT">
+                            <small class="text-muted">For GitHub (ghcr.io), GitLab, or other registries</small>
+                        </div>
+                    </div>
+                    <div class="alert alert-info small mb-0">
+                        <i class="fas fa-info-circle me-1"></i>
+                        <strong>Common registries:</strong><br>
+                        - Docker Hub: leave URL empty<br>
+                        - GitHub: ghcr.io<br>
+                        - GitLab: registry.gitlab.com<br>
+                        - AWS ECR: [account].dkr.ecr.[region].amazonaws.com
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-warning" onclick="usePrivateRegistry()">
+                        <i class="fas fa-check me-1"></i>Use This Image
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script>
-        let dockerHubModal;
+        let dockerHubModal, privateRegistryModal;
+
+        document.addEventListener('DOMContentLoaded', function() {
+            dockerHubModal = new bootstrap.Modal(document.getElementById('dockerHubModal'));
+            privateRegistryModal = new bootstrap.Modal(document.getElementById('privateRegistryModal'));
+        });
+
+        let currentTemplateCompose = '';
 
         function loadTemplate() {
             const select = document.getElementById('templateSelect');
             const option = select.options[select.selectedIndex];
             const compose = option.dataset.compose;
+            const previewSection = document.getElementById('composePreviewSection');
+            const previewEl = document.getElementById('composePreview');
 
-            if (compose) {
-                document.getElementById('dockerCompose').value = decodeURIComponent(compose);
+            if (compose && compose.length > 0) {
+                try {
+                    const decodedCompose = decodeURIComponent(compose);
+                    currentTemplateCompose = decodedCompose;
+
+                    // Show preview
+                    previewEl.textContent = decodedCompose;
+                    previewSection.style.display = 'block';
+
+                    // Auto-fill the docker compose textarea
+                    document.getElementById('dockerCompose').value = decodedCompose;
+                } catch (e) {
+                    console.error('Error decoding template compose:', e);
+                    previewSection.style.display = 'none';
+                    currentTemplateCompose = '';
+                }
+            } else {
+                // Custom deployment selected - hide preview
+                previewSection.style.display = 'none';
+                currentTemplateCompose = '';
             }
         }
 
         function selectTemplate(id) {
             const select = document.getElementById('templateSelect');
-            select.value = id;
+            // Set the dropdown value
+            for (let i = 0; i < select.options.length; i++) {
+                if (select.options[i].value == id) {
+                    select.selectedIndex = i;
+                    break;
+                }
+            }
+
+            // Remove selected class from all template items
+            document.querySelectorAll('.template-item').forEach(item => {
+                item.classList.remove('selected');
+            });
+
+            // Add selected class to clicked template item
+            const clickedItem = document.querySelector(`.template-item[data-template-id="${id}"]`);
+            if (clickedItem) {
+                clickedItem.classList.add('selected');
+            }
+
             loadTemplate();
+
+            // Scroll to compose section
+            document.getElementById('dockerCompose').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        function useTemplateCompose() {
+            if (currentTemplateCompose) {
+                document.getElementById('dockerCompose').value = currentTemplateCompose;
+                document.getElementById('dockerCompose').focus();
+            }
+        }
+
+        function addEnvVar() {
+            const container = document.getElementById('envVarsContainer');
+            const row = document.createElement('div');
+            row.className = 'row mb-2 env-var-row';
+            row.innerHTML = `
+                <div class="col-5">
+                    <input type="text" class="form-control" placeholder="Variable name (e.g., DB_HOST)" name="env_key[]">
+                </div>
+                <div class="col-5">
+                    <input type="text" class="form-control" placeholder="Value" name="env_value[]">
+                </div>
+                <div class="col-2">
+                    <button type="button" class="btn btn-outline-danger w-100" onclick="removeEnvVar(this)" title="Remove variable">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </div>
+            `;
+            container.appendChild(row);
+        }
+
+        function removeEnvVar(btn) {
+            const row = btn.closest('.env-var-row');
+            if (row) {
+                row.remove();
+            }
         }
 
         function openDockerHubSearch() {
-            if (!dockerHubModal) {
-                dockerHubModal = new bootstrap.Modal(document.getElementById('dockerHubModal'));
-            }
             dockerHubModal.show();
-            document.getElementById('dockerHubSearch').focus();
+            setTimeout(() => document.getElementById('dockerHubSearch').focus(), 300);
+        }
+
+        function openPrivateRegistry() {
+            privateRegistryModal.show();
+        }
+
+        function toggleAuthFields() {
+            const method = document.getElementById('authMethod').value;
+            document.getElementById('credentialsAuth').style.display = method === 'credentials' ? 'block' : 'none';
+            document.getElementById('tokenAuth').style.display = method === 'token' ? 'block' : 'none';
         }
 
         async function searchDockerHub() {
@@ -208,15 +446,15 @@ services:
 
                 if (data.success && data.results && data.results.length > 0) {
                     resultsDiv.innerHTML = data.results.map(img => `
-                        <div class="docker-image-card p-3 border rounded mb-2" style="cursor: pointer;" onclick="selectDockerImage('${img.name}')">
+                        <div class="docker-image-card p-3 border rounded mb-2" style="cursor: pointer;" onclick="selectDockerImage('${escapeHtml(img.name)}')">
                             <div class="d-flex align-items-center">
                                 <i class="fab fa-docker fa-2x text-info me-3"></i>
                                 <div class="flex-grow-1">
-                                    <h6 class="mb-0">${img.name}</h6>
-                                    <small class="text-muted">${img.description ? img.description.substring(0, 80) + '...' : 'No description'}</small>
+                                    <h6 class="mb-0">${escapeHtml(img.name)}</h6>
+                                    <small class="text-muted">${img.description ? escapeHtml(img.description.substring(0, 80)) + '...' : 'No description'}</small>
                                     <div class="mt-1">
                                         <span class="badge bg-secondary"><i class="fas fa-star me-1"></i>${img.star_count || 0}</span>
-                                        <span class="badge bg-info"><i class="fas fa-download me-1"></i>${img.pull_count ? (img.pull_count > 1000000 ? Math.floor(img.pull_count/1000000) + 'M' : img.pull_count > 1000 ? Math.floor(img.pull_count/1000) + 'K' : img.pull_count) : '0'}</span>
+                                        <span class="badge bg-info"><i class="fas fa-download me-1"></i>${formatPullCount(img.pull_count)}</span>
                                         ${img.is_official ? '<span class="badge bg-success">Official</span>' : ''}
                                     </div>
                                 </div>
@@ -224,7 +462,7 @@ services:
                         </div>
                     `).join('');
                 } else {
-                    resultsDiv.innerHTML = '<div class="text-center py-4 text-muted"><i class="fas fa-search fa-3x mb-3"></i><p>No images found for "' + query + '"</p></div>';
+                    resultsDiv.innerHTML = '<div class="text-center py-4 text-muted"><i class="fas fa-search fa-3x mb-3"></i><p>No images found for "' + escapeHtml(query) + '"</p></div>';
                 }
             } catch (err) {
                 resultsDiv.innerHTML = '<div class="text-center py-4 text-danger"><i class="fas fa-exclamation-circle fa-3x mb-3"></i><p>Error searching Docker Hub</p></div>';
@@ -232,10 +470,8 @@ services:
         }
 
         function selectDockerImage(imageName) {
-            // Close Docker Hub modal
             dockerHubModal.hide();
 
-            // Generate a basic docker-compose for the selected image
             const compose = `version: '3.8'
 services:
   app:
@@ -248,9 +484,96 @@ services:
     #   - KEY=value
 `;
             document.getElementById('dockerCompose').value = compose;
-
-            // Clear template selection
             document.getElementById('templateSelect').value = '';
+        }
+
+        function usePrivateRegistry() {
+            const registryUrl = document.getElementById('privateRegUrl').value.trim();
+            const imageName = document.getElementById('privateRegImage').value.trim();
+            const authMethod = document.getElementById('authMethod').value;
+
+            if (!imageName) {
+                alert('Please enter an image name');
+                return;
+            }
+
+            let username = '';
+            let password = '';
+
+            if (authMethod === 'credentials') {
+                username = document.getElementById('privateRegUsername').value.trim();
+                password = document.getElementById('privateRegPassword').value;
+            } else if (authMethod === 'token') {
+                username = document.getElementById('privateRegUsername')?.value.trim() || '';
+                password = document.getElementById('privateRegToken').value;
+            }
+
+            privateRegistryModal.hide();
+
+            // Build full image path
+            const fullImage = registryUrl ? registryUrl + '/' + imageName : imageName;
+
+            // Generate docker-compose with auth comments
+            let authComment = '';
+            if (registryUrl || username) {
+                authComment = `# Registry: ${registryUrl || 'Docker Hub Private'}
+# Auth: ${username ? 'Configured (' + username + ')' : 'None'}
+`;
+            }
+
+            const compose = `${authComment}version: '3.8'
+services:
+  app:
+    image: ${fullImage}
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    # Add environment variables if needed
+    # environment:
+    #   - KEY=value
+`;
+            document.getElementById('dockerCompose').value = compose;
+            document.getElementById('templateSelect').value = '';
+
+            // Clear the form
+            document.getElementById('privateRegUrl').value = '';
+            document.getElementById('privateRegImage').value = '';
+            document.getElementById('authMethod').value = 'none';
+            document.getElementById('privateRegUsername').value = '';
+            document.getElementById('privateRegPassword').value = '';
+            if (document.getElementById('privateRegToken')) {
+                document.getElementById('privateRegToken').value = '';
+            }
+            toggleAuthFields();
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function formatPullCount(count) {
+            if (!count) return '0';
+            if (count > 1000000000) return Math.floor(count/1000000000) + 'B';
+            if (count > 1000000) return Math.floor(count/1000000) + 'M';
+            if (count > 1000) return Math.floor(count/1000) + 'K';
+            return count;
+        }
+
+        function updateTargetOptions() {
+            const targetType = document.getElementById('targetType').value;
+            const sshHostSection = document.getElementById('sshHostSelection');
+            const serverIdSelect = document.getElementById('serverId');
+
+            if (targetType === 'ssh') {
+                sshHostSection.style.display = 'block';
+                serverIdSelect.required = true;
+            } else {
+                sshHostSection.style.display = 'none';
+                serverIdSelect.required = false;
+                serverIdSelect.value = '';
+            }
         }
     </script>
 </body>

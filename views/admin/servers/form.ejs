@@ -164,6 +164,18 @@
                                 <option value="inactive" <%= server && server.status === 'inactive' ? 'selected' : '' %>>Inactive</option>
                             </select>
                         </div>
+
+                        <hr>
+
+                        <div class="form-check form-switch mb-3">
+                            <input class="form-check-input" type="checkbox" name="docker_enabled" id="dockerEnabled" value="1" <%= server && server.docker_enabled ? 'checked' : '' %>>
+                            <label class="form-check-label" for="dockerEnabled">
+                                <i class="fab fa-docker me-1 text-primary"></i>Enable Docker Management
+                            </label>
+                            <div class="small text-muted mt-1">
+                                Allow scanning and managing Docker containers on this server
+                            </div>
+                        </div>
                     </div>
 
                     <!-- Actions -->

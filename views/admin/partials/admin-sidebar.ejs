@@ -111,6 +111,25 @@
             <span>Config</span>
         </a>
 
+        <div class="menu-section">Docker Hosting</div>
+
+        <a href="/admin/docker-hosting" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'docker-hosting' ? 'active' : '' %>">
+            <i class="fab fa-docker"></i>
+            <span>Dashboard</span>
+        </a>
+        <a href="/admin/docker-hosting/packages" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'docker-packages' ? 'active' : '' %>">
+            <i class="fas fa-cubes"></i>
+            <span>Packages</span>
+        </a>
+        <a href="/admin/docker-hosting/assignments" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'docker-assignments' ? 'active' : '' %>">
+            <i class="fas fa-users-cog"></i>
+            <span>Assignments</span>
+        </a>
+        <a href="/admin/docker-hosting/usage" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'docker-usage' ? 'active' : '' %>">
+            <i class="fas fa-chart-bar"></i>
+            <span>Usage Reports</span>
+        </a>
+
         <div class="menu-section">K8s Hosting</div>
 
         <a href="/kube/dashboard" class="menu-item text-info <%= typeof activePage !== 'undefined' && activePage === 'kube-portal' ? 'active' : '' %>">
@@ -142,6 +161,41 @@
             <i class="fas fa-key"></i>
             <span>OAuth SSO</span>
         </a>
+        <a href="/admin/migrations" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'migrations' ? 'active' : '' %>">
+            <i class="fas fa-exchange-alt"></i>
+            <span>Migrations</span>
+        </a>
+        <a href="/admin/integrations" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'integrations' ? 'active' : '' %>">
+            <i class="fas fa-plug"></i>
+            <span>CI/CD Integrations</span>
+        </a>
+        <a href="/admin/integrations/dashboard" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'pipeline-dashboard' ? 'active' : '' %>">
+            <i class="fas fa-stream"></i>
+            <span>Pipeline Dashboard</span>
+        </a>
+
+        <div class="menu-section">War Room</div>
+
+        <a href="/admin/warroom" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'warroom' ? 'active' : '' %>">
+            <i class="fas fa-broadcast-tower"></i>
+            <span>Command Center</span>
+        </a>
+        <a href="/admin/warroom/sessions" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'warroom-sessions' ? 'active' : '' %>">
+            <i class="fas fa-satellite-dish"></i>
+            <span>Sessions</span>
+        </a>
+        <a href="/admin/warroom/timeline" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'warroom-timeline' ? 'active' : '' %>">
+            <i class="fas fa-project-diagram"></i>
+            <span>Migration Timeline</span>
+        </a>
+        <a href="/admin/warroom/notifications" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'warroom-notifications' ? 'active' : '' %>">
+            <i class="fas fa-bell"></i>
+            <span>Notifications</span>
+        </a>
+        <a href="/admin/warroom/approvals" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'warroom-approvals' ? 'active' : '' %>">
+            <i class="fas fa-clipboard-check"></i>
+            <span>Approvals</span>
+        </a>
 
         <div class="menu-section">Content</div>
 
@@ -167,6 +221,112 @@
         <a href="/admin/ticket-settings" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'ticket-settings' ? 'active' : '' %>">
             <i class="fas fa-sliders-h"></i>
             <span>Ticket Settings</span>
+        </a>
+
+        <div class="menu-section">Domain Management</div>
+
+        <a href="/admin/domains" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'domains' ? 'active' : '' %>">
+            <i class="fas fa-globe"></i>
+            <span>Domains</span>
+        </a>
+
+        <div class="menu-section">SSL Certificates</div>
+
+        <a href="/admin/ssl" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'ssl' ? 'active' : '' %>">
+            <i class="fas fa-certificate"></i>
+            <span>SSL Dashboard</span>
+        </a>
+        <a href="/admin/ssl/certificates" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'ssl-certificates' ? 'active' : '' %>">
+            <i class="fas fa-lock"></i>
+            <span>Certificates</span>
+        </a>
+        <a href="/admin/ssl/expiring" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'ssl-expiring' ? 'active' : '' %>">
+            <i class="fas fa-exclamation-triangle"></i>
+            <span>Expiring Soon</span>
+        </a>
+
+        <div class="menu-section">K8s NAT Management</div>
+
+        <a href="/admin/k8s-nat" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'k8s-nat' ? 'active' : '' %>">
+            <i class="fas fa-network-wired"></i>
+            <span>NAT Dashboard</span>
+        </a>
+        <a href="/admin/k8s-nat/rules" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'k8s-nat-rules' ? 'active' : '' %>">
+            <i class="fas fa-project-diagram"></i>
+            <span>NAT Rules</span>
+        </a>
+        <a href="/admin/k8s-nat/ingress" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'k8s-nat-ingress' ? 'active' : '' %>">
+            <i class="fas fa-door-open"></i>
+            <span>Ingress Rules</span>
+        </a>
+        <a href="/admin/k8s-nat/network-policies" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'k8s-nat-policies' ? 'active' : '' %>">
+            <i class="fas fa-shield-alt"></i>
+            <span>Network Policies</span>
+        </a>
+
+        <div class="menu-section">API Management</div>
+
+        <a href="/admin/api-keys" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'api-keys' ? 'active' : '' %>">
+            <i class="fas fa-key"></i>
+            <span>API Keys</span>
+        </a>
+        <a href="/admin/api-keys/list" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'api-keys-list' ? 'active' : '' %>">
+            <i class="fas fa-list"></i>
+            <span>All Keys</span>
+        </a>
+        <a href="/admin/api-keys/usage-logs" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'api-usage' ? 'active' : '' %>">
+            <i class="fas fa-chart-line"></i>
+            <span>Usage Logs</span>
+        </a>
+        <a href="/admin/api-keys/scopes" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'api-scopes' ? 'active' : '' %>">
+            <i class="fas fa-lock"></i>
+            <span>API Scopes</span>
+        </a>
+
+        <div class="menu-section">Webhooks</div>
+
+        <a href="/admin/webhooks" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'webhooks' ? 'active' : '' %>">
+            <i class="fas fa-link"></i>
+            <span>Webhook Dashboard</span>
+        </a>
+        <a href="/admin/webhooks/list" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'webhooks-list' ? 'active' : '' %>">
+            <i class="fas fa-list"></i>
+            <span>All Webhooks</span>
+        </a>
+        <a href="/admin/webhooks/deliveries" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'webhook-deliveries' ? 'active' : '' %>">
+            <i class="fas fa-paper-plane"></i>
+            <span>Deliveries</span>
+        </a>
+        <a href="/admin/webhooks/event-types" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'webhook-events' ? 'active' : '' %>">
+            <i class="fas fa-bolt"></i>
+            <span>Event Types</span>
+        </a>
+
+        <div class="menu-section">Backup Management</div>
+
+        <a href="/admin/backups" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'backups' ? 'active' : '' %>">
+            <i class="fas fa-database"></i>
+            <span>Backup Dashboard</span>
+        </a>
+        <a href="/admin/backups/list" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'backups-list' ? 'active' : '' %>">
+            <i class="fas fa-list"></i>
+            <span>All Backups</span>
+        </a>
+        <a href="/admin/backups/schedules" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'backup-schedules' ? 'active' : '' %>">
+            <i class="fas fa-clock"></i>
+            <span>Schedules</span>
+        </a>
+        <a href="/admin/backups/storage" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'backup-storage' ? 'active' : '' %>">
+            <i class="fas fa-hdd"></i>
+            <span>Storage Providers</span>
+        </a>
+        <a href="/admin/backups/restores" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'backup-restores' ? 'active' : '' %>">
+            <i class="fas fa-undo"></i>
+            <span>Restores</span>
+        </a>
+        <a href="/admin/backups/logs" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'backup-logs' ? 'active' : '' %>">
+            <i class="fas fa-history"></i>
+            <span>Backup Logs</span>
         </a>
 
         <div class="menu-section">System</div>
@@ -198,6 +358,22 @@
         <a href="/admin/logs" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'logs' ? 'active' : '' %>">
             <i class="fas fa-history"></i>
             <span>Activity Logs</span>
+        </a>
+        <a href="/admin/scheduled-tasks" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'scheduled-tasks' ? 'active' : '' %>">
+            <i class="fas fa-clock"></i>
+            <span>Scheduled Tasks</span>
+        </a>
+        <a href="/admin/settings/two-factor" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'security' ? 'active' : '' %>">
+            <i class="fas fa-shield-alt"></i>
+            <span>Two-Factor Auth</span>
+        </a>
+        <a href="/admin/sessions" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'sessions' ? 'active' : '' %>">
+            <i class="fas fa-users-cog"></i>
+            <span>Active Sessions</span>
+        </a>
+        <a href="/admin/settings/sessions" class="menu-item <%= typeof activePage !== 'undefined' && activePage === 'my-sessions' ? 'active' : '' %>">
+            <i class="fas fa-user-clock"></i>
+            <span>My Sessions</span>
         </a>
 
         <div class="menu-divider"></div>

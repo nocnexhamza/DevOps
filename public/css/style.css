@@ -930,3 +930,214 @@ section {
         font-size: 2rem;
     }
 }
+
+/* Platform Features Section */
+.platform-features {
+    background: var(--light);
+    position: relative;
+}
+
+.platform-features .section-subtitle {
+    font-size: 1.1rem;
+    max-width: 600px;
+    margin: 0 auto;
+}
+
+.platform-card {
+    background: white;
+    border-radius: 20px;
+    padding: 35px 30px;
+    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    border: 1px solid rgba(0, 102, 255, 0.1);
+    position: relative;
+    overflow: hidden;
+}
+
+.platform-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: var(--gradient);
+    transform: scaleX(0);
+    transition: transform 0.4s ease;
+}
+
+.platform-card:hover::before {
+    transform: scaleX(1);
+}
+
+.platform-card:hover {
+    transform: translateY(-10px);
+    box-shadow: 0 25px 50px rgba(0, 102, 255, 0.15);
+}
+
+.platform-icon {
+    width: 70px;
+    height: 70px;
+    border-radius: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 20px;
+    transition: all 0.4s ease;
+}
+
+.platform-icon i {
+    font-size: 2rem;
+    color: white;
+}
+
+.platform-card:hover .platform-icon {
+    transform: scale(1.1) rotate(5deg);
+}
+
+/* Platform Icon Gradients */
+.docker-gradient {
+    background: linear-gradient(135deg, #0db7ed 0%, #384d54 100%);
+}
+
+.k8s-gradient {
+    background: linear-gradient(135deg, #326ce5 0%, #1f4d9c 100%);
+}
+
+.cicd-gradient {
+    background: linear-gradient(135deg, #f05033 0%, #6e5494 100%);
+}
+
+.warroom-gradient {
+    background: linear-gradient(135deg, #dc3545 0%, #721c24 100%);
+}
+
+.monitoring-gradient {
+    background: linear-gradient(135deg, #28a745 0%, #155724 100%);
+}
+
+.templates-gradient {
+    background: linear-gradient(135deg, #ffc107 0%, #856404 100%);
+}
+
+.platform-card h4 {
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: var(--dark);
+    margin-bottom: 12px;
+}
+
+.platform-card .feature-list {
+    list-style: none;
+    padding: 0;
+    margin: 20px 0 0;
+}
+
+.platform-card .feature-list li {
+    padding: 6px 0;
+    font-size: 0.9rem;
+    color: #555;
+}
+
+.platform-card .btn-outline-primary {
+    border-width: 2px;
+    font-weight: 600;
+    padding: 10px 20px;
+    border-radius: 50px;
+}
+
+.platform-card .btn-outline-primary:hover {
+    background: var(--gradient);
+    border-color: var(--primary);
+    color: white;
+}
+
+/* Tech Stack Section */
+.tech-stack-section {
+    background: linear-gradient(135deg, #1a1a2e 0%, #0a0a1a 100%);
+    padding: 60px 0;
+}
+
+.tech-logos {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 2rem;
+}
+
+.tech-logo {
+    width: 80px;
+    height: 80px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 16px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    transition: all 0.3s ease;
+    color: rgba(255, 255, 255, 0.6);
+}
+
+.tech-logo:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: white;
+    transform: translateY(-5px);
+    border-color: var(--secondary);
+    box-shadow: 0 10px 30px rgba(0, 212, 255, 0.2);
+}
+
+.tech-logo i {
+    transition: transform 0.3s ease;
+}
+
+.tech-logo:hover i {
+    transform: scale(1.1);
+}
+
+/* Responsive Platform Features */
+@media (max-width: 992px) {
+    .platform-card {
+        padding: 30px 25px;
+    }
+
+    .platform-icon {
+        width: 60px;
+        height: 60px;
+    }
+
+    .platform-icon i {
+        font-size: 1.6rem;
+    }
+
+    .tech-logo {
+        width: 65px;
+        height: 65px;
+    }
+
+    .tech-logo i {
+        font-size: 2rem !important;
+    }
+}
+
+@media (max-width: 768px) {
+    .platform-card h4 {
+        font-size: 1.15rem;
+    }
+
+    .platform-card .feature-list li {
+        font-size: 0.85rem;
+    }
+
+    .tech-logos {
+        gap: 1rem;
+    }
+
+    .tech-logo {
+        width: 55px;
+        height: 55px;
+    }
+
+    .tech-logo i {
+        font-size: 1.5rem !important;
+    }
+}

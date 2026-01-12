@@ -118,12 +118,18 @@ const decryptPassword = (encrypted) => {
  */
 function initWebSocketServer(server) {
     const wss = new WebSocket.Server({ noServer: true });
+    const dockerWss = new WebSocket.Server({ noServer: true });
 
     // Handle upgrade requests manually to support dynamic paths
     server.on('upgrade', (request, socket, head) => {
         const pathname = request.url.split('?')[0];
 
-        if (pathname.startsWith('/ws/terminal/')) {
+        if (pathname.startsWith('/ws/docker-terminal/')) {
+            // Docker container terminal - /ws/docker-terminal/serverId/containerId
+            dockerWss.handleUpgrade(request, socket, head, (ws) => {
+                dockerWss.emit('connection', ws, request);
+            });
+        } else if (pathname.startsWith('/ws/terminal/')) {
             wss.handleUpgrade(request, socket, head, (ws) => {
                 wss.emit('connection', ws, request);
             });
@@ -132,6 +138,9 @@ function initWebSocketServer(server) {
             socket.destroy();
         }
     });
+
+    // Docker Container Terminal Handler
+    initDockerTerminalHandler(dockerWss);
 
     wss.on('connection', async (ws, req) => {
         // Extract server ID from URL
@@ -396,6 +405,179 @@ function initWebSocketServer(server) {
     });
 
     return wss;
+}
+
+/**
+ * Docker Container Terminal Handler
+ * Allows exec into Docker containers via SSH
+ */
+function initDockerTerminalHandler(dockerWss) {
+    dockerWss.on('connection', async (ws, req) => {
+        // URL format: /ws/docker-terminal/serverId/containerId
+        const urlParts = req.url.split('/');
+        const queryStart = urlParts[urlParts.length - 1].indexOf('?');
+        const containerId = queryStart > -1
+            ? urlParts[urlParts.length - 1].substring(0, queryStart)
+            : urlParts[urlParts.length - 1];
+        const serverId = urlParts[urlParts.length - 2];
+
+        console.log(`[DockerTerminal] New connection for server ${serverId}, container ${containerId}`);
+
+        let sshClient = null;
+        let sshStream = null;
+        let userId = null;
+        let serverData = null;
+
+        ws.on('message', async (message) => {
+            try {
+                const msg = JSON.parse(message);
+
+                switch (msg.type) {
+                    case 'auth':
+                        console.log(`[DockerTerminal] Auth for server ${serverId}, container ${containerId}`);
+
+                        // Verify session
+                        const cookies = req.headers.cookie || '';
+                        const sessionMatch = cookies.match(/connect\.sid=([^;]+)/);
+
+                        if (!sessionMatch) {
+                            ws.send(JSON.stringify({ type: 'error', message: 'Authentication required' }));
+                            ws.close();
+                            return;
+                        }
+
+                        try {
+                            // Get server details
+                            const [servers] = await db.query('SELECT * FROM client_servers WHERE id = ?', [serverId]);
+
+                            if (servers.length === 0) {
+                                ws.send(JSON.stringify({ type: 'error', message: 'Server not found' }));
+                                ws.close();
+                                return;
+                            }
+
+                            serverData = servers[0];
+                            userId = serverData.user_id;
+
+                            // Decrypt credentials
+                            const password = decryptPassword(serverData.password_encrypted);
+                            const privateKey = decryptPassword(serverData.ssh_key);
+
+                            // Create SSH connection
+                            sshClient = new SSHClient();
+
+                            sshClient.on('ready', () => {
+                                console.log(`[DockerTerminal] SSH connected to ${serverData.hostname}`);
+
+                                // Execute docker exec with PTY
+                                const dockerCmd = `docker exec -it ${containerId} /bin/bash || docker exec -it ${containerId} /bin/sh`;
+
+                                sshClient.exec(dockerCmd, { pty: { term: 'xterm-256color', cols: 80, rows: 24 } }, (err, stream) => {
+                                    if (err) {
+                                        ws.send(JSON.stringify({ type: 'error', message: 'Docker exec failed', details: err.message }));
+                                        return;
+                                    }
+
+                                    sshStream = stream;
+                                    ws.send(JSON.stringify({ type: 'connected', container: containerId }));
+
+                                    // Log the connection
+                                    db.query(`
+                                        INSERT INTO ssh_docker_activity_logs (server_id, user_id, action, container_id, status, ip_address)
+                                        VALUES (?, ?, 'exec', ?, 'success', ?)
+                                    `, [serverId, userId, containerId, req.socket.remoteAddress]).catch(console.error);
+
+                                    // Forward output
+                                    stream.on('data', (data) => {
+                                        if (ws.readyState === WebSocket.OPEN) {
+                                            ws.send(JSON.stringify({ type: 'data', data: data.toString('utf8') }));
+                                        }
+                                    });
+
+                                    stream.stderr.on('data', (data) => {
+                                        if (ws.readyState === WebSocket.OPEN) {
+                                            ws.send(JSON.stringify({ type: 'data', data: data.toString('utf8') }));
+                                        }
+                                    });
+
+                                    stream.on('close', () => {
+                                        ws.send(JSON.stringify({ type: 'disconnected', message: 'Container session closed' }));
+                                        ws.close();
+                                    });
+                                });
+                            });
+
+                            sshClient.on('error', (err) => {
+                                console.error('[DockerTerminal] SSH error:', err);
+                                ws.send(JSON.stringify({ type: 'error', message: 'Connection failed', details: err.message }));
+
+                                db.query(`
+                                    INSERT INTO ssh_docker_activity_logs (server_id, user_id, action, container_id, status, error_message, ip_address)
+                                    VALUES (?, ?, 'exec', ?, 'failed', ?, ?)
+                                `, [serverId, userId, containerId, err.message, req.socket.remoteAddress]).catch(console.error);
+                            });
+
+                            // Connect config
+                            const connectConfig = {
+                                host: serverData.hostname,
+                                port: serverData.port || 22,
+                                username: serverData.username,
+                                readyTimeout: 20000
+                            };
+
+                            if (serverData.auth_method === 'ssh_key' && privateKey) {
+                                connectConfig.privateKey = privateKey;
+                            } else if (password) {
+                                connectConfig.password = password;
+                                connectConfig.tryKeyboard = true;
+                            }
+
+                            // Keyboard-interactive auth
+                            sshClient.on('keyboard-interactive', (name, instructions, instructionsLang, prompts, finish) => {
+                                finish(prompts.map(() => password));
+                            });
+
+                            sshClient.connect(connectConfig);
+
+                        } catch (error) {
+                            console.error('[DockerTerminal] Error:', error);
+                            ws.send(JSON.stringify({ type: 'error', message: 'Server error', details: error.message }));
+                        }
+                        break;
+
+                    case 'data':
+                        if (sshStream && sshStream.writable) {
+                            sshStream.write(msg.data);
+                        }
+                        break;
+
+                    case 'resize':
+                        if (sshStream) {
+                            sshStream.setWindow(msg.rows, msg.cols, msg.rows * 16, msg.cols * 8);
+                        }
+                        break;
+
+                    case 'disconnect':
+                        if (sshStream) sshStream.end();
+                        if (sshClient) sshClient.end();
+                        ws.send(JSON.stringify({ type: 'disconnected', reason: 'user' }));
+                        break;
+                }
+            } catch (error) {
+                console.error('[DockerTerminal] Message error:', error);
+            }
+        });
+
+        ws.on('close', () => {
+            console.log('[DockerTerminal] Connection closed');
+            if (sshStream) sshStream.end();
+            if (sshClient) sshClient.end();
+        });
+
+        ws.on('error', (error) => {
+            console.error('[DockerTerminal] WebSocket error:', error);
+        });
+    });
 }
 
 module.exports = {

@@ -2,6 +2,7 @@ const db = require('../config/database');
 const portainerService = require('../services/portainerService');
 const grafanaService = require('../services/grafanaService');
 const prometheusService = require('../services/prometheusService');
+const sshDockerService = require('../services/sshDockerService');
 const { logActivity } = require('../services/activityLogService');
 
 const monitoringController = {
@@ -28,15 +29,30 @@ const monitoringController = {
                 FROM client_environments
             `);
 
-            // Get container stats
-            const [containerStats] = await db.query(`
-                SELECT
-                    COUNT(*) as total,
-                    SUM(CASE WHEN status = 'running' THEN 1 ELSE 0 END) as running,
-                    SUM(CASE WHEN status = 'stopped' THEN 1 ELSE 0 END) as stopped,
-                    SUM(CASE WHEN status = 'exited' THEN 1 ELSE 0 END) as exited
-                FROM client_containers
-            `);
+            // Get container stats - fetch live from Portainer
+            let containerStats = [{ total: 0, running: 0, stopped: 0, exited: 0 }];
+            try {
+                const endpointId = await portainerService.getDefaultEndpointId();
+                const liveContainers = await portainerService.getContainers(endpointId, true);
+                containerStats = [{
+                    total: liveContainers.length,
+                    running: liveContainers.filter(c => c.State === 'running').length,
+                    stopped: liveContainers.filter(c => c.State === 'exited' || c.State === 'dead').length,
+                    exited: liveContainers.filter(c => c.State === 'exited').length
+                }];
+            } catch (err) {
+                console.error('Failed to get live container stats:', err.message);
+                // Fallback to database
+                const [dbStats] = await db.query(`
+                    SELECT
+                        COUNT(*) as total,
+                        SUM(CASE WHEN status = 'running' THEN 1 ELSE 0 END) as running,
+                        SUM(CASE WHEN status = 'stopped' THEN 1 ELSE 0 END) as stopped,
+                        SUM(CASE WHEN status = 'exited' THEN 1 ELSE 0 END) as exited
+                    FROM client_containers
+                `);
+                containerStats = dbStats;
+            }
 
             // Get deployment stats
             const [deploymentStats] = await db.query(`
@@ -345,20 +361,114 @@ const monitoringController = {
         }
     },
 
-    // Containers Management
+    // Containers Management - Fetch from Portainer AND SSH Docker hosts
     containersIndex: async (req, res) => {
         try {
-            const [containers] = await db.query(`
+            const { source } = req.query; // Filter: 'portainer', 'ssh', or 'all'
+            let portainerContainers = [];
+            let sshContainers = [];
+            let portainerError = null;
+            let sshErrors = [];
+
+            // Fetch containers from Portainer (unless filtering to SSH only)
+            if (source !== 'ssh') {
+                try {
+                    const endpointId = await portainerService.getDefaultEndpointId();
+                    const rawContainers = await portainerService.getContainers(endpointId, true);
+                    portainerContainers = rawContainers.map(c => ({
+                        id: c.Id,
+                        container_id: c.Id,
+                        container_name: c.Names[0]?.replace(/^\//, '') || c.Id.substring(0, 12),
+                        image: c.Image,
+                        status: c.State.toLowerCase(),
+                        state_status: c.Status,
+                        created: new Date(c.Created * 1000).toLocaleString(),
+                        ports: c.Ports?.map(p => p.PublicPort ? `${p.PublicPort}:${p.PrivatePort}/${p.Type}` : `${p.PrivatePort}/${p.Type}`).filter(Boolean) || [],
+                        labels: c.Labels || {},
+                        is_live: true,
+                        source: 'portainer',
+                        server_name: 'Portainer (Local)',
+                        server_id: null
+                    }));
+                } catch (err) {
+                    console.error('Failed to fetch live containers from Portainer:', err.message);
+                    portainerError = err.message;
+                }
+            }
+
+            // Fetch containers from SSH Docker hosts (unless filtering to Portainer only)
+            if (source !== 'portainer') {
+                try {
+                    const dockerServers = await sshDockerService.getDockerEnabledServers();
+
+                    for (const server of dockerServers) {
+                        try {
+                            const containers = await sshDockerService.getContainers(server.id);
+                            sshContainers = sshContainers.concat(containers.map(c => ({
+                                ...c,
+                                id: `${server.id}_${c.container_id}`,
+                                is_live: true,
+                                source: 'ssh',
+                                server_name: server.name,
+                                server_id: server.id,
+                                owner_name: server.owner_name
+                            })));
+                        } catch (err) {
+                            console.error(`Failed to fetch containers from ${server.name}:`, err.message);
+                            sshErrors.push({ server: server.name, error: err.message });
+                        }
+                    }
+                } catch (err) {
+                    console.error('Failed to get Docker-enabled servers:', err.message);
+                }
+            }
+
+            // Get synced containers from database for client assignment info
+            const [dbContainers] = await db.query(`
                 SELECT cc.*, ce.environment_name, u.full_name as client_name
                 FROM client_containers cc
                 JOIN client_environments ce ON cc.environment_id = ce.id
                 JOIN users u ON ce.client_id = u.id
-                ORDER BY cc.container_name
+            `);
+
+            // Create lookup map for client info
+            const dbContainerMap = {};
+            dbContainers.forEach(c => {
+                dbContainerMap[c.container_id] = c;
+            });
+
+            // Merge: add client info to portainer containers
+            const mergedPortainerContainers = portainerContainers.map(c => {
+                const dbInfo = dbContainerMap[c.container_id];
+                return {
+                    ...c,
+                    environment_name: dbInfo?.environment_name || 'Unassigned',
+                    client_name: dbInfo?.client_name || '-',
+                    db_id: dbInfo?.id || null
+                };
+            });
+
+            // Combine all containers
+            const allContainers = [...mergedPortainerContainers, ...sshContainers];
+
+            // Get Docker-enabled servers for filter dropdown
+            const [dockerServers] = await db.query(`
+                SELECT id, name, hostname, docker_container_count, last_docker_scan, docker_scan_status
+                FROM client_servers
+                WHERE docker_enabled = TRUE AND status = 'active'
+                ORDER BY name
             `);
 
             res.render('admin/monitoring/containers', {
                 title: 'Containers',
-                containers,
+                containers: allContainers,
+                portainerError,
+                sshErrors,
+                liveCount: allContainers.length,
+                portainerCount: portainerContainers.length,
+                sshCount: sshContainers.length,
+                dockerServers,
+                currentSource: source || 'all',
                 user: req.session
             });
         } catch (error) {
@@ -370,49 +480,65 @@ const monitoringController = {
 
     containerAction: async (req, res) => {
         try {
-            const { id } = req.params;
-            const { action } = req.body;
+            const { id } = req.params; // Format: "serverId_containerId" for SSH, or just containerId for Portainer
+            const { action, source, server_id } = req.body;
 
-            const [containers] = await db.query(`
-                SELECT cc.*, ce.portainer_endpoint_id
-                FROM client_containers cc
-                JOIN client_environments ce ON cc.environment_id = ce.id
-                WHERE cc.id = ?
-            `, [id]);
+            // Determine if this is an SSH container or Portainer container
+            if (source === 'ssh' && server_id) {
+                // SSH Docker container action
+                let result;
+                switch (action) {
+                    case 'start':
+                        result = await sshDockerService.startContainer(server_id, id, req.session.userId, req.ip);
+                        break;
+                    case 'stop':
+                        result = await sshDockerService.stopContainer(server_id, id, req.session.userId, req.ip);
+                        break;
+                    case 'restart':
+                        result = await sshDockerService.restartContainer(server_id, id, req.session.userId, req.ip);
+                        break;
+                    case 'remove':
+                        result = await sshDockerService.removeContainer(server_id, id, true, req.session.userId, req.ip);
+                        break;
+                    default:
+                        req.flash('error', 'Invalid action');
+                        return res.redirect('/admin/monitoring/containers');
+                }
 
-            if (containers.length === 0) {
-                req.flash('error', 'Container not found');
-                return res.redirect('/admin/monitoring/containers');
+                req.flash('success', `Container ${action} successful`);
+            } else {
+                // Portainer container action (existing logic)
+                const endpointId = await portainerService.getDefaultEndpointId();
+
+                let result;
+                switch (action) {
+                    case 'start':
+                        result = await portainerService.startContainer(endpointId, id);
+                        break;
+                    case 'stop':
+                        result = await portainerService.stopContainer(endpointId, id);
+                        break;
+                    case 'restart':
+                        result = await portainerService.restartContainer(endpointId, id);
+                        break;
+                    default:
+                        req.flash('error', 'Invalid action');
+                        return res.redirect('/admin/monitoring/containers');
+                }
+
+                // Update database if container is synced
+                await db.query('UPDATE client_containers SET status = ? WHERE container_id = ?',
+                    [action === 'stop' ? 'stopped' : 'running', id]);
+
+                // Log activity
+                await db.query(`
+                    INSERT INTO monitoring_activity_logs (user_id, action_type, resource_type, resource_id, ip_address, user_agent)
+                    VALUES (?, ?, 'container', ?, ?, ?)
+                `, [req.session.userId, `container_${action}`, id.substring(0, 12), req.ip, req.get('user-agent')]);
+
+                req.flash('success', `Container ${action} successful`);
             }
 
-            const container = containers[0];
-            const endpointId = container.portainer_endpoint_id || 1;
-
-            let result;
-            switch (action) {
-                case 'start':
-                    result = await portainerService.startContainer(endpointId, container.container_id);
-                    await db.query('UPDATE client_containers SET status = ? WHERE id = ?', ['running', id]);
-                    break;
-                case 'stop':
-                    result = await portainerService.stopContainer(endpointId, container.container_id);
-                    await db.query('UPDATE client_containers SET status = ? WHERE id = ?', ['stopped', id]);
-                    break;
-                case 'restart':
-                    result = await portainerService.restartContainer(endpointId, container.container_id);
-                    await db.query('UPDATE client_containers SET status = ? WHERE id = ?', ['running', id]);
-                    break;
-                default:
-                    req.flash('error', 'Invalid action');
-                    return res.redirect('/admin/monitoring/containers');
-            }
-
-            await db.query(`
-                INSERT INTO monitoring_activity_logs (user_id, environment_id, action_type, resource_type, resource_id, resource_name, ip_address, user_agent)
-                VALUES (?, ?, ?, 'container', ?, ?, ?, ?)
-            `, [req.session.userId, container.environment_id, `container_${action}`, container.container_id, container.container_name, req.ip, req.get('user-agent')]);
-
-            req.flash('success', `Container ${action} successful`);
             res.redirect('/admin/monitoring/containers');
         } catch (error) {
             console.error('Container action error:', error);
@@ -421,27 +547,104 @@ const monitoringController = {
         }
     },
 
-    containerLogs: async (req, res) => {
+    // SSH Docker container logs
+    sshContainerLogs: async (req, res) => {
         try {
-            const { id } = req.params;
+            const { serverId, containerId } = req.params;
             const { tail = 100 } = req.query;
 
-            const [containers] = await db.query(`
-                SELECT cc.*, ce.portainer_endpoint_id
-                FROM client_containers cc
-                JOIN client_environments ce ON cc.environment_id = ce.id
-                WHERE cc.id = ?
-            `, [id]);
+            const logs = await sshDockerService.getContainerLogs(serverId, containerId, tail);
+            res.json({ logs });
+        } catch (error) {
+            console.error('SSH container logs error:', error);
+            res.json({ error: error.message });
+        }
+    },
 
-            if (containers.length === 0) {
-                return res.json({ error: 'Container not found' });
+    // SSH Docker container stats
+    sshContainerStats: async (req, res) => {
+        try {
+            const { serverId, containerId } = req.params;
+            const stats = await sshDockerService.getContainerStats(serverId, containerId);
+            res.json({ stats });
+        } catch (error) {
+            console.error('SSH container stats error:', error);
+            res.json({ error: error.message });
+        }
+    },
+
+    // Scan all SSH Docker hosts
+    scanDockerHosts: async (req, res) => {
+        try {
+            const results = await sshDockerService.scanAllServers();
+            req.flash('success', `Scanned ${results.length} Docker hosts`);
+            res.redirect('/admin/monitoring/containers');
+        } catch (error) {
+            console.error('Scan Docker hosts error:', error);
+            req.flash('error', 'Failed to scan Docker hosts: ' + error.message);
+            res.redirect('/admin/monitoring/containers');
+        }
+    },
+
+    // Check Docker on a specific server
+    checkServerDocker: async (req, res) => {
+        try {
+            const { serverId } = req.params;
+            const result = await sshDockerService.checkDocker(serverId);
+            res.json(result);
+        } catch (error) {
+            res.json({ success: false, error: error.message });
+        }
+    },
+
+    // Docker terminal page
+    dockerTerminal: async (req, res) => {
+        try {
+            const { serverId, containerId } = req.params;
+
+            // Get server info
+            const [servers] = await db.query(`
+                SELECT cs.*, u.full_name as owner_name
+                FROM client_servers cs
+                LEFT JOIN users u ON cs.user_id = u.id
+                WHERE cs.id = ?
+            `, [serverId]);
+
+            if (servers.length === 0) {
+                req.flash('error', 'Server not found');
+                return res.redirect('/admin/monitoring/containers');
             }
 
-            const container = containers[0];
-            const endpointId = container.portainer_endpoint_id || 1;
+            const server = servers[0];
 
-            const logs = await portainerService.getContainerLogs(endpointId, container.container_id, tail);
+            // Get container info from cache
+            const [containers] = await db.query(
+                'SELECT * FROM ssh_docker_containers WHERE server_id = ? AND container_id = ?',
+                [serverId, containerId]
+            );
 
+            const container = containers[0] || { container_id: containerId, container_name: containerId };
+
+            res.render('admin/monitoring/docker-terminal', {
+                title: `Terminal: ${container.container_name}`,
+                server,
+                container,
+                user: req.session
+            });
+        } catch (error) {
+            console.error('Docker terminal error:', error);
+            req.flash('error', 'Failed to load terminal');
+            res.redirect('/admin/monitoring/containers');
+        }
+    },
+
+    containerLogs: async (req, res) => {
+        try {
+            const { id } = req.params; // Docker container ID
+            const { tail = 100 } = req.query;
+            const endpointId = await portainerService.getDefaultEndpointId();
+
+            const logs = await portainerService.getContainerLogs(endpointId, id, tail);
             res.json({ logs });
         } catch (error) {
             console.error('Container logs error:', error);
@@ -451,23 +654,10 @@ const monitoringController = {
 
     containerStats: async (req, res) => {
         try {
-            const { id } = req.params;
+            const { id } = req.params; // Docker container ID
+            const endpointId = await portainerService.getDefaultEndpointId();
 
-            const [containers] = await db.query(`
-                SELECT cc.*, ce.portainer_endpoint_id
-                FROM client_containers cc
-                JOIN client_environments ce ON cc.environment_id = ce.id
-                WHERE cc.id = ?
-            `, [id]);
-
-            if (containers.length === 0) {
-                return res.json({ error: 'Container not found' });
-            }
-
-            const container = containers[0];
-            const endpointId = container.portainer_endpoint_id || 1;
-
-            const stats = await portainerService.getContainerStats(endpointId, container.container_id);
+            const stats = await portainerService.getContainerStats(endpointId, id);
 
             res.json({ stats });
         } catch (error) {
@@ -683,11 +873,20 @@ const monitoringController = {
             `);
             const [templates] = await db.query('SELECT * FROM deployment_templates WHERE is_active = TRUE ORDER BY is_featured DESC, name');
 
+            // Get Docker-enabled servers for SSH deployment option
+            const [dockerServers] = await db.query(`
+                SELECT id, name, hostname, docker_container_count, docker_scan_status
+                FROM client_servers
+                WHERE docker_enabled = TRUE AND status = 'active'
+                ORDER BY name
+            `);
+
             res.render('admin/monitoring/deployment-form', {
                 title: 'New Deployment',
                 deployment: null,
                 environments,
                 templates,
+                dockerServers,
                 user: req.session
             });
         } catch (error) {
@@ -699,7 +898,20 @@ const monitoringController = {
 
     deploymentStore: async (req, res) => {
         try {
-            const { environment_id, template_id, deployment_name, docker_compose, environment_variables } = req.body;
+            const { environment_id, template_id, deployment_name, docker_compose, env_key, env_value, target_type, server_id } = req.body;
+
+            // Process environment variables from form arrays
+            let envVarsObj = {};
+            if (env_key && env_value) {
+                const keys = Array.isArray(env_key) ? env_key : [env_key];
+                const values = Array.isArray(env_value) ? env_value : [env_value];
+                keys.forEach((key, i) => {
+                    if (key && key.trim()) {
+                        envVarsObj[key.trim()] = values[i] || '';
+                    }
+                });
+            }
+            const envVarsJson = JSON.stringify(envVarsObj);
 
             // If template selected, get template docker compose
             let composeContent = docker_compose;
@@ -714,36 +926,65 @@ const monitoringController = {
                 INSERT INTO client_deployments
                 (environment_id, template_id, deployment_name, docker_compose, environment_variables, deployed_by, status)
                 VALUES (?, ?, ?, ?, ?, ?, 'pending')
-            `, [environment_id, template_id || null, deployment_name, composeContent, environment_variables, req.session.userId]);
+            `, [environment_id, template_id || null, deployment_name, composeContent, envVarsJson, req.session.userId]);
 
-            // Get environment info for Portainer deployment
-            const [environments] = await db.query('SELECT * FROM client_environments WHERE id = ?', [environment_id]);
-
-            if (environments.length > 0 && environments[0].portainer_endpoint_id) {
+            // Handle SSH Docker Host deployment
+            if (target_type === 'ssh' && server_id) {
                 try {
-                    // Update status to deploying
                     await db.query('UPDATE client_deployments SET status = ?, started_at = NOW() WHERE id = ?', ['deploying', result.insertId]);
 
-                    // Deploy to Portainer
-                    const envVars = environment_variables ? JSON.parse(environment_variables) : [];
-                    const stackResult = await portainerService.deployStack(
-                        environments[0].portainer_endpoint_id,
-                        deployment_name,
+                    // Deploy via SSH using docker-compose
+                    const deployResult = await sshDockerService.deployCompose(
+                        server_id,
                         composeContent,
-                        envVars.map(e => ({ name: e.key, value: e.value }))
+                        deployment_name,
+                        req.session.userId,
+                        req.ip
                     );
 
-                    // Update with stack ID and running status
-                    await db.query('UPDATE client_deployments SET stack_id = ?, status = ?, completed_at = NOW() WHERE id = ?',
-                        [stackResult.Id, 'running', result.insertId]);
+                    await db.query('UPDATE client_deployments SET status = ?, completed_at = NOW() WHERE id = ?',
+                        ['running', result.insertId]);
 
-                    // Update template usage count
                     if (template_id) {
                         await db.query('UPDATE deployment_templates SET usage_count = usage_count + 1 WHERE id = ?', [template_id]);
                     }
+
+                    req.flash('success', 'Deployment created successfully on SSH host');
                 } catch (deployError) {
                     await db.query('UPDATE client_deployments SET status = ?, error_message = ? WHERE id = ?',
                         ['failed', deployError.message, result.insertId]);
+                    req.flash('error', 'Deployment failed: ' + deployError.message);
+                }
+            } else {
+                // Portainer deployment (existing logic)
+                const [environments] = await db.query('SELECT * FROM client_environments WHERE id = ?', [environment_id]);
+
+                if (environments.length > 0 && environments[0].portainer_endpoint_id) {
+                    try {
+                        // Update status to deploying
+                        await db.query('UPDATE client_deployments SET status = ?, started_at = NOW() WHERE id = ?', ['deploying', result.insertId]);
+
+                        // Deploy to Portainer - convert object to array format
+                        const envVarsArray = Object.entries(envVarsObj).map(([name, value]) => ({ name, value }));
+                        const stackResult = await portainerService.deployStack(
+                            environments[0].portainer_endpoint_id,
+                            deployment_name,
+                            composeContent,
+                            envVarsArray
+                        );
+
+                        // Update with stack ID and running status
+                        await db.query('UPDATE client_deployments SET stack_id = ?, status = ?, completed_at = NOW() WHERE id = ?',
+                            [stackResult.Id, 'running', result.insertId]);
+
+                        // Update template usage count
+                        if (template_id) {
+                            await db.query('UPDATE deployment_templates SET usage_count = usage_count + 1 WHERE id = ?', [template_id]);
+                        }
+                    } catch (deployError) {
+                        await db.query('UPDATE client_deployments SET status = ?, error_message = ? WHERE id = ?',
+                            ['failed', deployError.message, result.insertId]);
+                    }
                 }
             }
 
@@ -964,7 +1205,8 @@ const monitoringController = {
             }
 
             const env = environments[0];
-            const endpointId = env.portainer_endpoint_id || 1;
+            const defaultEndpoint = await portainerService.getDefaultEndpointId();
+            const endpointId = env.portainer_endpoint_id || defaultEndpoint;
 
             const containers = await portainerService.getContainers(endpointId);
 

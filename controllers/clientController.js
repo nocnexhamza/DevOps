@@ -1,6 +1,13 @@
 const db = require('../config/database');
 const bcrypt = require('bcryptjs');
 const { logActivity } = require('../services/activityLogService');
+const sshDockerService = require('../services/sshDockerService');
+const twoFactorService = require('../services/twoFactorService');
+const sessionManagementService = require('../services/sessionManagementService');
+const passwordResetService = require('../services/passwordResetService');
+const apiKeyService = require('../services/apiKeyService');
+const webhookService = require('../services/webhookService');
+const backupService = require('../services/backupService');
 
 // NOTE: This is a placeholder. Extract the actual logic from server.js lines ~797-1341
 
@@ -35,11 +42,31 @@ const clientController = {
                 return res.redirect('/client/login');
             }
 
+            // Check if 2FA is enabled
+            if (user.two_factor_enabled) {
+                // Set pending 2FA session
+                req.session.pending2FA = true;
+                req.session.pendingUserId = user.id;
+                req.session.pendingUserEmail = user.email;
+                req.session.pendingUserName = user.full_name;
+                req.session.pendingUserRole = user.role;
+                return res.redirect('/client/verify-2fa');
+            }
+
             // Set session
             req.session.userId = user.id;
             req.session.userEmail = user.email;
             req.session.userName = user.full_name;
             req.session.role = user.role;
+
+            // Create session record for tracking
+            try {
+                const sessionData = await sessionManagementService.createSession(user.id, req);
+                req.session.sessionToken = sessionData.sessionToken;
+            } catch (sessionError) {
+                console.error('Session tracking error:', sessionError);
+                // Continue login even if session tracking fails
+            }
 
             // Log activity
             await logActivity(user.id, 'login', 'User logged in', req.ip, req.get('user-agent'));
@@ -97,6 +124,102 @@ const clientController = {
             }
             res.redirect('/client/login');
         });
+    },
+
+    // ==================== PASSWORD RESET ====================
+
+    // Forgot Password page
+    forgotPassword: (req, res) => {
+        res.render('client/forgot-password', {
+            pageTitle: 'Forgot Password',
+            messages: {
+                success: req.flash('success'),
+                error: req.flash('error')
+            }
+        });
+    },
+
+    // Forgot Password POST
+    forgotPasswordPost: async (req, res) => {
+        const { email } = req.body;
+
+        try {
+            const result = await passwordResetService.requestReset(
+                email,
+                req.ip,
+                req.get('user-agent')
+            );
+
+            // Always show success message to prevent email enumeration
+            req.flash('success', result.message);
+            res.redirect('/client/forgot-password');
+        } catch (error) {
+            console.error('Password reset request error:', error);
+            req.flash('error', 'An error occurred. Please try again.');
+            res.redirect('/client/forgot-password');
+        }
+    },
+
+    // Reset Password page
+    resetPassword: async (req, res) => {
+        const { token } = req.params;
+
+        try {
+            const validation = await passwordResetService.validateToken(token);
+
+            if (!validation.valid) {
+                req.flash('error', validation.message);
+                return res.redirect('/client/forgot-password');
+            }
+
+            res.render('client/reset-password', {
+                pageTitle: 'Reset Password',
+                token,
+                email: validation.email,
+                messages: {
+                    success: req.flash('success'),
+                    error: req.flash('error')
+                }
+            });
+        } catch (error) {
+            console.error('Reset password page error:', error);
+            req.flash('error', 'Invalid or expired reset link.');
+            res.redirect('/client/forgot-password');
+        }
+    },
+
+    // Reset Password POST
+    resetPasswordPost: async (req, res) => {
+        const { token } = req.params;
+        const { password, confirm_password } = req.body;
+
+        // Validate passwords match
+        if (password !== confirm_password) {
+            req.flash('error', 'Passwords do not match.');
+            return res.redirect(`/client/reset-password/${token}`);
+        }
+
+        // Validate password strength
+        if (password.length < 8) {
+            req.flash('error', 'Password must be at least 8 characters long.');
+            return res.redirect(`/client/reset-password/${token}`);
+        }
+
+        try {
+            const result = await passwordResetService.resetPassword(token, password, req.ip);
+
+            if (result.success) {
+                req.flash('success', result.message);
+                res.redirect('/client/login');
+            } else {
+                req.flash('error', result.message);
+                res.redirect(`/client/reset-password/${token}`);
+            }
+        } catch (error) {
+            console.error('Password reset error:', error);
+            req.flash('error', 'An error occurred. Please try again.');
+            res.redirect('/client/forgot-password');
+        }
     },
 
     // Dashboard
@@ -1467,7 +1590,16 @@ const clientController = {
     monitoringDeployCreate: async (req, res) => {
         try {
             const userId = req.session.userId;
-            const { template_id, deployment_name, environment_variables } = req.body;
+            const {
+                template_id,
+                deployment_name,
+                custom_docker_image,
+                registry_url,
+                registry_username,
+                registry_password,
+                env_key,
+                env_value
+            } = req.body;
 
             // Get client's environment
             const [environments] = await db.query(
@@ -1482,31 +1614,85 @@ const clientController = {
 
             const environment = environments[0];
 
-            // Get template
-            const [templates] = await db.query(
-                'SELECT * FROM deployment_templates WHERE id = ? AND is_active = TRUE',
-                [template_id]
-            );
-
-            if (templates.length === 0) {
-                req.flash('error', 'Template not found');
-                return res.redirect('/client/monitoring/deploy');
+            // Process environment variables from form arrays
+            let envVars = {};
+            if (env_key && env_value) {
+                const keys = Array.isArray(env_key) ? env_key : [env_key];
+                const values = Array.isArray(env_value) ? env_value : [env_value];
+                keys.forEach((key, i) => {
+                    if (key && key.trim()) {
+                        envVars[key.trim()] = values[i] || '';
+                    }
+                });
             }
 
-            const template = templates[0];
+            let dockerCompose;
+            let templateId = null;
+
+            // Check if using custom image (Docker Hub or Private Registry)
+            if (template_id === 'custom' && custom_docker_image) {
+                // Generate docker-compose for custom image
+                const imageName = custom_docker_image;
+
+                // Build environment section for compose
+                let envSection = '';
+                if (Object.keys(envVars).length > 0) {
+                    envSection = '\n    environment:\n' +
+                        Object.entries(envVars).map(([k, v]) => `      - ${k}=${v}`).join('\n');
+                }
+
+                // Add registry auth as comment if provided
+                let authComment = '';
+                if (registry_url || registry_username) {
+                    authComment = `# Registry: ${registry_url || 'Docker Hub'}\n# Auth: ${registry_username ? 'Configured' : 'None'}\n`;
+                }
+
+                dockerCompose = `${authComment}version: '3.8'
+services:
+  app:
+    image: ${imageName}
+    restart: unless-stopped
+    ports:
+      - "8080:80"${envSection}
+`;
+
+                // Store registry credentials in environment variables for the deployment
+                if (registry_username || registry_password) {
+                    envVars['_REGISTRY_URL'] = registry_url || '';
+                    envVars['_REGISTRY_USERNAME'] = registry_username || '';
+                    envVars['_REGISTRY_PASSWORD'] = registry_password || '';
+                }
+
+            } else {
+                // Get template
+                const [templates] = await db.query(
+                    'SELECT * FROM deployment_templates WHERE id = ? AND is_active = TRUE',
+                    [template_id]
+                );
+
+                if (templates.length === 0) {
+                    req.flash('error', 'Template not found');
+                    return res.redirect('/client/monitoring/deploy');
+                }
+
+                const template = templates[0];
+                dockerCompose = template.docker_compose;
+                templateId = template.id;
+
+                // Update template usage count
+                await db.query('UPDATE deployment_templates SET usage_count = usage_count + 1 WHERE id = ?', [template.id]);
+            }
 
             // Create deployment record
             await db.query(`
                 INSERT INTO client_deployments
                 (environment_id, template_id, deployment_name, docker_compose, environment_variables, status, deployed_by, started_at)
                 VALUES (?, ?, ?, ?, ?, 'pending', ?, NOW())
-            `, [environment.id, template.id, deployment_name, template.docker_compose, JSON.stringify(environment_variables || {}), userId]);
-
-            // Update template usage count
-            await db.query('UPDATE deployment_templates SET usage_count = usage_count + 1 WHERE id = ?', [template.id]);
+            `, [environment.id, templateId, deployment_name, dockerCompose, JSON.stringify(envVars), userId]);
 
             // Log activity
-            await logActivity(userId, 'deploy', `Deployment ${deployment_name} created`, req.ip, req.get('user-agent'));
+            const deployType = templateId ? 'template deployment' : 'custom image deployment';
+            await logActivity(userId, 'deploy', `${deployType}: ${deployment_name} created`, req.ip, req.get('user-agent'));
 
             req.flash('success', 'Deployment created successfully');
             res.redirect('/client/monitoring');
@@ -1636,6 +1822,2317 @@ const clientController = {
         } catch (error) {
             console.error('Docker Hub search error:', error);
             res.json({ success: false, error: 'Failed to search Docker Hub' });
+        }
+    },
+
+    // Get template content for auto-fill
+    getTemplateContent: async (req, res) => {
+        try {
+            const templateId = req.params.id;
+
+            const [templates] = await db.query(
+                'SELECT id, name, docker_compose, icon, category FROM deployment_templates WHERE id = ? AND is_active = TRUE',
+                [templateId]
+            );
+
+            if (templates.length === 0) {
+                return res.json({ success: false, error: 'Template not found' });
+            }
+
+            const template = templates[0];
+            res.json({
+                success: true,
+                template: {
+                    id: template.id,
+                    name: template.name,
+                    docker_compose: template.docker_compose,
+                    icon: template.icon,
+                    category: template.category
+                }
+            });
+        } catch (error) {
+            console.error('Get template content error:', error);
+            res.json({ success: false, error: 'Failed to get template content' });
+        }
+    },
+
+    // ==================== DOCKER HOSTING ====================
+
+    // Docker Hosting Dashboard
+    dockerHostingDashboard: async (req, res) => {
+        try {
+            const clientId = req.session.userId;
+
+            // Get client's active Docker assignment
+            const [assignments] = await db.query(`
+                SELECT cda.*, dhp.name as package_name, dhp.vcpu_cores, dhp.ram_gb,
+                       dhp.storage_gb, dhp.container_limit, dhp.features
+                FROM client_docker_assignments cda
+                JOIN docker_hosting_packages dhp ON cda.package_id = dhp.id
+                WHERE cda.client_id = ? AND cda.status = 'active'
+                LIMIT 1
+            `, [clientId]);
+
+            if (assignments.length === 0) {
+                return res.render('client/docker-hosting/no-package', {
+                    pageTitle: 'Docker Hosting',
+                    user: req.session
+                });
+            }
+
+            const assignment = assignments[0];
+
+            // Get containers from Portainer or database
+            let containers = [];
+            let stats = { runningContainers: 0, stoppedContainers: 0, totalDeployments: 0, activeDomains: 0 };
+
+            // Get deployments count
+            const [deployments] = await db.query(
+                'SELECT COUNT(*) as count FROM client_deployments WHERE environment_id IN (SELECT id FROM client_environments WHERE client_id = ?)',
+                [clientId]
+            );
+            stats.totalDeployments = deployments[0].count;
+
+            // Get containers from Portainer if environment exists
+            const [environments] = await db.query(
+                'SELECT * FROM client_environments WHERE client_id = ? AND status = "active" LIMIT 1',
+                [clientId]
+            );
+
+            if (environments.length > 0 && environments[0].portainer_endpoint_id) {
+                try {
+                    const portainerService = require('../services/portainerService');
+                    const rawContainers = await portainerService.getContainers(environments[0].portainer_endpoint_id);
+
+                    containers = rawContainers.map(c => ({
+                        id: c.Id,
+                        name: c.Names[0]?.replace(/^\//, '') || 'unnamed',
+                        image: c.Image,
+                        state: c.State,
+                        status: c.Status,
+                        created: c.Created * 1000,
+                        ports: c.Ports?.map(p => p.PublicPort ? `${p.PublicPort}:${p.PrivatePort}` : `${p.PrivatePort}`) || [],
+                        cpu: '0%',
+                        memory: '0 MB'
+                    }));
+
+                    stats.runningContainers = containers.filter(c => c.state === 'running').length;
+                    stats.stoppedContainers = containers.filter(c => c.state !== 'running').length;
+                } catch (err) {
+                    console.error('Portainer containers error:', err);
+                }
+            }
+
+            // Get recent activity
+            const [activities] = await db.query(`
+                SELECT * FROM docker_activity_logs
+                WHERE assignment_id = ?
+                ORDER BY created_at DESC LIMIT 10
+            `, [assignment.id]);
+
+            // Calculate usage (mock data for now - would come from Portainer stats)
+            const usage = {
+                cpu: { used: 0, percent: 0 },
+                memory: { used: '0 GB', percent: 0 },
+                storage: { used: '0 GB', percent: 0 }
+            };
+
+            res.render('client/docker-hosting/dashboard', {
+                pageTitle: 'Docker Hosting Dashboard',
+                assignment,
+                containers,
+                stats,
+                usage,
+                activities,
+                user: req.session,
+                messages: req.flash(),
+                csrfToken: req.csrfToken ? req.csrfToken() : ''
+            });
+        } catch (error) {
+            console.error('Docker hosting dashboard error:', error);
+            req.flash('error', 'Failed to load dashboard');
+            res.redirect('/client/dashboard');
+        }
+    },
+
+    // Docker Hosting Containers List
+    dockerHostingContainers: async (req, res) => {
+        try {
+            const clientId = req.session.userId;
+
+            // Get assignment
+            const [assignments] = await db.query(`
+                SELECT cda.*, dhp.name as package_name, dhp.vcpu_cores, dhp.ram_gb,
+                       dhp.storage_gb, dhp.container_limit
+                FROM client_docker_assignments cda
+                JOIN docker_hosting_packages dhp ON cda.package_id = dhp.id
+                WHERE cda.client_id = ? AND cda.status = 'active'
+                LIMIT 1
+            `, [clientId]);
+
+            if (assignments.length === 0) {
+                return res.redirect('/client/docker-hosting');
+            }
+
+            const assignment = assignments[0];
+            let containers = [];
+
+            // Get environment
+            const [environments] = await db.query(
+                'SELECT * FROM client_environments WHERE client_id = ? AND status = "active" LIMIT 1',
+                [clientId]
+            );
+
+            if (environments.length > 0 && environments[0].portainer_endpoint_id) {
+                try {
+                    const portainerService = require('../services/portainerService');
+                    const rawContainers = await portainerService.getContainers(environments[0].portainer_endpoint_id);
+
+                    containers = rawContainers.map(c => ({
+                        id: c.Id,
+                        name: c.Names[0]?.replace(/^\//, '') || 'unnamed',
+                        image: c.Image,
+                        state: c.State,
+                        status: c.Status,
+                        created: c.Created * 1000,
+                        ports: c.Ports?.map(p => p.PublicPort ? `${p.PublicPort}:${p.PrivatePort}` : `${p.PrivatePort}`) || [],
+                        cpu: '0%',
+                        memory: '0 MB'
+                    }));
+                } catch (err) {
+                    console.error('Portainer containers error:', err);
+                }
+            }
+
+            res.render('client/docker-hosting/containers/index', {
+                pageTitle: 'Containers',
+                assignment,
+                containers,
+                user: req.session,
+                messages: req.flash(),
+                csrfToken: req.csrfToken ? req.csrfToken() : ''
+            });
+        } catch (error) {
+            console.error('Docker hosting containers error:', error);
+            req.flash('error', 'Failed to load containers');
+            res.redirect('/client/docker-hosting');
+        }
+    },
+
+    // Container Detail
+    dockerHostingContainerDetail: async (req, res) => {
+        try {
+            const clientId = req.session.userId;
+            const containerId = req.params.id;
+
+            // Get assignment
+            const [assignments] = await db.query(`
+                SELECT cda.*, dhp.name as package_name, dhp.vcpu_cores, dhp.ram_gb,
+                       dhp.storage_gb, dhp.container_limit
+                FROM client_docker_assignments cda
+                JOIN docker_hosting_packages dhp ON cda.package_id = dhp.id
+                WHERE cda.client_id = ? AND cda.status = 'active'
+                LIMIT 1
+            `, [clientId]);
+
+            if (assignments.length === 0) {
+                return res.redirect('/client/docker-hosting');
+            }
+
+            const assignment = assignments[0];
+
+            // Get environment
+            const [environments] = await db.query(
+                'SELECT * FROM client_environments WHERE client_id = ? AND status = "active" LIMIT 1',
+                [clientId]
+            );
+
+            if (environments.length === 0) {
+                req.flash('error', 'No environment found');
+                return res.redirect('/client/docker-hosting/containers');
+            }
+
+            let container = null;
+            let logs = [];
+
+            try {
+                const portainerService = require('../services/portainerService');
+                const containerInfo = await portainerService.getContainerDetails(environments[0].portainer_endpoint_id, containerId);
+
+                container = {
+                    id: containerInfo.Id,
+                    name: containerInfo.Name?.replace(/^\//, '') || 'unnamed',
+                    image: containerInfo.Config?.Image || '',
+                    state: containerInfo.State?.Status || 'unknown',
+                    health: containerInfo.State?.Health?.Status,
+                    created: containerInfo.Created,
+                    started: containerInfo.State?.StartedAt,
+                    command: containerInfo.Config?.Cmd?.join(' ') || '',
+                    env: containerInfo.Config?.Env || [],
+                    ports: Object.entries(containerInfo.NetworkSettings?.Ports || {}).map(([k, v]) => ({
+                        private: k,
+                        public: v?.[0]?.HostPort ? `${v[0].HostIp || '0.0.0.0'}:${v[0].HostPort}` : null
+                    })),
+                    networks: containerInfo.NetworkSettings?.Networks || {},
+                    mounts: containerInfo.Mounts || [],
+                    cpu: '0%',
+                    memory: '0 MB',
+                    memoryLimit: 'Unlimited',
+                    memoryPercent: 0
+                };
+
+                // Get logs
+                const rawLogs = await portainerService.getContainerLogs(environments[0].portainer_endpoint_id, containerId, 100);
+                logs = rawLogs.split('\n').filter(l => l.trim());
+            } catch (err) {
+                console.error('Container detail error:', err);
+                req.flash('error', 'Failed to get container details');
+                return res.redirect('/client/docker-hosting/containers');
+            }
+
+            res.render('client/docker-hosting/containers/detail', {
+                pageTitle: container.name,
+                assignment,
+                container,
+                logs,
+                user: req.session,
+                messages: req.flash(),
+                csrfToken: req.csrfToken ? req.csrfToken() : ''
+            });
+        } catch (error) {
+            console.error('Container detail error:', error);
+            req.flash('error', 'Failed to load container');
+            res.redirect('/client/docker-hosting/containers');
+        }
+    },
+
+    // Container Action (start/stop/restart/pause/unpause)
+    dockerHostingContainerAction: async (req, res) => {
+        try {
+            const clientId = req.session.userId;
+            const { id, action } = req.params;
+
+            if (!['start', 'stop', 'restart', 'pause', 'unpause'].includes(action)) {
+                return res.json({ success: false, message: 'Invalid action' });
+            }
+
+            // Verify ownership
+            const [environments] = await db.query(
+                'SELECT * FROM client_environments WHERE client_id = ? AND status = "active" LIMIT 1',
+                [clientId]
+            );
+
+            if (environments.length === 0) {
+                return res.json({ success: false, message: 'No environment found' });
+            }
+
+            const portainerService = require('../services/portainerService');
+            await portainerService.containerAction(environments[0].portainer_endpoint_id, id, action);
+
+            // Log activity
+            const [assignments] = await db.query(
+                'SELECT id FROM client_docker_assignments WHERE client_id = ? AND status = "active" LIMIT 1',
+                [clientId]
+            );
+
+            if (assignments.length > 0) {
+                await db.query(`
+                    INSERT INTO docker_activity_logs (assignment_id, action, resource_type, resource_id, status, created_at)
+                    VALUES (?, ?, 'container', ?, 'success', NOW())
+                `, [assignments[0].id, action, id]);
+            }
+
+            res.json({ success: true, message: `Container ${action} successful` });
+        } catch (error) {
+            console.error('Container action error:', error);
+            res.json({ success: false, message: error.message || 'Action failed' });
+        }
+    },
+
+    // Delete Container
+    dockerHostingContainerDelete: async (req, res) => {
+        try {
+            const clientId = req.session.userId;
+            const containerId = req.params.id;
+
+            // Verify ownership
+            const [environments] = await db.query(
+                'SELECT * FROM client_environments WHERE client_id = ? AND status = "active" LIMIT 1',
+                [clientId]
+            );
+
+            if (environments.length === 0) {
+                return res.json({ success: false, message: 'No environment found' });
+            }
+
+            const portainerService = require('../services/portainerService');
+
+            // Stop container first if running
+            try {
+                await portainerService.containerAction(environments[0].portainer_endpoint_id, containerId, 'stop');
+            } catch (e) { /* ignore if already stopped */ }
+
+            // Delete container
+            await portainerService.deleteContainer(environments[0].portainer_endpoint_id, containerId);
+
+            // Log activity
+            const [assignments] = await db.query(
+                'SELECT id FROM client_docker_assignments WHERE client_id = ? AND status = "active" LIMIT 1',
+                [clientId]
+            );
+
+            if (assignments.length > 0) {
+                await db.query(`
+                    INSERT INTO docker_activity_logs (assignment_id, action, resource_type, resource_id, status, created_at)
+                    VALUES (?, 'delete', 'container', ?, 'success', NOW())
+                `, [assignments[0].id, containerId]);
+            }
+
+            res.json({ success: true, message: 'Container deleted successfully' });
+        } catch (error) {
+            console.error('Container delete error:', error);
+            res.json({ success: false, message: error.message || 'Delete failed' });
+        }
+    },
+
+    // Container Logs Page
+    dockerHostingContainerLogsPage: async (req, res) => {
+        try {
+            const clientId = req.session.userId;
+            const containerId = req.params.id;
+
+            // Get assignment
+            const [assignments] = await db.query(`
+                SELECT cda.*, dhp.name as package_name
+                FROM client_docker_assignments cda
+                JOIN docker_hosting_packages dhp ON cda.package_id = dhp.id
+                WHERE cda.client_id = ? AND cda.status = 'active'
+                LIMIT 1
+            `, [clientId]);
+
+            if (assignments.length === 0) {
+                return res.redirect('/client/docker-hosting');
+            }
+
+            const assignment = assignments[0];
+
+            // Get environment
+            const [environments] = await db.query(
+                'SELECT * FROM client_environments WHERE client_id = ? AND status = "active" LIMIT 1',
+                [clientId]
+            );
+
+            if (environments.length === 0) {
+                req.flash('error', 'No environment found');
+                return res.redirect('/client/docker-hosting/containers');
+            }
+
+            // Get container info
+            let container = null;
+            try {
+                const portainerService = require('../services/portainerService');
+                const containerInfo = await portainerService.getContainerDetails(environments[0].portainer_endpoint_id, containerId);
+
+                container = {
+                    id: containerInfo.Id,
+                    name: containerInfo.Name?.replace(/^\//, '') || 'unnamed',
+                    image: containerInfo.Config?.Image || '',
+                    state: containerInfo.State?.Status || 'unknown'
+                };
+            } catch (err) {
+                console.error('Container info error:', err);
+                req.flash('error', 'Failed to get container info');
+                return res.redirect('/client/docker-hosting/containers');
+            }
+
+            res.render('client/docker-hosting/containers/logs', {
+                pageTitle: `Logs - ${container.name}`,
+                assignment,
+                container,
+                user: req.session,
+                messages: req.flash(),
+                csrfToken: req.csrfToken ? req.csrfToken() : ''
+            });
+        } catch (error) {
+            console.error('Container logs page error:', error);
+            req.flash('error', 'Failed to load logs page');
+            res.redirect('/client/docker-hosting/containers');
+        }
+    },
+
+    // Get Container Logs (API)
+    dockerHostingContainerLogs: async (req, res) => {
+        try {
+            const clientId = req.session.userId;
+            const containerId = req.params.id;
+            const lines = parseInt(req.query.lines) || 100;
+
+            const [environments] = await db.query(
+                'SELECT * FROM client_environments WHERE client_id = ? AND status = "active" LIMIT 1',
+                [clientId]
+            );
+
+            if (environments.length === 0) {
+                return res.json({ success: false, message: 'No environment found' });
+            }
+
+            const portainerService = require('../services/portainerService');
+            const rawLogs = await portainerService.getContainerLogs(environments[0].portainer_endpoint_id, containerId, lines);
+            const logs = rawLogs.split('\n').filter(l => l.trim());
+
+            res.json({ success: true, logs });
+        } catch (error) {
+            console.error('Container logs error:', error);
+            res.json({ success: false, message: error.message });
+        }
+    },
+
+    // ==================== DOCKER HOSTING API ENDPOINTS ====================
+
+    // Get real-time stats for all containers
+    dockerHostingRealtimeStats: async (req, res) => {
+        try {
+            const clientId = req.session.userId;
+
+            const [environments] = await db.query(
+                'SELECT * FROM client_environments WHERE client_id = ? AND status = "active" LIMIT 1',
+                [clientId]
+            );
+
+            if (environments.length === 0) {
+                return res.json({ success: false, message: 'No environment found' });
+            }
+
+            const portainerService = require('../services/portainerService');
+            const endpointId = environments[0].portainer_endpoint_id;
+
+            // Get all containers
+            const containers = await portainerService.getContainers(endpointId);
+
+            // Get stats for each running container
+            const statsPromises = containers
+                .filter(c => c.State === 'running')
+                .map(async (c) => {
+                    try {
+                        const stats = await portainerService.getContainerStats(endpointId, c.Id);
+
+                        // Calculate CPU percentage
+                        let cpuPercent = 0;
+                        if (stats.cpu_stats && stats.precpu_stats) {
+                            const cpuDelta = stats.cpu_stats.cpu_usage.total_usage - stats.precpu_stats.cpu_usage.total_usage;
+                            const systemDelta = stats.cpu_stats.system_cpu_usage - stats.precpu_stats.system_cpu_usage;
+                            const numCpus = stats.cpu_stats.online_cpus || 1;
+                            if (systemDelta > 0) {
+                                cpuPercent = (cpuDelta / systemDelta) * numCpus * 100;
+                            }
+                        }
+
+                        // Calculate memory usage
+                        let memUsage = 0;
+                        let memLimit = 0;
+                        let memPercent = 0;
+                        if (stats.memory_stats) {
+                            memUsage = stats.memory_stats.usage || 0;
+                            memLimit = stats.memory_stats.limit || 0;
+                            if (memLimit > 0) {
+                                memPercent = (memUsage / memLimit) * 100;
+                            }
+                        }
+
+                        // Network I/O
+                        let netRx = 0;
+                        let netTx = 0;
+                        if (stats.networks) {
+                            Object.values(stats.networks).forEach(net => {
+                                netRx += net.rx_bytes || 0;
+                                netTx += net.tx_bytes || 0;
+                            });
+                        }
+
+                        return {
+                            id: c.Id,
+                            name: c.Names[0]?.replace(/^\//, '') || 'unnamed',
+                            cpu: cpuPercent.toFixed(2),
+                            memory: {
+                                usage: (memUsage / 1024 / 1024).toFixed(2),
+                                limit: (memLimit / 1024 / 1024 / 1024).toFixed(2),
+                                percent: memPercent.toFixed(2)
+                            },
+                            network: {
+                                rx: (netRx / 1024 / 1024).toFixed(2),
+                                tx: (netTx / 1024 / 1024).toFixed(2)
+                            }
+                        };
+                    } catch (err) {
+                        return {
+                            id: c.Id,
+                            name: c.Names[0]?.replace(/^\//, '') || 'unnamed',
+                            cpu: '0',
+                            memory: { usage: '0', limit: '0', percent: '0' },
+                            network: { rx: '0', tx: '0' },
+                            error: err.message
+                        };
+                    }
+                });
+
+            const containerStats = await Promise.all(statsPromises);
+
+            // Calculate totals
+            let totalCpu = 0;
+            let totalMemory = 0;
+            let totalMemoryLimit = 0;
+
+            containerStats.forEach(s => {
+                totalCpu += parseFloat(s.cpu) || 0;
+                totalMemory += parseFloat(s.memory.usage) || 0;
+                totalMemoryLimit += parseFloat(s.memory.limit) * 1024 || 0; // Convert GB to MB
+            });
+
+            res.json({
+                success: true,
+                timestamp: Date.now(),
+                containers: containerStats,
+                totals: {
+                    cpu: totalCpu.toFixed(2),
+                    memory: totalMemory.toFixed(2),
+                    memoryLimit: totalMemoryLimit.toFixed(2)
+                }
+            });
+        } catch (error) {
+            console.error('Realtime stats error:', error);
+            res.json({ success: false, message: error.message });
+        }
+    },
+
+    // Get quick deploy templates
+    dockerHostingTemplates: async (req, res) => {
+        try {
+            const [templates] = await db.query(`
+                SELECT id, name, description, icon, category, docker_compose, is_official
+                FROM deployment_templates
+                WHERE is_active = TRUE
+                ORDER BY is_official DESC, category, name
+            `);
+
+            // Group by category
+            const grouped = {};
+            templates.forEach(t => {
+                if (!grouped[t.category]) {
+                    grouped[t.category] = [];
+                }
+                grouped[t.category].push(t);
+            });
+
+            res.json({ success: true, templates, grouped });
+        } catch (error) {
+            console.error('Templates error:', error);
+            res.json({ success: false, message: error.message });
+        }
+    },
+
+    // Quick deploy from template
+    dockerHostingQuickDeploy: async (req, res) => {
+        try {
+            const clientId = req.session.userId;
+            const { template_id, stack_name, env_vars } = req.body;
+
+            // Verify assignment and limits
+            const [assignments] = await db.query(`
+                SELECT cda.*, dhp.container_limit
+                FROM client_docker_assignments cda
+                JOIN docker_hosting_packages dhp ON cda.package_id = dhp.id
+                WHERE cda.client_id = ? AND cda.status = 'active'
+                LIMIT 1
+            `, [clientId]);
+
+            if (assignments.length === 0) {
+                return res.json({ success: false, message: 'No active hosting package' });
+            }
+
+            // Get environment
+            const [environments] = await db.query(
+                'SELECT * FROM client_environments WHERE client_id = ? AND status = "active" LIMIT 1',
+                [clientId]
+            );
+
+            if (environments.length === 0) {
+                return res.json({ success: false, message: 'No environment found' });
+            }
+
+            // Get template
+            const [templates] = await db.query(
+                'SELECT * FROM deployment_templates WHERE id = ? AND is_active = TRUE',
+                [template_id]
+            );
+
+            if (templates.length === 0) {
+                return res.json({ success: false, message: 'Template not found' });
+            }
+
+            const template = templates[0];
+            const portainerService = require('../services/portainerService');
+            const endpointId = environments[0].portainer_endpoint_id;
+
+            // Check container limit
+            const containers = await portainerService.getContainers(endpointId);
+            if (containers.length >= assignments[0].container_limit) {
+                return res.json({ success: false, message: `Container limit reached (${assignments[0].container_limit})` });
+            }
+
+            // Replace env vars in compose if provided
+            let composeContent = template.docker_compose;
+            if (env_vars && typeof env_vars === 'object') {
+                Object.entries(env_vars).forEach(([key, value]) => {
+                    composeContent = composeContent.replace(new RegExp(`\\$\\{${key}\\}`, 'g'), value);
+                    composeContent = composeContent.replace(new RegExp(`\\$${key}`, 'g'), value);
+                });
+            }
+
+            // Deploy stack
+            const result = await portainerService.deployStack(
+                endpointId,
+                stack_name || `${template.name.toLowerCase().replace(/\s+/g, '-')}-${Date.now()}`,
+                composeContent,
+                env_vars ? Object.entries(env_vars).map(([name, value]) => ({ name, value })) : []
+            );
+
+            // Log activity
+            await db.query(`
+                INSERT INTO docker_activity_logs (assignment_id, action, resource_type, resource_name, status, details, created_at)
+                VALUES (?, 'deploy', 'stack', ?, 'success', ?, NOW())
+            `, [assignments[0].id, stack_name || template.name, JSON.stringify({ template_id, stack_id: result.Id })]);
+
+            res.json({
+                success: true,
+                message: `${template.name} deployed successfully`,
+                stack: result
+            });
+        } catch (error) {
+            console.error('Quick deploy error:', error);
+            res.json({ success: false, message: error.message });
+        }
+    },
+
+    // Get historical stats (stored in database)
+    dockerHostingHistoricalStats: async (req, res) => {
+        try {
+            const clientId = req.session.userId;
+            const hours = parseInt(req.query.hours) || 24;
+
+            const [assignments] = await db.query(
+                'SELECT id FROM client_docker_assignments WHERE client_id = ? AND status = "active" LIMIT 1',
+                [clientId]
+            );
+
+            if (assignments.length === 0) {
+                return res.json({ success: false, message: 'No active assignment' });
+            }
+
+            // Get historical stats from database
+            const [stats] = await db.query(`
+                SELECT cpu_percent, memory_percent, memory_used_mb, network_rx_mb, network_tx_mb, recorded_at
+                FROM docker_resource_stats
+                WHERE assignment_id = ?
+                AND recorded_at >= DATE_SUB(NOW(), INTERVAL ? HOUR)
+                ORDER BY recorded_at ASC
+            `, [assignments[0].id, hours]);
+
+            // Format for Chart.js
+            const labels = stats.map(s => new Date(s.recorded_at).toLocaleTimeString());
+            const cpuData = stats.map(s => parseFloat(s.cpu_percent) || 0);
+            const memoryData = stats.map(s => parseFloat(s.memory_percent) || 0);
+            const networkRxData = stats.map(s => parseFloat(s.network_rx_mb) || 0);
+            const networkTxData = stats.map(s => parseFloat(s.network_tx_mb) || 0);
+
+            res.json({
+                success: true,
+                labels,
+                datasets: {
+                    cpu: cpuData,
+                    memory: memoryData,
+                    networkRx: networkRxData,
+                    networkTx: networkTxData
+                }
+            });
+        } catch (error) {
+            console.error('Historical stats error:', error);
+            res.json({ success: false, message: error.message });
+        }
+    },
+
+    // ==================== SSH Docker Management ====================
+
+    // List Docker containers from client's SSH servers
+    sshDockerContainers: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+
+            // Get client's Docker-enabled servers
+            const [servers] = await db.query(
+                'SELECT * FROM client_servers WHERE user_id = ? AND docker_enabled = TRUE AND status = "active"',
+                [userId]
+            );
+
+            // Get containers from each server
+            let allContainers = [];
+            for (const server of servers) {
+                const [containers] = await db.query(
+                    'SELECT * FROM ssh_docker_containers WHERE server_id = ? ORDER BY container_name',
+                    [server.id]
+                );
+                containers.forEach(c => {
+                    c.server = server;
+                });
+                allContainers = allContainers.concat(containers);
+            }
+
+            res.render('client/servers/docker-containers', {
+                pageTitle: 'Docker Containers',
+                servers,
+                containers: allContainers
+            });
+        } catch (error) {
+            console.error('SSH Docker containers error:', error);
+            req.flash('error', 'Error loading Docker containers');
+            res.redirect('/client/servers');
+        }
+    },
+
+    // Scan a server for Docker containers
+    sshDockerScan: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const serverId = req.params.id;
+
+            // Verify ownership
+            const [servers] = await db.query(
+                'SELECT * FROM client_servers WHERE id = ? AND user_id = ? AND docker_enabled = TRUE',
+                [serverId, userId]
+            );
+
+            if (servers.length === 0) {
+                return res.json({ success: false, message: 'Server not found or Docker not enabled' });
+            }
+
+            const server = servers[0];
+            const result = await sshDockerService.scanServer(server);
+
+            if (result.success) {
+                res.json({
+                    success: true,
+                    message: `Found ${result.containerCount} containers`,
+                    containerCount: result.containerCount
+                });
+            } else {
+                res.json({ success: false, message: result.error });
+            }
+        } catch (error) {
+            console.error('SSH Docker scan error:', error);
+            res.json({ success: false, message: error.message });
+        }
+    },
+
+    // Container action (start/stop/restart)
+    sshDockerContainerAction: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const { serverId, containerId } = req.params;
+            const { action } = req.body;
+
+            // Verify ownership
+            const [servers] = await db.query(
+                'SELECT * FROM client_servers WHERE id = ? AND user_id = ? AND docker_enabled = TRUE',
+                [serverId, userId]
+            );
+
+            if (servers.length === 0) {
+                return res.json({ success: false, message: 'Server not found or access denied' });
+            }
+
+            const server = servers[0];
+            let result;
+
+            switch (action) {
+                case 'start':
+                    result = await sshDockerService.startContainer(server, containerId);
+                    break;
+                case 'stop':
+                    result = await sshDockerService.stopContainer(server, containerId);
+                    break;
+                case 'restart':
+                    result = await sshDockerService.restartContainer(server, containerId);
+                    break;
+                default:
+                    return res.json({ success: false, message: 'Invalid action' });
+            }
+
+            // Log activity
+            await logActivity(userId, 'docker_action', `${action} container ${containerId} on ${server.name}`, req.ip, req.get('user-agent'));
+
+            res.json(result);
+        } catch (error) {
+            console.error('SSH Docker action error:', error);
+            res.json({ success: false, message: error.message });
+        }
+    },
+
+    // Get container logs
+    sshDockerContainerLogs: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const { serverId, containerId } = req.params;
+            const { lines = 100 } = req.query;
+
+            // Verify ownership
+            const [servers] = await db.query(
+                'SELECT * FROM client_servers WHERE id = ? AND user_id = ? AND docker_enabled = TRUE',
+                [serverId, userId]
+            );
+
+            if (servers.length === 0) {
+                return res.json({ success: false, message: 'Server not found or access denied' });
+            }
+
+            const result = await sshDockerService.getContainerLogs(servers[0], containerId, parseInt(lines));
+            res.json(result);
+        } catch (error) {
+            console.error('SSH Docker logs error:', error);
+            res.json({ success: false, message: error.message });
+        }
+    },
+
+    // Docker terminal page
+    sshDockerTerminal: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const { serverId, containerId } = req.params;
+
+            // Verify ownership
+            const [servers] = await db.query(
+                'SELECT * FROM client_servers WHERE id = ? AND user_id = ? AND docker_enabled = TRUE',
+                [serverId, userId]
+            );
+
+            if (servers.length === 0) {
+                req.flash('error', 'Server not found or access denied');
+                return res.redirect('/client/servers/docker');
+            }
+
+            const server = servers[0];
+
+            // Get container info
+            const [containers] = await db.query(
+                'SELECT * FROM ssh_docker_containers WHERE server_id = ? AND container_id = ?',
+                [serverId, containerId]
+            );
+
+            if (containers.length === 0) {
+                req.flash('error', 'Container not found');
+                return res.redirect('/client/servers/docker');
+            }
+
+            res.render('client/servers/docker-terminal', {
+                pageTitle: 'Docker Terminal',
+                server,
+                container: containers[0]
+            });
+        } catch (error) {
+            console.error('SSH Docker terminal error:', error);
+            req.flash('error', 'Error loading Docker terminal');
+            res.redirect('/client/servers/docker');
+        }
+    },
+
+    // ==================== TWO-FACTOR AUTHENTICATION ====================
+
+    // 2FA Verification Page (after login)
+    verify2FA: async (req, res) => {
+        if (!req.session.pending2FA) {
+            return res.redirect('/client/login');
+        }
+
+        // Check rate limit
+        const rateLimit = await twoFactorService.checkRateLimit(
+            req.session.pendingUserId,
+            req.ip
+        );
+
+        res.render('client/verify-2fa', {
+            pageTitle: 'Two-Factor Authentication',
+            email: req.session.pendingUserEmail,
+            rateLimited: rateLimit.limited,
+            resetTime: rateLimit.resetTime
+        });
+    },
+
+    // 2FA Verification POST
+    verify2FAPost: async (req, res) => {
+        if (!req.session.pending2FA) {
+            return res.redirect('/client/login');
+        }
+
+        const { code, recovery_code } = req.body;
+        const userId = req.session.pendingUserId;
+
+        try {
+            // Check rate limit
+            const rateLimit = await twoFactorService.checkRateLimit(userId, req.ip);
+            if (rateLimit.limited) {
+                req.flash('error', `Too many failed attempts. Try again after ${rateLimit.resetTime.toLocaleTimeString()}`);
+                return res.redirect('/client/verify-2fa');
+            }
+
+            // Get user's 2FA secret
+            const status = await twoFactorService.get2FAStatus(userId);
+            let verified = false;
+
+            if (recovery_code) {
+                // Verify recovery code
+                verified = await twoFactorService.verifyRecoveryCode(userId, recovery_code);
+                if (verified) {
+                    await logActivity(userId, '2fa_recovery', 'Used recovery code for login', req.ip, req.get('user-agent'));
+                }
+            } else if (code) {
+                // Verify TOTP code
+                verified = twoFactorService.verifyToken(status.secret, code);
+            }
+
+            // Log attempt
+            await twoFactorService.logAttempt(userId, req.ip, verified);
+
+            if (!verified) {
+                req.flash('error', 'Invalid verification code');
+                return res.redirect('/client/verify-2fa');
+            }
+
+            // Set full session
+            req.session.userId = req.session.pendingUserId;
+            req.session.userEmail = req.session.pendingUserEmail;
+            req.session.userName = req.session.pendingUserName;
+            req.session.role = req.session.pendingUserRole;
+
+            // Clear pending flags
+            delete req.session.pending2FA;
+            delete req.session.pendingUserId;
+            delete req.session.pendingUserEmail;
+            delete req.session.pendingUserName;
+            delete req.session.pendingUserRole;
+
+            // Create session record for tracking
+            try {
+                const sessionData = await sessionManagementService.createSession(userId, req);
+                req.session.sessionToken = sessionData.sessionToken;
+            } catch (sessionError) {
+                console.error('Session tracking error:', sessionError);
+            }
+
+            // Log activity
+            await logActivity(userId, 'login', 'User logged in with 2FA', req.ip, req.get('user-agent'));
+
+            req.flash('success', 'Welcome back!');
+            res.redirect('/client/dashboard');
+        } catch (error) {
+            console.error('2FA verification error:', error);
+            req.flash('error', 'Verification failed. Please try again.');
+            res.redirect('/client/verify-2fa');
+        }
+    },
+
+    // 2FA Settings Page
+    twoFactorSettings: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const status = await twoFactorService.get2FAStatus(userId);
+            const remainingCodes = await twoFactorService.getRemainingRecoveryCodesCount(userId);
+
+            res.render('client/settings/two-factor', {
+                pageTitle: 'Two-Factor Authentication',
+                twoFactorEnabled: status.enabled,
+                remainingCodes: remainingCodes
+            });
+        } catch (error) {
+            console.error('2FA settings error:', error);
+            req.flash('error', 'Error loading 2FA settings');
+            res.redirect('/client/profile');
+        }
+    },
+
+    // Enable 2FA - Generate secret and show QR code
+    enable2FA: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const email = req.session.userEmail;
+
+            // Check if already enabled
+            const status = await twoFactorService.get2FAStatus(userId);
+            if (status.enabled) {
+                req.flash('error', '2FA is already enabled');
+                return res.redirect('/client/settings/two-factor');
+            }
+
+            // Generate new secret
+            const secretData = await twoFactorService.generateSecret(email);
+
+            // Store secret temporarily in session for verification
+            req.session.pending2FASecret = secretData.secret;
+
+            res.render('client/settings/two-factor-setup', {
+                pageTitle: 'Enable Two-Factor Authentication',
+                qrCode: secretData.qr_code,
+                secret: secretData.secret
+            });
+        } catch (error) {
+            console.error('2FA enable error:', error);
+            req.flash('error', 'Error enabling 2FA');
+            res.redirect('/client/settings/two-factor');
+        }
+    },
+
+    // Verify 2FA Setup - Confirm the code works before enabling
+    verify2FASetup: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const { code } = req.body;
+            const secret = req.session.pending2FASecret;
+
+            if (!secret) {
+                req.flash('error', 'Setup session expired. Please try again.');
+                return res.redirect('/client/settings/two-factor');
+            }
+
+            // Verify the code
+            const verified = twoFactorService.verifyToken(secret, code);
+
+            if (!verified) {
+                req.flash('error', 'Invalid code. Please try again.');
+                return res.redirect('/client/settings/two-factor/enable');
+            }
+
+            // Enable 2FA
+            await twoFactorService.enable2FA(userId, secret);
+
+            // Generate recovery codes
+            const recoveryCodes = twoFactorService.generateRecoveryCodes(10);
+            await twoFactorService.saveRecoveryCodes(userId, recoveryCodes);
+
+            // Clear session secret
+            delete req.session.pending2FASecret;
+
+            // Log activity
+            await logActivity(userId, '2fa_enabled', 'Two-factor authentication enabled', req.ip, req.get('user-agent'));
+
+            // Show recovery codes
+            res.render('client/settings/two-factor-recovery', {
+                pageTitle: 'Recovery Codes',
+                recoveryCodes: recoveryCodes
+            });
+        } catch (error) {
+            console.error('2FA setup verification error:', error);
+            req.flash('error', 'Error verifying 2FA setup');
+            res.redirect('/client/settings/two-factor');
+        }
+    },
+
+    // Disable 2FA
+    disable2FA: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const { password } = req.body;
+
+            // Verify password
+            const [users] = await db.query('SELECT password FROM users WHERE id = ?', [userId]);
+            if (users.length === 0) {
+                req.flash('error', 'User not found');
+                return res.redirect('/client/settings/two-factor');
+            }
+
+            const isMatch = await bcrypt.compare(password, users[0].password);
+            if (!isMatch) {
+                req.flash('error', 'Invalid password');
+                return res.redirect('/client/settings/two-factor');
+            }
+
+            // Disable 2FA
+            await twoFactorService.disable2FA(userId);
+
+            // Log activity
+            await logActivity(userId, '2fa_disabled', 'Two-factor authentication disabled', req.ip, req.get('user-agent'));
+
+            req.flash('success', 'Two-factor authentication has been disabled');
+            res.redirect('/client/settings/two-factor');
+        } catch (error) {
+            console.error('2FA disable error:', error);
+            req.flash('error', 'Error disabling 2FA');
+            res.redirect('/client/settings/two-factor');
+        }
+    },
+
+    // Regenerate Recovery Codes
+    regenerateRecoveryCodes: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const { password } = req.body;
+
+            // Verify password
+            const [users] = await db.query('SELECT password FROM users WHERE id = ?', [userId]);
+            if (users.length === 0) {
+                req.flash('error', 'User not found');
+                return res.redirect('/client/settings/two-factor');
+            }
+
+            const isMatch = await bcrypt.compare(password, users[0].password);
+            if (!isMatch) {
+                req.flash('error', 'Invalid password');
+                return res.redirect('/client/settings/two-factor');
+            }
+
+            // Generate new recovery codes
+            const recoveryCodes = twoFactorService.generateRecoveryCodes(10);
+            await twoFactorService.saveRecoveryCodes(userId, recoveryCodes);
+
+            // Log activity
+            await logActivity(userId, '2fa_recovery_regenerated', 'Recovery codes regenerated', req.ip, req.get('user-agent'));
+
+            // Show recovery codes
+            res.render('client/settings/two-factor-recovery', {
+                pageTitle: 'New Recovery Codes',
+                recoveryCodes: recoveryCodes
+            });
+        } catch (error) {
+            console.error('Recovery codes regeneration error:', error);
+            req.flash('error', 'Error regenerating recovery codes');
+            res.redirect('/client/settings/two-factor');
+        }
+    },
+
+    // ==================== SESSION MANAGEMENT ====================
+
+    // My Sessions - View all active sessions
+    mySessions: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const sessions = await sessionManagementService.getUserSessions(userId);
+
+            // Get current session token from cookie or session
+            const currentSessionToken = req.session.sessionToken || null;
+
+            res.render('client/settings/sessions', {
+                pageTitle: 'My Sessions',
+                sessions,
+                currentSessionToken,
+                messages: {
+                    success: req.flash('success'),
+                    error: req.flash('error')
+                }
+            });
+        } catch (error) {
+            console.error('Error loading sessions:', error);
+            req.flash('error', 'Error loading sessions');
+            res.redirect('/client/dashboard');
+        }
+    },
+
+    // Terminate a specific session
+    mySessionsTerminate: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const sessionId = parseInt(req.params.id);
+
+            // Verify session belongs to user
+            const session = await sessionManagementService.getSession(sessionId, userId);
+            if (!session) {
+                return res.json({ success: false, message: 'Session not found' });
+            }
+
+            await sessionManagementService.terminateSession(sessionId, userId, 'user_terminated');
+            await logActivity(userId, 'session_terminated', `Terminated session ${sessionId}`, req.ip, req.get('user-agent'));
+
+            res.json({ success: true, message: 'Session terminated' });
+        } catch (error) {
+            console.error('Error terminating session:', error);
+            res.json({ success: false, message: 'Error terminating session' });
+        }
+    },
+
+    // Terminate all sessions except current
+    mySessionsTerminateAll: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const currentSessionToken = req.session.sessionToken;
+
+            // Get current session ID
+            let currentSessionId = null;
+            if (currentSessionToken) {
+                const [sessions] = await db.query(
+                    'SELECT id FROM user_sessions WHERE session_token = ? AND user_id = ?',
+                    [currentSessionToken, userId]
+                );
+                if (sessions.length > 0) {
+                    currentSessionId = sessions[0].id;
+                }
+            }
+
+            const count = await sessionManagementService.terminateAllExceptCurrent(userId, currentSessionId || 0);
+            await logActivity(userId, 'sessions_terminated_all', `Terminated ${count} other sessions`, req.ip, req.get('user-agent'));
+
+            res.json({ success: true, message: `${count} session(s) terminated` });
+        } catch (error) {
+            console.error('Error terminating sessions:', error);
+            res.json({ success: false, message: 'Error terminating sessions' });
+        }
+    },
+
+    // ==================== API KEY MANAGEMENT ====================
+
+    // API Keys List
+    apiKeysList: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const keys = await apiKeyService.getUserApiKeys(userId);
+
+            res.render('client/api-keys/index', {
+                pageTitle: 'API Keys',
+                activePage: 'api-keys',
+                keys,
+                messages: {
+                    success: req.flash('success'),
+                    error: req.flash('error')
+                }
+            });
+        } catch (error) {
+            console.error('API Keys list error:', error);
+            req.flash('error', 'Error loading API keys');
+            res.redirect('/client/dashboard');
+        }
+    },
+
+    // Create API Key Form
+    apiKeyNew: async (req, res) => {
+        try {
+            const scopes = await apiKeyService.getAvailableScopes();
+
+            res.render('client/api-keys/create', {
+                pageTitle: 'Create API Key',
+                activePage: 'api-keys',
+                scopes,
+                messages: {
+                    success: req.flash('success'),
+                    error: req.flash('error')
+                }
+            });
+        } catch (error) {
+            console.error('API Key create form error:', error);
+            req.flash('error', 'Error loading form');
+            res.redirect('/client/api-keys');
+        }
+    },
+
+    // Create API Key POST
+    apiKeyCreate: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const { name, scopes, expires_in } = req.body;
+
+            if (!name || name.trim().length === 0) {
+                req.flash('error', 'Key name is required');
+                return res.redirect('/client/api-keys/new');
+            }
+
+            // Calculate expiry
+            let expiresAt = null;
+            if (expires_in && expires_in !== 'never') {
+                const days = parseInt(expires_in);
+                if (!isNaN(days) && days > 0) {
+                    expiresAt = new Date();
+                    expiresAt.setDate(expiresAt.getDate() + days);
+                }
+            }
+
+            // Parse scopes
+            const selectedScopes = Array.isArray(scopes) ? scopes : (scopes ? [scopes] : []);
+
+            const result = await apiKeyService.createApiKey(userId, name.trim(), selectedScopes, expiresAt);
+
+            await logActivity(userId, 'api_key_created', `Created API key: ${name}`, req.ip, req.get('user-agent'));
+
+            // Store the key temporarily in session to show once
+            req.session.newApiKey = result.key;
+            req.session.newApiKeyName = name;
+
+            req.flash('success', 'API key created successfully. Copy it now - it won\'t be shown again!');
+            res.redirect('/client/api-keys/created');
+        } catch (error) {
+            console.error('Create API key error:', error);
+            req.flash('error', 'Error creating API key');
+            res.redirect('/client/api-keys/new');
+        }
+    },
+
+    // Show newly created key (one-time view)
+    apiKeyCreated: async (req, res) => {
+        const key = req.session.newApiKey;
+        const keyName = req.session.newApiKeyName;
+
+        // Clear from session immediately
+        delete req.session.newApiKey;
+        delete req.session.newApiKeyName;
+
+        if (!key) {
+            req.flash('error', 'No new API key to display');
+            return res.redirect('/client/api-keys');
+        }
+
+        res.render('client/api-keys/created', {
+            pageTitle: 'API Key Created',
+            activePage: 'api-keys',
+            apiKey: key,
+            keyName: keyName
+        });
+    },
+
+    // View API Key Details
+    apiKeyView: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const keyId = req.params.id;
+
+            const key = await apiKeyService.getApiKeyById(keyId, userId);
+            if (!key) {
+                req.flash('error', 'API key not found');
+                return res.redirect('/client/api-keys');
+            }
+
+            const usageLogs = await apiKeyService.getKeyUsageLogs(keyId, userId, 50);
+
+            res.render('client/api-keys/view', {
+                pageTitle: 'API Key Details',
+                activePage: 'api-keys',
+                key,
+                usageLogs,
+                messages: {
+                    success: req.flash('success'),
+                    error: req.flash('error')
+                }
+            });
+        } catch (error) {
+            console.error('API Key view error:', error);
+            req.flash('error', 'Error loading API key');
+            res.redirect('/client/api-keys');
+        }
+    },
+
+    // Revoke API Key
+    apiKeyRevoke: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const keyId = req.params.id;
+
+            const success = await apiKeyService.revokeApiKey(keyId, userId);
+
+            if (success) {
+                await logActivity(userId, 'api_key_revoked', `Revoked API key #${keyId}`, req.ip, req.get('user-agent'));
+                req.flash('success', 'API key revoked successfully');
+            } else {
+                req.flash('error', 'Failed to revoke API key');
+            }
+
+            res.redirect('/client/api-keys');
+        } catch (error) {
+            console.error('Revoke API key error:', error);
+            req.flash('error', 'Error revoking API key');
+            res.redirect('/client/api-keys');
+        }
+    },
+
+    // Delete API Key
+    apiKeyDelete: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const keyId = req.params.id;
+
+            const success = await apiKeyService.deleteApiKey(keyId, userId);
+
+            if (success) {
+                await logActivity(userId, 'api_key_deleted', `Deleted API key #${keyId}`, req.ip, req.get('user-agent'));
+                req.flash('success', 'API key deleted successfully');
+            } else {
+                req.flash('error', 'Failed to delete API key');
+            }
+
+            res.redirect('/client/api-keys');
+        } catch (error) {
+            console.error('Delete API key error:', error);
+            req.flash('error', 'Error deleting API key');
+            res.redirect('/client/api-keys');
+        }
+    },
+
+    // ==================== WEBHOOKS ====================
+
+    // Webhooks List
+    webhooksList: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const webhooks = await webhookService.getUserWebhooks(userId);
+
+            res.render('client/webhooks/index', {
+                pageTitle: 'Webhooks',
+                activePage: 'webhooks',
+                webhooks,
+                messages: {
+                    success: req.flash('success'),
+                    error: req.flash('error')
+                }
+            });
+        } catch (error) {
+            console.error('Webhooks list error:', error);
+            req.flash('error', 'Error loading webhooks');
+            res.redirect('/client/dashboard');
+        }
+    },
+
+    // Create Webhook Form
+    webhookNew: async (req, res) => {
+        try {
+            const eventTypes = await webhookService.getEventTypes();
+
+            res.render('client/webhooks/create', {
+                pageTitle: 'Create Webhook',
+                activePage: 'webhooks',
+                eventTypes,
+                messages: {
+                    success: req.flash('success'),
+                    error: req.flash('error')
+                }
+            });
+        } catch (error) {
+            console.error('Webhook create form error:', error);
+            req.flash('error', 'Error loading form');
+            res.redirect('/client/webhooks');
+        }
+    },
+
+    // Create Webhook POST
+    webhookCreate: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const { name, url, events, retry_count, retry_delay, timeout_seconds } = req.body;
+
+            if (!name || !url) {
+                req.flash('error', 'Name and URL are required');
+                return res.redirect('/client/webhooks/new');
+            }
+
+            const selectedEvents = Array.isArray(events) ? events : (events ? [events] : []);
+
+            if (selectedEvents.length === 0) {
+                req.flash('error', 'Please select at least one event');
+                return res.redirect('/client/webhooks/new');
+            }
+
+            const result = await webhookService.createWebhook(userId, {
+                name,
+                url,
+                events: selectedEvents,
+                retryCount: parseInt(retry_count) || 3,
+                retryDelay: parseInt(retry_delay) || 60,
+                timeoutSeconds: parseInt(timeout_seconds) || 30
+            });
+
+            await logActivity(userId, 'webhook_created', `Created webhook: ${name}`, req.ip, req.get('user-agent'));
+
+            // Store secret temporarily to show once
+            req.session.newWebhookSecret = result.secret;
+            req.session.newWebhookName = name;
+            req.session.newWebhookId = result.id;
+
+            req.flash('success', 'Webhook created successfully');
+            res.redirect('/client/webhooks/created');
+        } catch (error) {
+            console.error('Create webhook error:', error);
+            req.flash('error', error.message || 'Error creating webhook');
+            res.redirect('/client/webhooks/new');
+        }
+    },
+
+    // Show newly created webhook (one-time view for secret)
+    webhookCreated: async (req, res) => {
+        const secret = req.session.newWebhookSecret;
+        const webhookName = req.session.newWebhookName;
+        const webhookId = req.session.newWebhookId;
+
+        // Clear from session immediately
+        delete req.session.newWebhookSecret;
+        delete req.session.newWebhookName;
+        delete req.session.newWebhookId;
+
+        if (!secret) {
+            req.flash('error', 'No webhook to display');
+            return res.redirect('/client/webhooks');
+        }
+
+        res.render('client/webhooks/created', {
+            pageTitle: 'Webhook Created',
+            activePage: 'webhooks',
+            secret,
+            webhookName,
+            webhookId
+        });
+    },
+
+    // View Webhook Details
+    webhookView: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const webhookId = req.params.id;
+
+            const webhook = await webhookService.getWebhook(webhookId, userId);
+            if (!webhook) {
+                req.flash('error', 'Webhook not found');
+                return res.redirect('/client/webhooks');
+            }
+
+            const deliveries = await webhookService.getDeliveryLogs(webhookId, userId, 50);
+
+            res.render('client/webhooks/view', {
+                pageTitle: 'Webhook Details',
+                activePage: 'webhooks',
+                webhook,
+                deliveries,
+                messages: {
+                    success: req.flash('success'),
+                    error: req.flash('error')
+                }
+            });
+        } catch (error) {
+            console.error('Webhook view error:', error);
+            req.flash('error', 'Error loading webhook');
+            res.redirect('/client/webhooks');
+        }
+    },
+
+    // Edit Webhook Form
+    webhookEdit: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const webhookId = req.params.id;
+
+            const webhook = await webhookService.getWebhook(webhookId, userId);
+            if (!webhook) {
+                req.flash('error', 'Webhook not found');
+                return res.redirect('/client/webhooks');
+            }
+
+            const eventTypes = await webhookService.getEventTypes();
+
+            res.render('client/webhooks/edit', {
+                pageTitle: 'Edit Webhook',
+                activePage: 'webhooks',
+                webhook,
+                eventTypes,
+                messages: {
+                    success: req.flash('success'),
+                    error: req.flash('error')
+                }
+            });
+        } catch (error) {
+            console.error('Webhook edit form error:', error);
+            req.flash('error', 'Error loading webhook');
+            res.redirect('/client/webhooks');
+        }
+    },
+
+    // Update Webhook POST
+    webhookUpdate: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const webhookId = req.params.id;
+            const { name, url, events, is_active, retry_count, retry_delay, timeout_seconds } = req.body;
+
+            const selectedEvents = Array.isArray(events) ? events : (events ? [events] : []);
+
+            const success = await webhookService.updateWebhook(webhookId, userId, {
+                name,
+                url,
+                events: selectedEvents,
+                isActive: is_active === 'on',
+                retryCount: parseInt(retry_count) || 3,
+                retryDelay: parseInt(retry_delay) || 60,
+                timeoutSeconds: parseInt(timeout_seconds) || 30
+            });
+
+            if (success) {
+                await logActivity(userId, 'webhook_updated', `Updated webhook: ${name}`, req.ip, req.get('user-agent'));
+                req.flash('success', 'Webhook updated successfully');
+            } else {
+                req.flash('error', 'Failed to update webhook');
+            }
+
+            res.redirect(`/client/webhooks/${webhookId}`);
+        } catch (error) {
+            console.error('Update webhook error:', error);
+            req.flash('error', error.message || 'Error updating webhook');
+            res.redirect(`/client/webhooks/${req.params.id}/edit`);
+        }
+    },
+
+    // Toggle Webhook Active Status
+    webhookToggle: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const webhookId = req.params.id;
+            const { active } = req.body;
+
+            const success = await webhookService.toggleWebhook(webhookId, userId, active === 'true');
+
+            res.json({ success });
+        } catch (error) {
+            console.error('Toggle webhook error:', error);
+            res.json({ success: false, message: error.message });
+        }
+    },
+
+    // Regenerate Webhook Secret
+    webhookRegenerateSecret: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const webhookId = req.params.id;
+
+            const newSecret = await webhookService.regenerateSecret(webhookId, userId);
+
+            if (newSecret) {
+                await logActivity(userId, 'webhook_secret_regenerated', `Regenerated secret for webhook #${webhookId}`, req.ip, req.get('user-agent'));
+                res.json({ success: true, secret: newSecret });
+            } else {
+                res.json({ success: false, message: 'Webhook not found' });
+            }
+        } catch (error) {
+            console.error('Regenerate secret error:', error);
+            res.json({ success: false, message: error.message });
+        }
+    },
+
+    // Retry Failed Delivery
+    webhookRetryDelivery: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const deliveryId = req.params.deliveryId;
+
+            await webhookService.retryDelivery(deliveryId, userId);
+
+            res.json({ success: true, message: 'Retry initiated' });
+        } catch (error) {
+            console.error('Retry delivery error:', error);
+            res.json({ success: false, message: error.message });
+        }
+    },
+
+    // Test Webhook
+    webhookTest: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const webhookId = req.params.id;
+
+            // Get webhook and verify ownership
+            const webhook = await webhookService.getWebhookById(webhookId, userId);
+            if (!webhook) {
+                return res.json({ success: false, error: 'Webhook not found' });
+            }
+
+            // Trigger a test event
+            const testPayload = {
+                test: true,
+                message: 'This is a test webhook payload from Code0.space',
+                timestamp: new Date().toISOString(),
+                webhook_id: webhookId,
+                webhook_name: webhook.name
+            };
+
+            await webhookService.triggerEvent('test.ping', testPayload, userId);
+
+            res.json({ success: true, message: 'Test payload sent' });
+        } catch (error) {
+            console.error('Test webhook error:', error);
+            res.json({ success: false, error: error.message });
+        }
+    },
+
+    // Delete Webhook
+    webhookDelete: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const webhookId = req.params.id;
+
+            const success = await webhookService.deleteWebhook(webhookId, userId);
+
+            if (success) {
+                await logActivity(userId, 'webhook_deleted', `Deleted webhook #${webhookId}`, req.ip, req.get('user-agent'));
+                req.flash('success', 'Webhook deleted successfully');
+            } else {
+                req.flash('error', 'Failed to delete webhook');
+            }
+
+            res.redirect('/client/webhooks');
+        } catch (error) {
+            console.error('Delete webhook error:', error);
+            req.flash('error', 'Error deleting webhook');
+            res.redirect('/client/webhooks');
+        }
+    },
+
+    // Recent Deliveries (AJAX)
+    webhookDeliveries: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const deliveries = await webhookService.getUserRecentDeliveries(userId, 50);
+
+            res.json({ success: true, deliveries });
+        } catch (error) {
+            console.error('Webhook deliveries error:', error);
+            res.json({ success: false, message: error.message });
+        }
+    },
+
+    // =====================
+    // Backup Management (Client)
+    // =====================
+
+    // Backup Dashboard
+    backupDashboard: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const stats = await backupService.getBackupStats(userId);
+            const recentBackups = await backupService.getBackups(userId, { limit: 5 });
+            const schedules = await backupService.getSchedules(userId, { limit: 5 });
+
+            res.render('client/backups/index', {
+                pageTitle: 'Backups',
+                stats,
+                recentBackups,
+                schedules,
+                messages: { success: req.flash('success'), error: req.flash('error') }
+            });
+        } catch (error) {
+            console.error('Backup dashboard error:', error);
+            req.flash('error', 'Error loading backup dashboard');
+            res.redirect('/client/dashboard');
+        }
+    },
+
+    // Backups List
+    backupsList: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const backups = await backupService.getBackups(userId);
+
+            res.render('client/backups/list', {
+                pageTitle: 'My Backups',
+                backups,
+                messages: { success: req.flash('success'), error: req.flash('error') }
+            });
+        } catch (error) {
+            console.error('Backups list error:', error);
+            req.flash('error', 'Error loading backups');
+            res.redirect('/client/backups');
+        }
+    },
+
+    // Backup Detail
+    backupView: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const backup = await backupService.getBackupById(req.params.id, userId);
+
+            if (!backup) {
+                req.flash('error', 'Backup not found');
+                return res.redirect('/client/backups');
+            }
+
+            const logs = await backupService.getBackupLogs({ backup_id: backup.id, limit: 20 });
+
+            res.render('client/backups/view', {
+                pageTitle: 'Backup Details',
+                backup,
+                logs,
+                messages: { success: req.flash('success'), error: req.flash('error') }
+            });
+        } catch (error) {
+            console.error('Backup view error:', error);
+            req.flash('error', 'Error loading backup');
+            res.redirect('/client/backups');
+        }
+    },
+
+    // New Manual Backup Form
+    backupNew: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+
+            // Get user's servers for backup sources
+            const [servers] = await db.query(
+                'SELECT id, name, ip_address FROM servers WHERE user_id = ?',
+                [userId]
+            );
+
+            const storageProviders = await backupService.getStorageProviders(userId);
+
+            res.render('client/backups/create', {
+                pageTitle: 'Create Backup',
+                servers,
+                storageProviders,
+                messages: { success: req.flash('success'), error: req.flash('error') }
+            });
+        } catch (error) {
+            console.error('Backup new error:', error);
+            req.flash('error', 'Error loading backup form');
+            res.redirect('/client/backups');
+        }
+    },
+
+    // Create Manual Backup
+    backupCreate: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const { backup_name, source_type, source_id, storage_provider, compression_type } = req.body;
+
+            // Get source name
+            let source_name = 'Unknown';
+            if (source_type === 'server') {
+                const [server] = await db.query('SELECT name FROM servers WHERE id = ? AND user_id = ?', [source_id, userId]);
+                if (server.length > 0) source_name = server[0].name;
+            }
+
+            // Calculate expiration (30 days for manual backups)
+            const expires_at = new Date();
+            expires_at.setDate(expires_at.getDate() + 30);
+
+            const backupId = await backupService.createBackup(userId, {
+                backup_name,
+                backup_type: 'manual',
+                source_type,
+                source_id,
+                source_name,
+                storage_provider: storage_provider || 'local',
+                compression_type: compression_type || 'gzip',
+                expires_at
+            });
+
+            await logActivity(userId, 'backup_created', `Created manual backup: ${backup_name}`, req.ip, req.get('user-agent'));
+
+            req.flash('success', 'Backup job created. It will start processing shortly.');
+            res.redirect(`/client/backups/${backupId}`);
+        } catch (error) {
+            console.error('Backup create error:', error);
+            req.flash('error', 'Error creating backup: ' + error.message);
+            res.redirect('/client/backups/new');
+        }
+    },
+
+    // Delete Backup
+    backupDelete: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            await backupService.deleteBackup(req.params.id, userId);
+
+            await logActivity(userId, 'backup_deleted', `Deleted backup #${req.params.id}`, req.ip, req.get('user-agent'));
+
+            req.flash('success', 'Backup deleted successfully');
+            res.redirect('/client/backups');
+        } catch (error) {
+            console.error('Backup delete error:', error);
+            req.flash('error', 'Error deleting backup: ' + error.message);
+            res.redirect('/client/backups');
+        }
+    },
+
+    // Schedules List
+    schedulesList: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const schedules = await backupService.getSchedules(userId);
+
+            res.render('client/backups/schedules', {
+                pageTitle: 'Backup Schedules',
+                schedules,
+                messages: { success: req.flash('success'), error: req.flash('error') }
+            });
+        } catch (error) {
+            console.error('Schedules list error:', error);
+            req.flash('error', 'Error loading schedules');
+            res.redirect('/client/backups');
+        }
+    },
+
+    // New Schedule Form
+    scheduleNew: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+
+            const [servers] = await db.query(
+                'SELECT id, name, ip_address FROM servers WHERE user_id = ?',
+                [userId]
+            );
+
+            const storageProviders = await backupService.getStorageProviders(userId);
+
+            res.render('client/backups/schedule-form', {
+                pageTitle: 'Create Backup Schedule',
+                schedule: null,
+                servers,
+                storageProviders,
+                messages: { success: req.flash('success'), error: req.flash('error') }
+            });
+        } catch (error) {
+            console.error('Schedule new error:', error);
+            req.flash('error', 'Error loading schedule form');
+            res.redirect('/client/backups/schedules');
+        }
+    },
+
+    // Create Schedule
+    scheduleCreate: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const {
+                name, description, schedule_type, retention_days, max_backups,
+                source_type, source_id, storage_provider,
+                include_databases, include_files, compression_type
+            } = req.body;
+
+            const scheduleId = await backupService.createSchedule(userId, {
+                name,
+                description,
+                schedule_type,
+                retention_days: parseInt(retention_days) || 30,
+                max_backups: parseInt(max_backups) || 10,
+                source_type,
+                source_id,
+                storage_provider: storage_provider || 'local',
+                include_databases: include_databases === 'on',
+                include_files: include_files === 'on',
+                compression_type: compression_type || 'gzip'
+            });
+
+            await logActivity(userId, 'schedule_created', `Created backup schedule: ${name}`, req.ip, req.get('user-agent'));
+
+            req.flash('success', 'Backup schedule created successfully');
+            res.redirect(`/client/backups/schedules/${scheduleId}`);
+        } catch (error) {
+            console.error('Schedule create error:', error);
+            req.flash('error', 'Error creating schedule: ' + error.message);
+            res.redirect('/client/backups/schedules/new');
+        }
+    },
+
+    // Schedule Detail
+    scheduleView: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const schedule = await backupService.getScheduleById(req.params.id, userId);
+
+            if (!schedule) {
+                req.flash('error', 'Schedule not found');
+                return res.redirect('/client/backups/schedules');
+            }
+
+            const backups = await backupService.getBackups(userId, { schedule_id: schedule.id, limit: 10 });
+
+            res.render('client/backups/schedule-view', {
+                pageTitle: 'Schedule Details',
+                schedule,
+                backups,
+                messages: { success: req.flash('success'), error: req.flash('error') }
+            });
+        } catch (error) {
+            console.error('Schedule view error:', error);
+            req.flash('error', 'Error loading schedule');
+            res.redirect('/client/backups/schedules');
+        }
+    },
+
+    // Edit Schedule Form
+    scheduleEdit: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const schedule = await backupService.getScheduleById(req.params.id, userId);
+
+            if (!schedule) {
+                req.flash('error', 'Schedule not found');
+                return res.redirect('/client/backups/schedules');
+            }
+
+            const [servers] = await db.query(
+                'SELECT id, name, ip_address FROM servers WHERE user_id = ?',
+                [userId]
+            );
+
+            const storageProviders = await backupService.getStorageProviders(userId);
+
+            res.render('client/backups/schedule-form', {
+                pageTitle: 'Edit Backup Schedule',
+                schedule,
+                servers,
+                storageProviders,
+                messages: { success: req.flash('success'), error: req.flash('error') }
+            });
+        } catch (error) {
+            console.error('Schedule edit error:', error);
+            req.flash('error', 'Error loading schedule');
+            res.redirect('/client/backups/schedules');
+        }
+    },
+
+    // Update Schedule
+    scheduleUpdate: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const scheduleId = req.params.id;
+            const {
+                name, description, schedule_type, retention_days, max_backups,
+                storage_provider, include_databases, include_files, compression_type, is_active
+            } = req.body;
+
+            await backupService.updateSchedule(scheduleId, userId, {
+                name,
+                description,
+                schedule_type,
+                retention_days: parseInt(retention_days) || 30,
+                max_backups: parseInt(max_backups) || 10,
+                storage_provider,
+                include_databases: include_databases === 'on',
+                include_files: include_files === 'on',
+                compression_type,
+                is_active: is_active === 'on'
+            });
+
+            await logActivity(userId, 'schedule_updated', `Updated backup schedule #${scheduleId}`, req.ip, req.get('user-agent'));
+
+            req.flash('success', 'Schedule updated successfully');
+            res.redirect(`/client/backups/schedules/${scheduleId}`);
+        } catch (error) {
+            console.error('Schedule update error:', error);
+            req.flash('error', 'Error updating schedule: ' + error.message);
+            res.redirect(`/client/backups/schedules/${req.params.id}/edit`);
+        }
+    },
+
+    // Toggle Schedule
+    scheduleToggle: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const { active } = req.body;
+
+            await backupService.toggleSchedule(req.params.id, userId, active === 'true');
+
+            res.json({ success: true });
+        } catch (error) {
+            console.error('Schedule toggle error:', error);
+            res.json({ success: false, message: error.message });
+        }
+    },
+
+    // Delete Schedule
+    scheduleDelete: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            await backupService.deleteSchedule(req.params.id, userId);
+
+            await logActivity(userId, 'schedule_deleted', `Deleted backup schedule #${req.params.id}`, req.ip, req.get('user-agent'));
+
+            req.flash('success', 'Schedule deleted successfully');
+            res.redirect('/client/backups/schedules');
+        } catch (error) {
+            console.error('Schedule delete error:', error);
+            req.flash('error', 'Error deleting schedule: ' + error.message);
+            res.redirect('/client/backups/schedules');
+        }
+    },
+
+    // Storage Providers List
+    storageProvidersList: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const providers = await backupService.getStorageProviders(userId);
+
+            res.render('client/backups/storage-providers', {
+                pageTitle: 'Storage Providers',
+                providers,
+                messages: { success: req.flash('success'), error: req.flash('error') }
+            });
+        } catch (error) {
+            console.error('Storage providers error:', error);
+            req.flash('error', 'Error loading storage providers');
+            res.redirect('/client/backups');
+        }
+    },
+
+    // New Storage Provider Form
+    storageProviderNew: async (req, res) => {
+        try {
+            res.render('client/backups/storage-provider-form', {
+                pageTitle: 'Add Storage Provider',
+                provider: null,
+                messages: { success: req.flash('success'), error: req.flash('error') }
+            });
+        } catch (error) {
+            console.error('Storage provider new error:', error);
+            req.flash('error', 'Error loading form');
+            res.redirect('/client/backups/storage');
+        }
+    },
+
+    // Create Storage Provider
+    storageProviderCreate: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const { name, provider_type, endpoint, bucket, region, path_prefix, access_key, secret_key, local_path } = req.body;
+
+            let config = {};
+            if (provider_type === 's3') {
+                config = { access_key, secret_key };
+            } else if (provider_type === 'local') {
+                config = { path: local_path || '/var/backups' };
+            }
+
+            await backupService.createStorageProvider(userId, {
+                name,
+                provider_type,
+                config,
+                endpoint,
+                bucket,
+                region,
+                path_prefix
+            });
+
+            await logActivity(userId, 'storage_provider_created', `Created storage provider: ${name}`, req.ip, req.get('user-agent'));
+
+            req.flash('success', 'Storage provider added successfully');
+            res.redirect('/client/backups/storage');
+        } catch (error) {
+            console.error('Storage provider create error:', error);
+            req.flash('error', 'Error creating storage provider: ' + error.message);
+            res.redirect('/client/backups/storage/new');
+        }
+    },
+
+    // Test Storage Provider
+    storageProviderTest: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const result = await backupService.testStorageProvider(req.params.id, userId);
+            res.json(result);
+        } catch (error) {
+            console.error('Storage provider test error:', error);
+            res.json({ success: false, message: error.message });
+        }
+    },
+
+    // Delete Storage Provider
+    storageProviderDelete: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            await backupService.deleteStorageProvider(req.params.id, userId);
+
+            await logActivity(userId, 'storage_provider_deleted', `Deleted storage provider #${req.params.id}`, req.ip, req.get('user-agent'));
+
+            req.flash('success', 'Storage provider deleted successfully');
+            res.redirect('/client/backups/storage');
+        } catch (error) {
+            console.error('Storage provider delete error:', error);
+            req.flash('error', 'Error deleting storage provider: ' + error.message);
+            res.redirect('/client/backups/storage');
+        }
+    },
+
+    // Restore Form
+    restoreNew: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const backup = await backupService.getBackupById(req.params.backupId, userId);
+
+            if (!backup) {
+                req.flash('error', 'Backup not found');
+                return res.redirect('/client/backups');
+            }
+
+            res.render('client/backups/restore', {
+                pageTitle: 'Restore Backup',
+                backup,
+                messages: { success: req.flash('success'), error: req.flash('error') }
+            });
+        } catch (error) {
+            console.error('Restore form error:', error);
+            req.flash('error', 'Error loading restore form');
+            res.redirect('/client/backups');
+        }
+    },
+
+    // Create Restore
+    restoreCreate: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const { backup_id, target_type, restore_databases, restore_files, overwrite_existing } = req.body;
+
+            const restoreId = await backupService.createRestore(userId, {
+                backup_id,
+                target_type: target_type || 'original',
+                restore_databases: restore_databases === 'on',
+                restore_files: restore_files === 'on',
+                overwrite_existing: overwrite_existing === 'on'
+            });
+
+            await logActivity(userId, 'restore_created', `Started restore from backup #${backup_id}`, req.ip, req.get('user-agent'));
+
+            req.flash('success', 'Restore job started. You can monitor progress below.');
+            res.redirect(`/client/backups/restores/${restoreId}`);
+        } catch (error) {
+            console.error('Restore create error:', error);
+            req.flash('error', 'Error starting restore: ' + error.message);
+            res.redirect(`/client/backups/${req.body.backup_id}`);
+        }
+    },
+
+    // Restore List
+    restoresList: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const restores = await backupService.getRestores(userId);
+
+            res.render('client/backups/restores', {
+                pageTitle: 'Restore History',
+                restores,
+                messages: { success: req.flash('success'), error: req.flash('error') }
+            });
+        } catch (error) {
+            console.error('Restores list error:', error);
+            req.flash('error', 'Error loading restore history');
+            res.redirect('/client/backups');
+        }
+    },
+
+    // Restore Detail
+    restoreView: async (req, res) => {
+        try {
+            const userId = req.session.userId;
+            const restore = await backupService.getRestoreById(req.params.id, userId);
+
+            if (!restore) {
+                req.flash('error', 'Restore not found');
+                return res.redirect('/client/backups/restores');
+            }
+
+            const logs = await backupService.getBackupLogs({ restore_id: restore.id, limit: 20 });
+
+            res.render('client/backups/restore-view', {
+                pageTitle: 'Restore Details',
+                restore,
+                logs,
+                messages: { success: req.flash('success'), error: req.flash('error') }
+            });
+        } catch (error) {
+            console.error('Restore view error:', error);
+            req.flash('error', 'Error loading restore details');
+            res.redirect('/client/backups/restores');
         }
     }
 };

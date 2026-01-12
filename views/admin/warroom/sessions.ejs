@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>War Room Sessions - Admin Panel</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+    <%- include('../partials/admin-sidebar') %>
+
+    <div class="main-content">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb mb-0">
+                        <li class="breadcrumb-item"><a href="/admin/warroom">War Room</a></li>
+                        <li class="breadcrumb-item active">Sessions</li>
+                    </ol>
+                </nav>
+                <h4 class="mb-0 mt-2"><i class="fas fa-broadcast-tower me-2 text-primary"></i>War Room Sessions</h4>
+            </div>
+            <a href="/admin/warroom/sessions/create" class="btn btn-primary">
+                <i class="fas fa-plus me-1"></i>New Session
+            </a>
+        </div>
+
+        <!-- Filters -->
+        <div class="card mb-4">
+            <div class="card-body">
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="/admin/warroom/sessions?status=all" class="btn btn-<%= currentStatus === 'all' ? 'primary' : 'outline-secondary' %>">All</a>
+                    <a href="/admin/warroom/sessions?status=active" class="btn btn-<%= currentStatus === 'active' ? 'success' : 'outline-success' %>">Active</a>
+                    <a href="/admin/warroom/sessions?status=scheduled" class="btn btn-<%= currentStatus === 'scheduled' ? 'info' : 'outline-info' %>">Scheduled</a>
+                    <a href="/admin/warroom/sessions?status=paused" class="btn btn-<%= currentStatus === 'paused' ? 'warning' : 'outline-warning' %>">Paused</a>
+                    <a href="/admin/warroom/sessions?status=completed" class="btn btn-<%= currentStatus === 'completed' ? 'secondary' : 'outline-secondary' %>">Completed</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sessions List -->
+        <div class="card">
+            <div class="card-body p-0">
+                <% if (sessions.length === 0) { %>
+                <div class="p-5 text-center text-muted">
+                    <i class="fas fa-satellite-dish fa-4x mb-3 opacity-25"></i>
+                    <h5>No Sessions Found</h5>
+                    <p>No war room sessions match your filters.</p>
+                    <a href="/admin/warroom/sessions/create" class="btn btn-primary">Create New Session</a>
+                </div>
+                <% } else { %>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Session</th>
+                                <th>Type</th>
+                                <th>Status</th>
+                                <th>Severity</th>
+                                <th>Schedule</th>
+                                <th>Events</th>
+                                <th>Created By</th>
+                                <th width="120">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <% sessions.forEach(session => { %>
+                            <tr>
+                                <td>
+                                    <a href="/admin/warroom/sessions/<%= session.id %>"><strong><%= session.name %></strong></a>
+                                    <% if (session.migration_name) { %>
+                                    <br><small class="text-muted"><%= session.migration_name %></small>
+                                    <% } %>
+                                </td>
+                                <td><span class="badge bg-secondary"><%= session.session_type %></span></td>
+                                <td>
+                                    <span class="badge <%= session.status === 'active' ? 'bg-success' : session.status === 'scheduled' ? 'bg-info' : session.status === 'paused' ? 'bg-warning' : 'bg-secondary' %>">
+                                        <%= session.status %>
+                                    </span>
+                                </td>
+                                <td>
+                                    <span class="badge <%= session.severity === 'critical' ? 'bg-danger' : session.severity === 'high' ? 'bg-warning' : 'bg-info' %>">
+                                        <%= session.severity %>
+                                    </span>
+                                </td>
+                                <td>
+                                    <% if (session.scheduled_start) { %>
+                                    <small><%= new Date(session.scheduled_start).toLocaleString() %></small>
+                                    <% } else { %>
+                                    <small class="text-muted">-</small>
+                                    <% } %>
+                                </td>
+                                <td><span class="badge bg-light text-dark"><%= session.event_count %></span></td>
+                                <td><small><%= session.creator_name || 'System' %></small></td>
+                                <td>
+                                    <a href="/admin/warroom/sessions/<%= session.id %>" class="btn btn-sm btn-outline-primary"><i class="fas fa-eye"></i></a>
+                                    <% if (session.status === 'scheduled') { %>
+                                    <button class="btn btn-sm btn-success" onclick="updateStatus(<%= session.id %>, 'active')"><i class="fas fa-play"></i></button>
+                                    <% } else if (session.status === 'active') { %>
+                                    <button class="btn btn-sm btn-warning" onclick="updateStatus(<%= session.id %>, 'paused')"><i class="fas fa-pause"></i></button>
+                                    <% } %>
+                                </td>
+                            </tr>
+                            <% }) %>
+                        </tbody>
+                    </table>
+                </div>
+                <% if (pagination.pages > 1) { %>
+                <div class="card-footer bg-white">
+                    <nav>
+                        <ul class="pagination pagination-sm justify-content-center mb-0">
+                            <% for (let i = 1; i <= pagination.pages; i++) { %>
+                            <li class="page-item <%= pagination.page === i ? 'active' : '' %>">
+                                <a class="page-link" href="?status=<%= currentStatus %>&page=<%= i %>"><%= i %></a>
+                            </li>
+                            <% } %>
+                        </ul>
+                    </nav>
+                </div>
+                <% } %>
+                <% } %>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function updateStatus(sessionId, status) {
+            fetch(`/admin/warroom/sessions/${sessionId}/status`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': '<%= csrfToken %>' },
+                body: JSON.stringify({ status })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) location.reload();
+                else alert('Error: ' + data.error);
+            });
+        }
+    </script>
+</body>
+</html>

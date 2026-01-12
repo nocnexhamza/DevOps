@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %> - Code0.space Admin</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/admin.css">
+    <style>
+        .session-card {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+            padding: 20px;
+            margin-bottom: 15px;
+            border-left: 4px solid transparent;
+        }
+        .session-card.current {
+            border-left-color: #198754;
+            background: #f8fff8;
+        }
+        .session-card:hover {
+            box-shadow: 0 4px 15px rgba(0,0,0,0.12);
+        }
+        .device-icon {
+            width: 50px;
+            height: 50px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+        }
+        .device-icon.desktop { background: #e3f2fd; color: #1976d2; }
+        .device-icon.mobile { background: #e8f5e9; color: #388e3c; }
+        .device-icon.tablet { background: #fff3e0; color: #f57c00; }
+        .device-icon.unknown { background: #f5f5f5; color: #757575; }
+        .session-info h6 {
+            margin-bottom: 5px;
+        }
+        .session-meta {
+            font-size: 13px;
+            color: #6c757d;
+        }
+        .current-badge {
+            background: #198754;
+            color: white;
+            padding: 3px 10px;
+            border-radius: 15px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+        .activity-indicator {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 5px;
+        }
+        .activity-indicator.active { background: #198754; }
+        .activity-indicator.recent { background: #ffc107; }
+        .activity-indicator.idle { background: #6c757d; }
+    </style>
+</head>
+<body>
+    <div class="admin-wrapper">
+        <%- include('../partials/admin-sidebar') %>
+
+        <div class="admin-content">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div>
+                    <h4 class="mb-1">My Sessions</h4>
+                    <p class="text-muted mb-0">Manage your active login sessions</p>
+                </div>
+                <div>
+                    <a href="/admin/settings/two-factor" class="btn btn-outline-secondary me-2">
+                        <i class="fas fa-shield-alt me-1"></i> 2FA Settings
+                    </a>
+                    <button class="btn btn-danger" onclick="terminateAllSessions()">
+                        <i class="fas fa-sign-out-alt me-1"></i> Sign Out All Other
+                    </button>
+                </div>
+            </div>
+
+            <% if (typeof messages !== 'undefined') { %>
+                <% if (messages.success && messages.success.length) { %>
+                    <div class="alert alert-success alert-dismissible fade show">
+                        <%= messages.success %>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                <% } %>
+                <% if (messages.error && messages.error.length) { %>
+                    <div class="alert alert-danger alert-dismissible fade show">
+                        <%= messages.error %>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                <% } %>
+            <% } %>
+
+            <div class="alert alert-info mb-4">
+                <i class="fas fa-info-circle me-2"></i>
+                These are all the devices currently logged into your account. If you see an unfamiliar session, sign it out and consider changing your password.
+            </div>
+
+            <% if (sessions.length === 0) { %>
+                <div class="text-center py-5">
+                    <i class="fas fa-user-clock fa-4x text-muted mb-3"></i>
+                    <h5>No active sessions</h5>
+                    <p class="text-muted">You don't have any active sessions.</p>
+                </div>
+            <% } else { %>
+                <% sessions.forEach(session => {
+                    const isCurrent = session.session_token === currentSessionToken;
+                    const now = new Date();
+                    const lastActivity = new Date(session.last_activity_at);
+                    const diffMinutes = Math.floor((now - lastActivity) / 60000);
+                    let activityClass = 'idle';
+                    let activityText = '';
+                    if (diffMinutes < 5) {
+                        activityClass = 'active';
+                        activityText = 'Active now';
+                    } else if (diffMinutes < 60) {
+                        activityClass = 'recent';
+                        activityText = diffMinutes + ' minutes ago';
+                    } else if (diffMinutes < 1440) {
+                        activityClass = 'idle';
+                        activityText = Math.floor(diffMinutes / 60) + ' hours ago';
+                    } else {
+                        activityClass = 'idle';
+                        activityText = Math.floor(diffMinutes / 1440) + ' days ago';
+                    }
+                %>
+                    <div class="session-card <%= isCurrent ? 'current' : '' %>">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div class="d-flex">
+                                <div class="device-icon <%= session.device_type %>">
+                                    <% if (session.device_type === 'mobile') { %>
+                                        <i class="fas fa-mobile-alt"></i>
+                                    <% } else if (session.device_type === 'tablet') { %>
+                                        <i class="fas fa-tablet-alt"></i>
+                                    <% } else if (session.device_type === 'desktop') { %>
+                                        <i class="fas fa-desktop"></i>
+                                    <% } else { %>
+                                        <i class="fas fa-question"></i>
+                                    <% } %>
+                                </div>
+                                <div class="session-info ms-3">
+                                    <h6>
+                                        <% if (session.browser) { %>
+                                            <%= session.browser %> on <%= session.os_name || 'Unknown OS' %>
+                                        <% } else { %>
+                                            Unknown Browser
+                                        <% } %>
+                                        <% if (isCurrent) { %>
+                                            <span class="current-badge ms-2">This device</span>
+                                        <% } %>
+                                    </h6>
+                                    <div class="session-meta">
+                                        <span class="activity-indicator <%= activityClass %>"></span>
+                                        <%= activityText %>
+                                    </div>
+                                    <div class="session-meta mt-2">
+                                        <i class="fas fa-map-marker-alt me-1"></i>
+                                        <%= session.ip_address %>
+                                        <% if (session.city || session.country) { %>
+                                            - <%= session.city || '' %><%= session.city && session.country ? ', ' : '' %><%= session.country || '' %>
+                                        <% } %>
+                                    </div>
+                                    <div class="session-meta">
+                                        <i class="fas fa-clock me-1"></i>
+                                        Signed in on <%= new Date(session.created_at).toLocaleDateString() %> at <%= new Date(session.created_at).toLocaleTimeString() %>
+                                    </div>
+                                </div>
+                            </div>
+                            <div>
+                                <% if (!isCurrent) { %>
+                                    <button class="btn btn-sm btn-outline-danger" onclick="terminateSession(<%= session.id %>)">
+                                        <i class="fas fa-times me-1"></i> Sign Out
+                                    </button>
+                                <% } else { %>
+                                    <span class="text-success"><i class="fas fa-check-circle"></i> Current</span>
+                                <% } %>
+                            </div>
+                        </div>
+                    </div>
+                <% }); %>
+            <% } %>
+
+            <div class="mt-4">
+                <div class="card">
+                    <div class="card-body">
+                        <h6><i class="fas fa-lightbulb me-2 text-warning"></i>Security Tips</h6>
+                        <ul class="mb-0 small text-muted">
+                            <li>Regularly review your active sessions and sign out from devices you don't recognize</li>
+                            <li>Enable Two-Factor Authentication for extra security</li>
+                            <li>Use strong, unique passwords and consider using a password manager</li>
+                            <li>Be cautious when signing in on public or shared devices</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function terminateSession(sessionId) {
+            if (!confirm('Sign out from this device?')) return;
+
+            fetch(`/admin/settings/sessions/${sessionId}/terminate`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' }
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    location.reload();
+                } else {
+                    alert('Error: ' + data.message);
+                }
+            })
+            .catch(err => alert('Error signing out'));
+        }
+
+        function terminateAllSessions() {
+            if (!confirm('Sign out from all other devices? You will remain logged in on this device.')) return;
+
+            fetch('/admin/settings/sessions/terminate-all', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' }
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    alert(data.message);
+                    location.reload();
+                } else {
+                    alert('Error: ' + data.message);
+                }
+            })
+            .catch(err => alert('Error signing out'));
+        }
+    </script>
+</body>
+</html>

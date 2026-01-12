@@ -35,10 +35,13 @@
         <a href="/client/tickets" class="menu-item <%= pageTitle === 'Support Tickets' || pageTitle === 'New Support Ticket' || pageTitle.startsWith('Ticket #') ? 'active' : '' %>">
             <i class="fas fa-ticket-alt"></i> Support Tickets
         </a>
-        <a href="/client/servers" class="menu-item <%= pageTitle === 'My Servers' || pageTitle === 'Add Server' || pageTitle === 'Edit Server' || pageTitle.includes('Terminal') ? 'active' : '' %>">
+        <a href="/client/servers" class="menu-item <%= pageTitle === 'My Servers' || pageTitle === 'Add Server' || pageTitle === 'Edit Server' || (pageTitle.includes('Terminal') && !pageTitle.includes('Docker')) ? 'active' : '' %>">
             <i class="fas fa-server"></i> My Servers
         </a>
-        <a href="/client/monitoring" class="menu-item <%= pageTitle.includes('Monitoring') || pageTitle.includes('Environment') || pageTitle.includes('Containers') ? 'active' : '' %>">
+        <a href="/client/servers/docker" class="menu-item <%= pageTitle === 'Docker Containers' || pageTitle === 'Docker Terminal' ? 'active' : '' %>">
+            <i class="fab fa-docker"></i> Docker Containers
+        </a>
+        <a href="/client/monitoring" class="menu-item <%= pageTitle.includes('Monitoring') || pageTitle.includes('Environment') ? 'active' : '' %>">
             <i class="fas fa-chart-line"></i> My Environment
         </a>
         <a href="/kube" class="menu-item <%= pageTitle.includes('Kubernetes') || (typeof currentPage !== 'undefined' && currentPage === 'kubernetes') ? 'active' : '' %>">
@@ -52,6 +55,21 @@
         </a>
         <a href="/client/profile" class="menu-item <%= pageTitle === 'Profile' ? 'active' : '' %>">
             <i class="fas fa-user"></i> Profile
+        </a>
+        <a href="/client/settings/two-factor" class="menu-item <%= pageTitle === 'Two-Factor Authentication' ? 'active' : '' %>">
+            <i class="fas fa-shield-alt"></i> Two-Factor Auth
+        </a>
+        <a href="/client/settings/sessions" class="menu-item <%= pageTitle === 'My Sessions' ? 'active' : '' %>">
+            <i class="fas fa-user-clock"></i> My Sessions
+        </a>
+        <a href="/client/api-keys" class="menu-item <%= pageTitle === 'API Keys' || pageTitle === 'Create API Key' || pageTitle === 'API Key Details' || pageTitle === 'API Key Created' ? 'active' : '' %>">
+            <i class="fas fa-key"></i> API Keys
+        </a>
+        <a href="/client/webhooks" class="menu-item <%= pageTitle === 'Webhooks' || pageTitle === 'Create Webhook' || pageTitle === 'Webhook Created' || pageTitle === 'Webhook Details' || pageTitle === 'Edit Webhook' || pageTitle === 'Webhook Deliveries' ? 'active' : '' %>">
+            <i class="fas fa-link"></i> Webhooks
+        </a>
+        <a href="/client/backups" class="menu-item <%= pageTitle === 'Backups' || pageTitle === 'Create Backup' || pageTitle === 'Backup Details' || pageTitle === 'Backup Schedules' || pageTitle === 'New Schedule' || pageTitle === 'Schedule Details' || pageTitle === 'Edit Schedule' || pageTitle === 'Storage Providers' || pageTitle === 'Add Storage Provider' || pageTitle === 'Restore Backup' || pageTitle === 'Restore History' || pageTitle === 'Restore Details' ? 'active' : '' %>">
+            <i class="fas fa-database"></i> Backups
         </a>
         <hr style="border-color: rgba(255,255,255,0.1);">
         <a href="/client/logout" class="menu-item">
